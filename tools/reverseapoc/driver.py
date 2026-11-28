@@ -157,7 +157,7 @@ import tempfile
 import threading
 import time
 import urllib.parse
-from collections.abc import Callable, Container, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Container, Hashable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -217,6 +217,7 @@ from .picker import (
     Similarity,
     TierItem,
     TierQueue,
+    Twins,
     near_miss_queue,
     read_handoff,
     readability_queue,
@@ -7806,6 +7807,9 @@ class ExeWorld:
     # todo over-cap-rows-open-every-night: a pick's pack key (attempt.pack_key over src/);
     # None: the world has none, so no over-cap verdict is kept
     pack_key: Callable[[Pick], str] | None = None
+    # todo twin-aware-picking: each game/thunk row's relocation-masked body (twins.row_bodies)
+    # by its start, built on first call; None: the world has none, so no row of it has twins
+    bodies: Callable[[], Mapping[int, Hashable]] | None = None
 
 
 Runner = Callable[[Sequence[str]], subprocess.CompletedProcess]
@@ -8253,7 +8257,8 @@ TierSource = Callable[[Mapping[Key, int] | None], TierQueue]
 
 def tier_source(config_root: Path, worlds: Mapping[str, ExeWorld], *,
                 only: Container[Key] | None = None, similar: bool = False,
-                kept: frozenset[Key] = frozenset()) -> TierSource | None:  # fmt: skip
+                kept: frozenset[Key] = frozenset(),
+                twinned: bool = False) -> TierSource | None:  # fmt: skip
     """07-26 (DEC-02): when config/mechanics.toml has a signed tier whose digest still matches
     (mechanics.signed_tiers), a builder of a fresh tier queue (picker.tier_queue) over the
     committed members file, the worlds' call graphs, ranks and units, with the matched set of
@@ -8268,7 +8273,10 @@ def tier_source(config_root: Path, worlds: Mapping[str, ExeWorld], *,
     but those of `kept` (a held run's own reserved set, `_own_picks`). `similar` (todo
     similarity-first-picking) gives every built queue the similarity order through one
     Similarity (`similarity`), so each ratio is computed once and a match one lane's queue
-    records raises the ratios of every lane's; each build adds the matched set it reads."""
+    records raises the ratios of every lane's; each build adds the matched set it reads.
+    `twinned` (todo twin-aware-picking: a normal night and its dry run, never a fixed pick
+    list) gives every built queue the twin preference through one Twins (`twin_groups`) the
+    same way."""
     root = Path(config_root)
     if not (root / mechanics.MECHANICS_TOML).is_file():
         return None
@@ -8278,6 +8286,7 @@ def tier_source(config_root: Path, worlds: Mapping[str, ExeWorld], *,
     held = mechanics.signed_held(root, mech)
     retired = handoff_keys(root) | (reserved_keys(root) - kept)
     shared = similarity(worlds, ()) if similar else None
+    twins = twin_groups(worlds, ()) if twinned else None
     exes = {row.exe for row in rows}
     graphs = {exe: world.graph() for exe, world in worlds.items()
               if exe in exes and world.graph is not None}  # fmt: skip
@@ -8287,12 +8296,22 @@ def tier_source(config_root: Path, worlds: Mapping[str, ExeWorld], *,
         matched = matched_keys(root)
         for key in matched if shared is not None else ():
             shared.matched(key)
+        for key in matched if twins is not None else ():
+            twins.matched(key)
         queue = tier_queue(mech, rows, graphs, ranks, _units(worlds), matched=matched,
                            passes=passes, held=held, retired=retired,
-                           similarity=shared)  # fmt: skip
+                           similarity=shared, twins=twins)  # fmt: skip
         return queue if only is None else queue.only(only)
 
     return build
+
+
+def twin_groups(worlds: Mapping[str, ExeWorld], matched: Iterable[Key]) -> Twins:
+    """Todo twin-aware-picking: picker.Twins over both EXEs' game/thunk rows by their masked
+    bodies (the worlds' `bodies`); a world without them gives no row a twin."""
+    bodies = {(exe, start): body for exe, world in worlds.items() if world.bodies is not None
+              for start, body in world.bodies().items()}  # fmt: skip
+    return Twins(bodies, matched=matched)
 
 
 def similarity(worlds: Mapping[str, ExeWorld], matched: Iterable[Key]) -> Similarity:
@@ -8423,7 +8442,8 @@ def real_deps(options: DriveOptions, seams: Seams, worlds: Mapping[str, ExeWorld
     of today is a trial row), and `requeue` gives back trial keys only, so the night never
     takes another function off the difficult list. 07.2-06 (D-17): a `--picks` night is
     restricted the same way, to its picks (`restricted_keys`). Todo near-miss-lane: with
-    --near-miss-arm lanes, `near_miss` is `near_miss_source` at the run's minimum."""
+    --near-miss-arm lanes, `near_miss` is `near_miss_source` at the run's minimum. Todo
+    twin-aware-picking: the tier queue of an unrestricted night has the twin preference."""
     day = today or _today()
     config_root = options.config_root
     say = console(options, seams)
@@ -8432,7 +8452,8 @@ def real_deps(options: DriveOptions, seams: Seams, worlds: Mapping[str, ExeWorld
     excluded = excluded_keys(config_root, day) if trial is None else matched_keys(config_root)
     tiers = None if readability else tier_source(config_root, worlds, only=trial,
                                                  similar=_similar(options),
-                                                 kept=_own_picks(options))  # fmt: skip
+                                                 kept=_own_picks(options),
+                                                 twinned=trial is None)  # fmt: skip
     units_queue = readability_source(options.repo, _world_callees(worlds),
                                      git=seams.git)  # 07-38: read from HEAD
     candidates = _pools(worlds) if trial is None else _trial_pools(worlds, trial)
@@ -8539,8 +8560,9 @@ def tier_picks(options: DriveOptions, worlds: Mapping[str, ExeWorld], count: int
     """07-26 (ruling F8): the tier queue's first `count` distinct picks (TierQueue.preview), each
     at its next pass by the committed log's pass index; None without a signed tier. Todo
     near-miss-lane: the `skip` keys (the near-miss lane's) are left out, as the night's
-    coordinator leaves them out of every other lane."""
-    source = tier_source(options.config_root, worlds, similar=_similar(options))
+    coordinator leaves them out of every other lane. Todo twin-aware-picking: in the night's
+    own order, the twin preference on (no restricted night comes here)."""
+    source = tier_source(options.config_root, worlds, similar=_similar(options), twinned=True)
     if source is None:
         return None
     queue = source(pass_index(Path(options.repo) / ATTEMPT_LOG))
@@ -11385,6 +11407,13 @@ def load_world(exe: str, *, roots: attempt.Roots) -> ExeWorld:
             raise DriverError(f"{pick.exe}: no unit {pick.unit} in units.csv")
         write_unit_source(Path(dest), scaffold_unit(data.target.name, unit, list(data.rows)))
 
+    @functools.cache
+    def bodies() -> dict[int, Hashable]:
+        """Todo twin-aware-picking: twins' own masking, the code read once on first call."""
+        from .twins import Code, row_bodies  # twins imports this module
+
+        return {row.start: body for row, body in row_bodies(Code.of(data.le), data.rows)}
+
     return ExeWorld(pool=candidates(assessments, data.symbols),
                     units={row.start: row.unit for row in data.rows},
                     callees=dict(calls.callees), pack=pack, pack_key=pack_key,
@@ -11392,7 +11421,7 @@ def load_world(exe: str, *, roots: attempt.Roots) -> ExeWorld:
                     ranks=_ranks(assessments, data),
                     graph=functools.cache(lambda: callgraph.build_for(data)),
                     data_ranges=tuple(data.symbols.data_ranges),
-                    mnemonics=mnemonics)  # fmt: skip
+                    mnemonics=mnemonics, bodies=bodies)  # fmt: skip
 
 
 def _ranks(assessments: Iterable[Assessment], data: ExeInputs) -> dict[int, Candidate]:

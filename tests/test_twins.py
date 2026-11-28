@@ -107,6 +107,25 @@ def test_masked_body_refuses_a_span_outside_the_code_object():
         twins.masked(code_of(image_a()), 0x20000, 4)
 
 
+def test_row_bodies_give_the_picker_its_twin_counts():
+    """Todo twin-aware-picking: row_bodies masks the game and thunk rows with a span, as twins
+    groups them (a runtime row and an empty row have none), and picker.Twins over both EXEs'
+    bodies counts each twin's other row."""
+    from reverseapoc import picker
+
+    ufo = [FunctionRow(A_START, A_START + len(A_BODY), fname(A_START), "game", "u", "call"),
+           FunctionRow(0x10020, 0x10027, fname(0x10020), "runtime", "u", "runtime"),
+           FunctionRow(0x10030, 0x10030, fname(0x10030), "thunk", "u", "call")]  # fmt: skip
+    tacp = [FunctionRow(B_START, B_START + len(B_BODY), fname(B_START), "thunk", "u", "call")]
+    a = dict(twins.row_bodies(code_of(image_a()), ufo))
+    b = dict(twins.row_bodies(code_of(image_b()), tacp))
+    assert list(a) == [ufo[0]] and list(b) == [tacp[0]]
+    assert a[ufo[0]] == b[tacp[0]] == twins.masked(code_of(image_a()), A_START, len(A_BODY))
+    counts = picker.Twins({("ufo2p", A_START): a[ufo[0]], ("tacp", B_START): b[tacp[0]]},
+                          matched=())  # fmt: skip
+    assert counts.count(("ufo2p", A_START)) == counts.count(("tacp", B_START)) == 1
+
+
 # ---- the tree: two EXEs, a matched function in one and its unmatched twin in the other ---------
 
 
