@@ -21,3 +21,8 @@ source: literature mining of 2026-11-18 (docs/research/notes-ideas-tooling-repro
 Status (batch 2026-11-18, U4): `drive --order similarity` is built (cross-EXE ratios; pass order D-08 still dominates). Left: the held comparison run, and cross-EXE look-alikes inside the pack (todo cross-exe-lookalikes-in-pack). Owner question: apply similarity across passes (D-08)?
 
 Status (2026-11-24): cross-EXE look-alikes inside the pack are built (todo cross-exe-lookalikes-in-pack, completed). Left: the held comparison run and the owner question above.
+
+## Owner ruling (2026-11-28): within each pass
+
+Pass order (D-08) stays first; the similarity order applies within each pass. This changes one
+thing at a time, so the held comparison against score order isolates the ordering.

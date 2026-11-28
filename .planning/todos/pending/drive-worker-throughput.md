@@ -146,3 +146,10 @@ Reading:
 Next (no ruling yet): cap Haiku's `max_workers` at 8 in backends.toml and docs/model-routing.md.
 The real lever is the gate's time inside the lock (run the gate outside it, or gate only the
 claimed unit). That needs a design and the owner's go.
+
+## Owner ruling (2026-11-28): design only
+
+The owner approved starting a design for moving the whole-EXE gate out of the landing's gate lock
+(run the gate outside it, or gate only the claimed unit). The lock holds about 75-86 s per
+attempt, which caps a night at about 40 sessions an hour. This is a design only: it comes back to
+the owner before any code, because it changes the gate.

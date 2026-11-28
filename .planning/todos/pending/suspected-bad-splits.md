@@ -159,3 +159,10 @@ line: **read-only review**, below.
   C. (recommended) first add a deterministic report of every interior jump that crosses a draft
      unit line, review the clusters it finds, and re-cut them in one batch (A for each confirmed
      cluster).
+
+## Owner ruling (2026-11-28): C
+
+The owner ruled C for the wrongly cut draft units (u_0002da30 to u_0002faf0 and similar clusters).
+First build a deterministic report of every interior jump that crosses a draft unit line, then
+review the clusters it finds and re-cut the confirmed ones in one batch. Not A: re-cutting now
+touches six units with matched C on a guess.
