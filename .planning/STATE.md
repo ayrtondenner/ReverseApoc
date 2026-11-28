@@ -6,10 +6,10 @@ current_phase: "07.2"
 current_phase_name: FNV-inspired matching pipeline
 status: executing
 stopped_at: Phase 07.2 context gathered
-last_updated: "2026-11-10T15:33:29.851Z"
-last_activity: 2026-11-09
+last_updated: "2026-11-28T16:13:02.215Z"
+last_activity: 2026-11-10
 last_activity_desc: Phase 07.2 execution started
-state_head: 725fce51069580d8b314fae8e63300e7527e55cf
+state_head: 686deea4eaad0962780c5c61b9b117fa87289719
 progress:
   total_phases: 10
   completed_phases: 7
@@ -31,14 +31,14 @@ See: .planning/PROJECT.md (updated 2026-10-26)
 Phase: 07.2 (FNV-inspired matching pipeline) — EXECUTING
 Plan: 1 of 16
 Status: Executing Phase 07.2
-Last activity: 2026-11-10 - Completed quick task 261110-f30: spike 012 comparison table and multi-arm landing credit; Phase 07.2 awaiting UAT (/gsd-verify-work 07.2)
+Last activity: 2026-11-28 - Completed quick task 261128-f4x: drive-hook-gaps-3 (drive guard: heredoc scanner, image removal, every interpreter's script run, padded edit path)
 
 Progress: [████████░░] 78%
 
 Next steps:
 1. Phase 07.2: all 16 plans complete, VERIFICATION 19/19 `human_needed`; owner UAT 6 tests pending (`/gsd-verify-work 07.2`).
-2. Quick batch (2026-11-12): backlog 999.12 (size-routed cascade) and the five pending todos, then a Haiku + GPT-6.1 Terra + Gemini Flash cascade drive.
-3. Backlog 999.1-999.4 closed (999.2 by plan 07-27, 999.4 by plan 07-06). Then Phase 8.
+2. Held runs the 2026-11-18 tooling waits on (full-diff A/B at 64-255 B, structure-first and structs at 256 B+, similarity order, held-v2 look-alikes, the leakage recall probe) and the owner rulings on twins and splits (todos under .planning/todos/pending/).
+3. Then Phase 8 (clean-room specs).
 
 ## Performance Metrics
 
@@ -165,6 +165,7 @@ None yet.
 | 261119-bhk | relocation control in the nightly preflight | 2026-11-19 | cacca532 | — | — |
 | 261119-bhj | tool provenance class | 2026-11-19 | 9e3c67bd | — | — |
 | 261119-bhp | three-shapes stop rule at 256 B and up | 2026-11-19 | e4dbdcff | — | — |
+| 261128-f4x | drive-hook-gaps-3: close the drive guard gaps (quote-aware heredoc scanner with a certainty rule; image rmi/rm/prune refused; launcher judged by its program, every interpreter's script run refused under a live drive, owner ruling 2026-11-28; padded edit path trimmed, Unicode padding refused). Four parallel lanes in worktrees, reviewed and security-reviewed, fix rounds on main. | 2026-11-28 | 686deea4 | verified | [261128-f4x-drive-hook-gaps-3](./quick/261128-f4x-drive-hook-gaps-3/) |
 
 ### Roadmap Evolution
 

@@ -39,3 +39,35 @@ may not write. The audit now trims the same ASCII whitespace JavaScript's `trim(
 the trimmed path or the raw one. If it is the raw one, test how `hooks.py` judges a
 newline-prefixed `file_path` on Edit and Write, and make it trim the same way, so the guard and
 the audit agree.
+
+## Owner rulings (2026-11-28)
+
+- **Gap 2, script runs of other interpreters:** extend to all. Under a live drive, a script run
+  of any interpreter is refused from any cwd, a clone included, as PowerShell already was (todo
+  hook-script-files, 2026-11-24): bash/sh with a script or stdin, cmd /c with a script or no
+  text, a script path as the program (a script suffix, or ./ .\ ../), `.`/`source`, python,
+  pyw, pypy, node, perl, ruby, deno, bun, cscript, wscript, mshta, uvx, wsl, `uv tool run` and
+  `uv run python|node`. Allowed: `uv run --no-project python -I <script outside>` and the
+  drive-stop / drive-status helpers. Not an allowlist of safe programs.
+- **Gap 3, image removal:** include prune. rmi and image rm/remove naming the shared image (or
+  by an id, an id prefix or sha256:), and image or system prune with -a/--all or a --filter,
+  are refused like a build or retag.
+
+## Resolution (quick 261128-f4x, 2026-11-28)
+
+Four lanes in worktrees, each reviewed (an independent reviewer for A and C, the background
+security review for all), fix rounds merged on main:
+- Gap 1: a quote-aware heredoc scanner with a certainty rule: a body is dropped only when the
+  scan is sure Bash reads it so (strict closing line; any case in $(...), $[, unclosed [, unsure
+  arithmetic, backtick heredoc, nested-frame newline, line continuation, unbalanced end drop
+  nothing).
+- Gap 3: removal and prune refused (above).
+- Gaps 2 and 4: a launcher is judged by the program it starts (find's `grep powershell` passes),
+  with a broad fail-closed test when the program cannot be placed; the script-run rule above.
+- Padded path: `_target` trims Claude Code's ASCII set and refuses a path still padded with a
+  Unicode space or BOM, as the driver audit does.
+
+Left open (noted, not built): Read/Glob/Grep paths are still judged untrimmed; the shared Bash
+splitter still reads an escaped `\;` as a separator (defended by the `-`-program fallback);
+bare `cmd /c x` (PATHEXT lookup) passes; zsh, dash, busybox, nodejs, npx, `watch`/`flock`/`ionice`
+and `Import-Module` are not counted; `def _sort_offender` is defined twice (pre-existing).
