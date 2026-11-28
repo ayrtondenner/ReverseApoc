@@ -1674,6 +1674,12 @@ _SHARED_IMAGE = "reverseapoc-build"  # reverseapoc-build:local, the tag a retag 
 _DOCKER_GROUPS = frozenset({_DOCKER_IMAGE, "container"})
 _IMAGE_RETAGS = frozenset({_DOCKER_TAG, "commit", "import", "pull"})
 _IMAGE_LOAD = "load"
+# todo drive-hook-gaps-3 (owner ruling 2026-11-28): removals drop the tag too, and prune -a/--all.
+_DOCKER_RMI = "rmi"
+_IMAGE_REMOVES = frozenset({"rm", "remove"})  # under `image` only: `container rm` is a container
+_PRUNE = "prune"
+_DOCKER_SYSTEM = "system"  # only `system prune` is judged here
+_PRUNE_ALL = re.compile(r"--all(?:=.*)?|-[^-]*a[^-]*")  # --all, -a and bundles such as -af, -fa
 # todo hook-script-files (owner ruling 2026-11-24): the hook judges a command line, not what a
 # script or a -Command text does, so under a live drive PowerShell runs nothing from any cwd:
 # directly, through cmd /c or a nested shell, or handed to one of these launchers.
@@ -1782,9 +1788,9 @@ def _drive_command(payload: Mapping, env: Mapping[str, str]) -> Decision:
 
 
 class _ImageBuild(Exception):  # noqa: N818 -- a verdict, not an error: the call is refused
-    """A docker image build or retag found anywhere in a call (a nested shell's or
-    substitution's text included): refused from every cwd under a live drive, with its own
-    reason."""
+    """A docker image build, retag or removal (a prune -a included) found anywhere in a call
+    (a nested shell's or substitution's text included): refused from every cwd under a live
+    drive, with its own reason."""
 
 
 class _ScriptRun(Exception):  # noqa: N818 -- a verdict, not an error: the call is refused
@@ -1803,10 +1809,11 @@ def _powershell_denial(root: str, run: str) -> Decision:
 
 
 def _image_denial(root: str, build: str) -> Decision:
-    return _deny(f"a reverseapoc drive holds {root}/{DRIVE_LOCK.as_posix()}, so the image build "
-                 f"or retag {build!r} is refused from any directory, a clone included: the "
-                 "compose image name is fixed, so a build, tag, commit, import, pull or load can "
-                 "move the shared reverseapoc-build:local tag whose id the running drive "
+    return _deny(f"a reverseapoc drive holds {root}/{DRIVE_LOCK.as_posix()}, so the image build, "
+                 f"retag or removal {build!r} is refused from any directory, a clone included: "
+                 "the compose image name is fixed, so a build, tag, commit, import, pull or load "
+                 "can move, and an rmi, image rm or prune -a can remove, the shared "
+                 "reverseapoc-build:local tag whose id the running drive "
                  "recorded in STARTED (run 20261120-codex lost its digest that way). Build after "
                  "the drive process exits (docs/toolchain.md); `docker compose run --rm -T build "
                  "...` from a clone still works")  # fmt: skip
@@ -1830,11 +1837,13 @@ def _past_options(words: Sequence[str], values: frozenset[str],
 
 
 def _image_build(name: str, rest: Sequence[str]) -> bool:
-    """Whether a docker or docker-compose call builds or re-tags an image: build, buildx,
-    builder or `image build`, any load, a tag, commit, import or pull naming reverseapoc-build
-    (each also under `image` or `container`), or a compose build or pull (_compose_build). An
-    unlisted option before the subcommand, and a subcommand or retag argument the hook cannot
-    read statically (a variable, a substitution, `%VAR%`, a leading ~), count as one."""
+    """Whether a docker or docker-compose call builds, re-tags or removes an image: build,
+    buildx, builder or `image build`, any load, a tag, commit, import or pull naming
+    reverseapoc-build (each also under `image` or `container`), an rmi or `image rm`/`remove`
+    naming it, an `image prune` or `system prune` with -a/--all (_prunes_all), or a compose
+    build or pull (_compose_build). An unlisted option before the subcommand, and a subcommand
+    or retag, removal or prune argument the hook cannot read statically (a variable, a
+    substitution, `%VAR%`, a leading ~), count as one."""
     if name == _DOCKER_COMPOSE:
         return _compose_build(rest)
     words = _past_options(rest, _DOCKER_VALUES, _DOCKER_FLAGS)
@@ -1843,12 +1852,25 @@ def _image_build(name: str, rest: Sequence[str]) -> bool:
     sub, args = (words[0], words[1:]) if words else ("", ())
     if sub == _COMPOSE:
         return _compose_build(args)
-    if sub in _DOCKER_GROUPS:
+    group = sub
+    if sub in _DOCKER_GROUPS or sub == _DOCKER_SYSTEM:
         sub, args = (args[0], args[1:]) if args else ("", ())
+    if group == _DOCKER_SYSTEM:
+        return bool(_UNPLACED.search(sub)) or (sub == _PRUNE and _prunes_all(args))
+    imaged = group == _DOCKER_IMAGE
     if sub in _IMAGE_BUILDERS or sub == _IMAGE_LOAD or _UNPLACED.search(sub):
         return True
-    return sub in _IMAGE_RETAGS and any(_SHARED_IMAGE in word.casefold() or _UNPLACED.search(word)
-                                        for word in args)  # fmt: skip
+    if imaged and sub == _PRUNE:
+        return _prunes_all(args)
+    named = sub in _IMAGE_RETAGS or sub == _DOCKER_RMI or (imaged and sub in _IMAGE_REMOVES)
+    return named and any(_SHARED_IMAGE in word.casefold() or _UNPLACED.search(word)
+                         for word in args)  # fmt: skip
+
+
+def _prunes_all(args: Sequence[str]) -> bool:
+    """Whether an image or system prune takes -a or --all (a short bundle such as -af counts),
+    or an argument the hook cannot read statically."""
+    return any(_PRUNE_ALL.fullmatch(word) or _UNPLACED.search(word) for word in args)
 
 
 def _compose_build(rest: Sequence[str]) -> bool:
