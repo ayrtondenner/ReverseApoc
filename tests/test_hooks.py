@@ -4053,3 +4053,242 @@ def test_a_padded_glob_pattern_or_grep_glob_is_refused(repo, pad, lead):
     for payload in (tool("Glob", repo, pattern=text), tool("Grep", repo, pattern="x", glob=text)):
         with pytest.raises(hooks.HookError, match="padded"):
             matching(payload, view_env(repo))
+
+
+# --- todo bash-splitter-escaped-separator: an escaped or quoted ; & | is a word
+# shlex gave an escaped `\;`, a quoted `';'` and a real `;` the same token, so every hook layer
+# took the first two for separators. The splitter now marks a token as an operator only when it
+# came from bare operator characters. The pins below are the splitter's output before the change
+# (recorded with the shlex splitter): no command in them holds escaped or quoted operator text
+# standing alone as a token, so none of them may move.
+SPLITTER_PINS = [
+    ("ls", [("ls", False)]),
+    ("ls -la tools", [("ls", False), ("-la", False), ("tools", False)]),
+    ("  ls\t-la  ", [("ls", False), ("-la", False)]),
+    ("cat a | grep b | wc -l", [("cat", False), ("a", False), ("|", True), ("grep", False),
+                                ("b", False), ("|", True), ("wc", False), ("-l", False)]),
+    ("a && b || c", [("a", False), ("&&", True), ("b", False), ("||", True), ("c", False)]),
+    ("a; b; c", [("a", False), (";", True), ("b", False), (";", True), ("c", False)]),
+    ("a;b", [("a", False), (";", True), ("b", False)]),
+    ("a & b", [("a", False), ("&", True), ("b", False)]),
+    ("sleep 1 &", [("sleep", False), ("1", False), ("&", True)]),
+    ("a&&b||c|d", [("a", False), ("&&", True), ("b", False), ("||", True), ("c", False),
+                   ("|", True), ("d", False)]),
+    ("a |& b", [("a", False), ("|&", True), ("b", False)]),
+    ("(cd x && ls)", [("(", True), ("cd", False), ("x", False), ("&&", True), ("ls", False),
+                      (")", True)]),
+    ("( a ; b )", [("(", True), ("a", False), (";", True), ("b", False), (")", True)]),
+    ("{ a; b; }", [("{", False), ("a", False), (";", True), ("b", False), (";", True),
+                   ("}", False)]),
+    ("a\nb\nc", [("a", False), ("\n", True), ("b", False), ("\n", True), ("c", False)]),
+    ("a;\nb", [("a", False), (";\n", True), ("b", False)]),
+    ("echo x > out.txt", [("echo", False), ("x", False), (">", True), ("out.txt", False)]),
+    ("echo x >> out.txt", [("echo", False), ("x", False), (">>", True), ("out.txt", False)]),
+    ("cmd 2>&1 | tee log", [("cmd", False), ("2", False), (">&", True), ("1", False),
+                            ("|", True), ("tee", False), ("log", False)]),
+    ("cmd 2> err &> all", [("cmd", False), ("2", False), (">", True), ("err", False),
+                           ("&>", True), ("all", False)]),
+    ("cmd < in > out", [("cmd", False), ("<", True), ("in", False), (">", True), ("out", False)]),
+    ("cmd <> f", [("cmd", False), ("<>", True), ("f", False)]),
+    ("cmd >| f", [("cmd", False), (">|", True), ("f", False)]),
+    ("cat <<EOF\nhello ; world\nEOF\necho done", [("cat", False), ("<<", True), ("EOF", False),
+                                                  ("\n\n", True), ("echo", False),
+                                                  ("done", False)]),
+    ("cat <<'EOF'\nit's $x\nEOF", [("cat", False), ("<<", True), ("EOF", False), ("\n", True)]),
+    ("cat <<-EOF\n\tx\n\tEOF\nls", [("cat", False), ("<<", True), ("EOF", False), ("\n\n", True),
+                                    ("ls", False)]),
+    ("cat <<< 'here string'", [("cat", False), ("<<<", True), ("here string", False)]),
+    ("echo 'a b c'", [("echo", False), ("a b c", False)]),
+    ('echo "a b c"', [("echo", False), ("a b c", False)]),
+    ('echo "a $b c"', [("echo", False), ("a $b c", False)]),
+    ("echo ''", [("echo", False), ("", False)]),
+    ('echo ""', [("echo", False), ("", False)]),
+    ("echo a'b c'd", [("echo", False), ("ab cd", False)]),
+    ('echo a"b c"d', [("echo", False), ("ab cd", False)]),
+    ("echo $'a\\nb'", [("echo", False), ("$a\\nb", False)]),
+    ("echo a\\ b", [("echo", False), ("a b", False)]),
+    ("echo a\\b", [("echo", False), ("ab", False)]),
+    ("echo \\$HOME", [("echo", False), ("$HOME", False)]),
+    ('echo "a\\"b"', [("echo", False), ('a"b', False)]),
+    ('echo "a\\\\b"', [("echo", False), ("a\\b", False)]),
+    ('echo "a\\nb"', [("echo", False), ("a\\nb", False)]),
+    ("echo 'a\\nb'", [("echo", False), ("a\\nb", False)]),
+    ("echo \\'x\\'", [("echo", False), ("'x'", False)]),
+    ('echo \\"x\\"', [("echo", False), ('"x"', False)]),
+    ("echo $(ls -la)", [("echo", False), ("$", False), ("(", True), ("ls", False), ("-la", False),
+                        (")", True)]),
+    ("echo `ls`", [("echo", False), ("`ls`", False)]),
+    ("x=1 y=2 cmd", [("x=1", False), ("y=2", False), ("cmd", False)]),
+    ("for f in a b; do echo $f; done", [("for", False), ("f", False), ("in", False), ("a", False),
+                                        ("b", False), (";", True), ("do", False), ("echo", False),
+                                        ("$f", False), (";", True), ("done", False)]),
+    ("if true; then echo y; fi", [("if", False), ("true", False), (";", True), ("then", False),
+                                  ("echo", False), ("y", False), (";", True), ("fi", False)]),
+    ("echo # not a comment", [("echo", False), ("#", False), ("not", False), ("a", False),
+                              ("comment", False)]),
+    ("find . -name '*.py' -exec grep x {} +", [("find", False), (".", False), ("-name", False),
+                                               ("*.py", False), ("-exec", False),
+                                               ("grep", False), ("x", False), ("{}", False),
+                                               ("+", False)]),
+    ("find . -exec true ;", [("find", False), (".", False), ("-exec", False), ("true", False),
+                             (";", True)]),
+    ("git log --format='%H %s'", [("git", False), ("log", False), ("--format=%H %s", False)]),
+    ("git commit -m \"$(cat <<'EOF'\nfix(x): y\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
+     "\nEOF\n)\"", [("git", False), ("commit", False), ("-m", False),
+                    ("$(cat <<'EOF'\n\n)", False)]),
+    ("uv run pytest -q tests/test_hooks.py", [("uv", False), ("run", False), ("pytest", False),
+                                              ("-q", False), ("tests/test_hooks.py", False)]),
+    ("echo a\r\nb", [("echo", False), ("a", False), ("\n", True), ("b", False)]),
+    ("a ;; b", [("a", False), (";;", True), ("b", False)]),
+    ("echo x>f", [("echo", False), ("x", False), (">", True), ("f", False)]),
+    ("echo x 2>/dev/null", [("echo", False), ("x", False), ("2", False), (">", True),
+                            ("/dev/null", False)]),
+    ("echo ~/x *.py ?.c", [("echo", False), ("~/x", False), ("*.py", False), ("?.c", False)]),
+    ("echo a=b --c=d", [("echo", False), ("a=b", False), ("--c=d", False)]),
+    ("", []),
+    ("   ", []),
+]  # fmt: skip
+SPLITTER_ERRORS = [
+    # was `echo $'it\'s'`, which shlex could not close; Bash reads `\'` inside `$'...'` as an
+    # escape, so that command is now one word (review of c980dc12)
+    ("echo $'it\\'s", "No closing quotation"),
+    ("echo 'unterminated", "No closing quotation"),
+    ('echo "unterminated', "No closing quotation"),
+    ("echo x\\", "No escaped character"),
+]
+
+
+@pytest.mark.parametrize("command,tokens", SPLITTER_PINS)
+def test_bash_splitter_keeps_its_output_without_an_escaped_or_quoted_operator(command, tokens):
+    assert hooks._bash_tokens(command) == tokens
+
+
+@pytest.mark.parametrize("command,error", SPLITTER_ERRORS)
+def test_bash_splitter_keeps_its_errors(command, error):
+    with pytest.raises(hooks.HookError) as raised:
+        hooks._bash_tokens(command)
+    assert str(raised.value) == f"the Bash command cannot be split as the shell splits it: {error}"
+
+
+SPLITTER_WORDS = [
+    ("find . -exec a \\; -exec b \\;", [("find", False), (".", False), ("-exec", False),
+                                        ("a", False), (";", False), ("-exec", False),
+                                        ("b", False), (";", False)]),
+    ("echo ';'", [("echo", False), (";", False)]),
+    ('echo "&&"', [("echo", False), ("&&", False)]),
+    ("echo '|'", [("echo", False), ("|", False)]),
+    ("echo a\\&\\&b", [("echo", False), ("a&&b", False)]),
+    ("echo \\|", [("echo", False), ("|", False)]),
+    ("echo a';'b", [("echo", False), ("a;b", False)]),
+    ("echo \\;;", [("echo", False), (";", False), (";", True)]),  # escaped, then a real one
+    ("echo ';'; ls", [("echo", False), (";", False), (";", True), ("ls", False)]),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("command,tokens", SPLITTER_WORDS)
+def test_bash_splitter_reads_an_escaped_or_quoted_operator_as_a_word(command, tokens):
+    assert hooks._bash_tokens(command) == tokens
+
+
+@pytest.mark.parametrize("command", ["find . -exec a \\; -exec b \\;", "echo ';'", 'echo "a;b"',
+                                     "echo a\\&\\&b", "echo '|' x", "echo \\| x"])  # fmt: skip
+def test_bash_splitter_keeps_an_escaped_or_quoted_operator_in_its_command(command):
+    assert len(hooks._separated("Bash", command)) == 1, command
+
+
+@pytest.mark.parametrize("command,count", [("a; b", 2), ("a && b", 2), ("a | b", 2),
+                                           ("echo ';'; ls", 2), ("echo \\& && ls | wc", 3)])
+def test_bash_splitter_still_splits_at_a_real_operator(command, count):
+    assert len(hooks._separated("Bash", command)) == count, command
+
+
+def test_bash_splitter_drops_a_backslash_newline_as_bash_does():
+    """Bash removes an unquoted backslash-newline before it reads words, so a program word after
+    one is read whole (shlex kept the newline: `&&\\` + newline + ` python` gave a lone newline
+    word that hid the program)."""
+    assert hooks._bash_tokens("true &&\\\n python x.py") == [
+        ("true", False), ("&&", True), ("python", False), ("x.py", False)]
+    assert hooks._bash_tokens("echo a \\\n b") == [("echo", False), ("a", False), ("b", False)]
+
+
+def test_drive_guard_reads_a_second_find_exec_as_finds_own(live_drive, scratch):
+    """The second -exec is now judged as find's own program, not by the cut-segment fallback
+    (whose run would be the cut segment `-exec python x.py ;` alone)."""
+    decision = guard(shell("Bash", "find . -exec true \\; -exec python x.py \\;", scratch),
+                     live_drive)  # fmt: skip
+    assert decision.deny
+    assert "drive-hook-gaps-3" in decision.reason
+    assert "'find . -exec true ; -exec python x.py ;'" in decision.reason
+
+
+@pytest.mark.parametrize("command", ["find . -name x -exec grep pwsh {} \\;", 'echo "a;b"',
+                                     "find . -exec true \\; -name pwsh"])  # fmt: skip
+def test_drive_guard_keeps_clone_work_with_an_escaped_separator(live_drive, scratch, command):
+    decision = guard(shell("Bash", command, scratch), live_drive)
+    assert not decision.deny, (command, decision.reason)
+
+
+# Review of c980dc12 against Git Bash: two older fail-open holes. Bash reads `$'...'` with
+# backslash escapes, so `\'` does not close it; and a `#` at a word start in bare text starts a
+# comment, so a quote after it pairs with nothing (ruling 2 keeps every word in the split, so
+# such a comment fails closed).
+ANSI_QUOTE_RUNS = [
+    "echo $'\\'' ; python x.py ; echo '\\'",
+    "echo $'\\'' $(python x.py) '\\'",
+]
+
+
+@pytest.mark.parametrize("command", ANSI_QUOTE_RUNS)
+def test_drive_guard_reads_an_ansi_quote_as_bash_does(live_drive, scratch, command):
+    decision = guard(shell("Bash", command, scratch), live_drive)
+    assert decision.deny, command
+    assert "drive-hook-gaps-3" in decision.reason
+    assert "python x.py" in decision.reason
+
+
+def test_bash_walk_finds_a_substitution_after_an_ansi_quote():
+    assert hooks._substitutions("Bash", "echo $'\\'' $(python x.py) '\\'") == ["python x.py"]
+
+
+COMMENTED_QUOTES = [
+    "echo a # '\npython x.py\necho b # '",
+    'echo a # "\npython x.py\necho b # "',
+    "echo a # `\npython x.py\necho b # `",
+    "cat <<EOF\nx\nEOF\necho a # '\npython x.py\necho b # '",
+    "a;# '\npython x.py\n# '",
+]
+
+
+@pytest.mark.parametrize("command", COMMENTED_QUOTES)
+def test_drive_guard_refuses_a_comment_that_holds_a_quote(live_drive, scratch, command):
+    with pytest.raises(hooks.HookError, match="cannot be split.*comment"):
+        guard(shell("Bash", command, scratch), live_drive)
+
+
+@pytest.mark.parametrize("command,tokens", [
+    ("echo a#b 'c'", [("echo", False), ("a#b", False), ("c", False)]),
+    ("echo \"x # 'y\"", [("echo", False), ("x # 'y", False)]),
+    ("git log --format=%H#'%s'", [("git", False), ("log", False), ("--format=%H#%s", False)]),
+    ("echo '#' \"it's\"", [("echo", False), ("#", False), ("it's", False)]),
+    ("echo $'a\\'b'", [("echo", False), ("$a\\'b", False)]),
+    ("echo a&\\\n&b", [("echo", False), ("a", False), ("&&", True), ("b", False)]),
+    ("echo a >\\\n> f", [("echo", False), ("a", False), (">>", True), ("f", False)]),
+])  # fmt: skip
+def test_bash_splitter_reads_quotes_beside_a_hash_and_ansi_quotes(command, tokens):
+    assert hooks._bash_tokens(command) == tokens
+
+
+@pytest.mark.parametrize("command", [
+    "echo a#b 'c'", "echo \"x # 'y\"", "git log --format=%H#'%s'", "echo $'a\\'b'",
+])  # fmt: skip
+def test_drive_guard_keeps_clone_work_beside_a_hash_or_ansi_quote(live_drive, scratch, command):
+    decision = guard(shell("Bash", command, scratch), live_drive)
+    assert not decision.deny, (command, decision.reason)
+
+
+def test_bash_splitter_keeps_the_commit_message_idiom_beside_a_comment_check():
+    """The idiom's heredoc body (an apostrophe and a `#` in it) is dropped before the split."""
+    command = ("git commit -m \"$(cat <<'EOF'\nfix(x): it's done # x\n\nCo-Authored-By: Claude "
+               "<noreply@anthropic.com>\nEOF\n)\"")  # fmt: skip
+    assert hooks._bash_tokens(command) == [("git", False), ("commit", False), ("-m", False),
+                                           ("$(cat <<'EOF'\n\n)", False)]  # fmt: skip

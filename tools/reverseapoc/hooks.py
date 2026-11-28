@@ -772,6 +772,11 @@ _DELIMITER_RUN = re.compile(r"""'(?P<single>[^']*)'|"(?P<double>[^"\\]*)"|\\(?P<
 _WORD_ENDS = " \t\n;&|()<>"  # what ends a shell word (and so may stand before a comment)
 _CASE = re.compile(r"case(?=[ \t\n;&|()<>]|$)")  # a `case` word: its patterns end in `)`
 _BASH_OPERATORS = ";&|()<>\n"
+_BASH_BLANKS = " \t\r"  # what separates words; a newline separates commands, like `;`
+_BASH_CONTINUATION = "\\\n"  # an unquoted backslash-newline, which Bash removes
+_DOUBLE_ESCAPES = '"\\'  # what a backslash escapes in a double-quoted run (posix shlex's rule)
+_ANSI_QUOTE = "$'"  # opens a run that Bash reads with backslash escapes, so `\'` stays in it
+_COMMENT_QUOTES = "'\"`"  # a comment holding one of these blocks the split (_bash_comment)
 # PowerShell: an operator (a redirection or a separator), else a word of quoted runs, backtick
 # escapes (an escaped space stays in the word) and plain characters.
 _POWERSHELL_TOKEN = re.compile(
@@ -1145,17 +1150,131 @@ def _heredocs_dropped(command: str) -> str:
 
 def _bash_tokens(command: str) -> list[tuple[str, bool]]:
     """(token, is an operator) as Bash splits the command: quotes removed, escapes resolved,
-    here-document bodies dropped. A command it cannot split blocks (exit 2)."""
-    lexer = shlex.shlex(_heredocs_dropped(command), posix=True,
-                        punctuation_chars=_BASH_OPERATORS)  # fmt: skip
-    lexer.whitespace = " \t\r"  # a newline separates commands, like `;`
-    lexer.whitespace_split = True
-    lexer.commenters = ""  # ruling 2: no `#` comment hides a word from the split
-    try:
-        texts = list(lexer)
-    except ValueError as exc:
-        raise HookError(f"the Bash command cannot be split as the shell splits it: {exc}") from None
-    return [(text, bool(text) and all(c in _BASH_OPERATORS for c in text)) for text in texts]
+    here-document bodies dropped. Only a run of bare _BASH_OPERATORS characters is an operator:
+    an escaped or quoted `;`, `&` or `|` is a word, or part of one (todo
+    bash-splitter-escaped-separator). Words follow posix shlex's rules, as the splitter did
+    before: in a double-quoted run a backslash escapes only `"` and `\\`, and no `#` starts a
+    comment (ruling 2). Where shlex read a command otherwise than Bash, the hook now reads it as
+    Bash does: a `$'...'` run ends at its first unescaped `'` (kept as written, `$` included), and
+    an unquoted backslash-newline is removed. A command it cannot split blocks (exit 2), as does
+    a comment that holds a quote (_bash_comment)."""
+    text = _heredocs_dropped(command)
+    tokens, index = [], _bash_blanks_end(text, 0)
+    while index < len(text):
+        if text[index] in _BASH_OPERATORS:
+            operator, index = _bash_operator(text, index)
+            tokens.append((operator, True))
+        else:
+            _bash_comment(text, index)
+            word, index = _bash_word(text, index)
+            tokens.append((word, False))
+        index = _bash_blanks_end(text, index)
+    return tokens
+
+
+def _splittable(condition: bool, reason: str) -> None:
+    """Block a Bash command the splitter cannot read, with the reason it cannot."""
+    if not condition:
+        raise HookError(f"the Bash command cannot be split as the shell splits it: {reason}")
+
+
+def _bash_comment(text: str, index: int) -> None:
+    """Block a `#` at the word start `index` whose line holds a quote or a backtick: Bash reads
+    the rest of the line as a comment, while the split, which keeps every word (ruling 2), would
+    pair that quote with one on a later line and hide the lines between (review of c980dc12)."""
+    if text[index] != "#":
+        return
+    end = text.find("\n", index)
+    line = text[index : len(text) if end < 0 else end]
+    _splittable(not any(quote in line for quote in _COMMENT_QUOTES),
+                "a # comment holds a quote, which Bash reads as comment text")  # fmt: skip
+
+
+def _ansi_quote_end(text: str, index: int) -> int:
+    """The index of the `'` closing the `$'...'` run opened at `index` (a backslash escapes the
+    next character in it, as Bash reads it), or -1 when none does."""
+    end = index + len(_ANSI_QUOTE)
+    while end < len(text) and text[end] != "'":
+        end += 2 if text[end] == "\\" else 1
+    return end if end < len(text) else -1
+
+
+def _bash_blanks_end(text: str, index: int) -> int:
+    """The index past the blanks and backslash-newlines at `index` (a newline is an operator)."""
+    while True:
+        if text.startswith(_BASH_CONTINUATION, index):
+            index += len(_BASH_CONTINUATION)
+        elif index < len(text) and text[index] in _BASH_BLANKS:
+            index += 1
+        else:
+            return index
+
+
+def _bash_operator(text: str, index: int) -> tuple[str, int]:
+    """The operator run at `index`, a backslash-newline inside it removed as Bash removes it
+    (`&\\` + newline + `&` is `&&`), and the index past it."""
+    parts = []
+    while index < len(text):
+        if text.startswith(_BASH_CONTINUATION, index):
+            index += len(_BASH_CONTINUATION)
+            continue
+        if text[index] not in _BASH_OPERATORS:
+            break
+        parts.append(text[index])
+        index += 1
+    return "".join(parts), index
+
+
+def _bash_word(text: str, index: int) -> tuple[str, int]:
+    """The word starting at `index` with its quotes and escapes resolved, and the index past it:
+    it ends at a bare blank or operator character."""
+    parts: list[str] = []
+    while index < len(text) and text[index] not in _BASH_BLANKS + _BASH_OPERATORS:
+        index = _bash_word_step(text, index, parts)
+    return "".join(parts), index
+
+
+def _bash_word_step(text: str, index: int, parts: list[str]) -> int:
+    """Append what one run of a word at `index` stands for to `parts`: a backslash-newline
+    (nothing), an escaped character, a `$'...'` run as written, a single- or double-quoted run,
+    or a plain character."""
+    char = text[index]
+    if text.startswith(_BASH_CONTINUATION, index):
+        return index + len(_BASH_CONTINUATION)
+    if text.startswith(_ANSI_QUOTE, index):
+        end = _ansi_quote_end(text, index)
+        _splittable(end >= 0, "No closing quotation")
+        parts.append("$" + text[index + len(_ANSI_QUOTE) : end])  # its extent, not its value
+        return end + 1
+    if char == "\\":
+        _splittable(index + 1 < len(text), "No escaped character")
+        parts.append(text[index + 1])
+        return index + 2
+    if char == "'":
+        end = text.find("'", index + 1)
+        _splittable(end >= 0, "No closing quotation")
+        parts.append(text[index + 1 : end])
+        return end + 1
+    if char == '"':
+        return _bash_double(text, index + 1, parts)
+    parts.append(char)
+    return index + 1
+
+
+def _bash_double(text: str, index: int, parts: list[str]) -> int:
+    """Append a double-quoted run's text from `index` (just past its `"`) to `parts`; the index
+    past its closing `"`. A backslash escapes `"` and `\\` and is kept before anything else."""
+    while index < len(text) and text[index] != '"':
+        if text[index] != "\\":
+            parts.append(text[index])
+            index += 1
+            continue
+        _splittable(index + 1 < len(text), "No escaped character")
+        escaped = text[index + 1]
+        parts.append(escaped if escaped in _DOUBLE_ESCAPES else text[index : index + 2])
+        index += 2
+    _splittable(index < len(text), "No closing quotation")
+    return index + 1
 
 
 def _powershell_tokens(command: str) -> list[tuple[str, bool]]:
@@ -1169,7 +1288,7 @@ def _powershell_tokens(command: str) -> list[tuple[str, bool]]:
 
 
 def _reading(tool: str, text: str) -> str:
-    """The form of a word the hook reads a script by: a Bash token as shlex gave it, a
+    """The form of a word the hook reads a script by: a Bash token as the splitter gave it, a
     PowerShell word with its quotes removed (a word that needed them for `$` or a backtick
     escape is caught by _EXPANSION)."""
     return _QUOTES.sub("", text) if tool == "PowerShell" else text
@@ -1231,8 +1350,8 @@ def _segment_scripts(tool: str, segment: Sequence[tuple[str, bool]]) -> Iterator
 
 def _simple_commands(tool: str, command: str) -> list[list[tuple[str, bool]]]:
     """The command's simple commands, each a list of (raw token, is an operator), split at
-    every separator (a redirection stays in its command). A Bash command shlex cannot split
-    blocks (exit 2)."""
+    every separator (a redirection stays in its command). A Bash command the splitter cannot
+    split blocks (exit 2)."""
     return [segment for segment, _separator in _separated(tool, command)]
 
 
@@ -1278,7 +1397,8 @@ def _bash_walk(tool: str, text: str, index: int, *, closing: bool) -> tuple[list
     """Walk Bash text from `index`: the contents of the substitutions found at this level, and,
     when `closing`, the index of the `)` that closes the substitution the walk started in.
     Outside single quotes a backslash escapes the next character, and `$(` and a backtick open a
-    substitution; parentheses count outside quotes."""
+    substitution; parentheses count outside quotes, and a `$'...'` run outside double quotes is
+    skipped whole (a backslash escapes in it, so `\\'` does not close it)."""
     found, depth, quoted = [], 1, False
     while index < len(text):
         char = text[index]
@@ -1291,6 +1411,10 @@ def _bash_walk(tool: str, text: str, index: int, *, closing: bool) -> tuple[list
                    else _backtick_end(tool, text, index + 1))  # fmt: skip
             found.append(text[index + opener : end])
             index = end + 1
+            continue
+        if text.startswith(_ANSI_QUOTE, index) and not quoted:
+            end = _ansi_quote_end(text, index)
+            index = len(text) if end < 0 else end + 1
             continue
         if char == "'" and not quoted:
             index = _quote_end(text, index) + 1
@@ -2037,7 +2161,7 @@ _ENV_SPLITS = frozenset({"-S", "--split-string"})  # its value is a command line
 _ENV_SPLIT_GLUED = ("-S", "--split-string=")
 _ENV_UNSPLIT = re.compile(r"[$\\`]")  # env -S expands ${X} and escapes: those fail closed
 _FIND_EXECS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
-_FIND_COMMA = ","  # find's list operator, which may lead a segment the `\;` split cut off
+_FIND_COMMA = ","  # find's list operator, which would lead a segment a `\;` split cut off
 # Start-Process's parameters, each matched by any prefix PowerShell would accept.
 _START_FILE = "filepath"
 _START_ARGUMENTS = "argumentlist"
@@ -2564,9 +2688,10 @@ def _launches_script(name: str, rest: Sequence[str], here: str | None,
 
 
 def _cut_find_runs_script(words: Sequence[str], here: str | None, live: tuple[str, ...]) -> bool:
-    """A segment led by an option or find's `,`: the rest of a find the Bash splitter cut at an
-    escaped `\\;` (shlex no longer marks it as escaped), judged by the broad test and, like
-    find's own, by each -exec program it holds."""
+    """A segment led by an option or find's `,`: what would be the rest of a find cut at an
+    escaped `\\;`, judged by the broad test and, like find's own, by each -exec program it
+    holds. The Bash splitter reads `\\;` as a word since todo bash-splitter-escaped-separator,
+    so no find is cut there; this stays as defence in depth (the owner's default)."""
     if not (words[0].startswith("-") or words[0] == _FIND_COMMA):
         return False
     # True: an -exec program is launched, judged with its variable and shell text
