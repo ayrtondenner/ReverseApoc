@@ -29,3 +29,19 @@ allowed in a matching session; a Unicode-padded path is refused; and the tests a
 in the container too.
 
 **Effort / value.** S / medium (it closes a parser differential on the egress guard).
+
+## Resolution (2026-11-28)
+
+`_target`'s trim-and-check moved into one helper, `_trimmed` (with `_padded`), which `_target`
+and the matching layer's `_read` both call. `_read` is the only place a Read, Glob or Grep path
+is taken from tool_input (the always layer has no opinion on those tools), and it hands the
+trimmed path to `_repo_relatives` and to the egress rule (`_egress_problem`/`_egress_forms`), so
+every judgement sees the path Claude Code opens; a path still padded with a Unicode space or BOM
+raises HookError (exit 2). Before the fix an egress Glob of `" \t<checkout>/orig\r\n"` passed.
+
+Glob `pattern` and Grep `glob`: not known for sure whether Claude Code trims them before ripgrep
+reads them, so neither form is assumed. `_refuse_padded_patterns` raises HookError for one padded
+at either end with any whitespace (ASCII or Unicode) or a BOM; it never trims silently. Grep's
+`pattern` is the regex, not a path, and is left alone.
+
+Tests: section "todo read-paths-trimmed" at the end of tests/test_hooks.py.
