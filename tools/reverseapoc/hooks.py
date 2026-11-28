@@ -107,6 +107,7 @@ _PATH_FIELD = {"Edit": "file_path", "Write": "file_path", "MultiEdit": "file_pat
 # trimmed form; these ASCII characters mirror driver.py's _CLAUDE_TRIMMED (c1a069d5, run
 # 20261124-ladder-w6-b: "\nC:/..." edited C:/...).
 _CLAUDE_TRIMMED = " \t\n\r\v\f"
+_BOM = chr(0xFEFF)  # JavaScript's trim drops it, str.isspace does not count it
 
 # D-16: the always-on layer's protected paths, repo-relative and casefolded.
 _PROTECTED_DIRS = {
@@ -529,7 +530,15 @@ def _target(payload: Mapping) -> tuple[str, Mapping]:
     raw = tool_input.get(field)
     if not isinstance(raw, str):
         raise HookError(f"{payload['tool_name']} payload has no {field} string")
-    return raw.strip(_CLAUDE_TRIMMED), tool_input
+    raw = raw.strip(_CLAUDE_TRIMMED)
+    # JavaScript's trim also drops Unicode space and the BOM, so a path still padded with one is
+    # a path Claude Code opens otherwise than the hook reads it: refused (exit 2), as driver.py's
+    # _claude_drive_form fails closed on it.
+    if raw and (raw[0].isspace() or raw[-1].isspace() or _BOM in (raw[0], raw[-1])):
+        raise HookError(f"{payload['tool_name']} path {raw!r} is still padded after the ASCII "
+                        "trim (a Unicode space or BOM), which Claude Code's JavaScript trim "
+                        "reads differently, so the hook refuses it")  # fmt: skip
+    return raw, tool_input
 
 
 def _string(mapping: Mapping, key: str) -> str:

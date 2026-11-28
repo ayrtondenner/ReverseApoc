@@ -3380,3 +3380,22 @@ def test_drive_guard_judges_a_padded_edit_path_trimmed(live_drive, scratch, befo
         assert decision.deny, payload["tool_name"]
         assert "drive.lock" in decision.reason
         assert repr(target) in decision.reason  # the trimmed path Claude Code opens
+
+
+# JavaScript's trim also drops Unicode space and the BOM, which the ASCII strip keeps, so a path
+# still padded after it is refused (exit 2) rather than judged as another path (security review).
+UNICODE_PADS = [chr(0x00A0), chr(0x3000), chr(0x2028), chr(0xFEFF)]  # NBSP, ideographic, LS, BOM
+
+
+@pytest.mark.parametrize("pad", UNICODE_PADS)
+@pytest.mark.parametrize("lead", [True, False])
+def test_an_edit_path_still_padded_after_the_ascii_trim_is_refused(repo, pad, lead):
+    unit = _view_unit(repo)
+    env = view_env(repo)
+    for target in (repo / "orig" / "UFO2P.EXE", unit):
+        padded = pad + native(target) if lead else native(target) + pad
+        payload = in_repo(edit(padded, "a", "b"), repo)
+        with pytest.raises(hooks.HookError, match="still padded"):
+            always(payload, env)
+        with pytest.raises(hooks.HookError, match="still padded"):
+            matching(payload, env)
