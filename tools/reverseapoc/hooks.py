@@ -1676,12 +1676,66 @@ _IMAGE_RETAGS = frozenset({_DOCKER_TAG, "commit", "import", "pull"})
 _IMAGE_LOAD = "load"
 # todo hook-script-files (owner ruling 2026-11-24): the hook judges a command line, not what a
 # script or a -Command text does, so under a live drive PowerShell runs nothing from any cwd:
-# directly, through cmd /c or a nested shell, or handed to one of these launchers.
+# directly, through cmd /c or a nested shell, or handed to one of these launchers. todo
+# drive-hook-gaps-3 (owner ruling 2026-11-28, "extend to all"): nor does any other interpreter
+# run a script: bash or sh on a script or stdin, cmd on a batch file, python, py, node, a
+# script path as the program, and `uv run` of any of them. A launcher is judged by the program
+# it runs (_launched_programs), never by every word it is handed.
 _POWERSHELLS = frozenset({"powershell", "pwsh"})
+_BASHES = frozenset({"bash", "sh"})
+_INTERPRETER = re.compile(r"python[\d.]*|py|node")  # python3, python3.14 ...
+_BATCH_SUFFIX = re.compile(r"\.(?:bat|cmd)$", re.IGNORECASE)
 _LAUNCHERS = frozenset({"start-process", "saps", "start", "timeout", "env", "xargs", "nohup",
                         "exec", "nice", "time", "command", "builtin", "winpty", "find", "call",
                         "sudo", "setsid", "stdbuf"})  # fmt: skip
 _LAUNCHED_SPLIT = re.compile(r"""[\s,'"]+""")  # a launcher's argument may hold a command line
+# The options of the launchers whose program follows them: (those taking a value, value-free).
+_NO_OPTIONS: tuple[frozenset[str], frozenset[str]] = (frozenset(), frozenset())
+_LAUNCHER_OPTIONS = {
+    "xargs": (frozenset({"-a", "--arg-file", "-d", "--delimiter", "-E", "-I", "-L", "-n",
+                         "--max-args", "-P", "--max-procs", "-s", "--max-chars"}),
+              frozenset({"-0", "--null", "-r", "--no-run-if-empty", "-t", "--verbose", "-p",
+                         "--interactive", "-x", "--exit", "-o", "--open-tty"})),
+    "nice": (frozenset({"-n", "--adjustment"}), frozenset()),
+    "sudo": (frozenset({"-u", "--user", "-g", "--group", "-C", "-D", "-p", "--prompt", "-U",
+                        "-r", "-t"}),
+             frozenset({"-E", "--preserve-env", "-H", "--set-home", "-n", "--non-interactive",
+                        "-S", "--stdin", "-b", "--background", "-k", "-A", "-B"})),
+    "stdbuf": (frozenset({"-i", "--input", "-o", "--output", "-e", "--error"}), frozenset()),
+    "setsid": (frozenset(), frozenset({"-c", "--ctty", "-f", "--fork", "-w", "--wait"})),
+    "exec": (frozenset({"-a"}), frozenset({"-c", "-l"})),
+    "command": (frozenset(), frozenset({"-p"})),
+    "time": (frozenset({"-o", "--output", "-f", "--format"}),
+             frozenset({"-p", "--portability", "-v", "--verbose", "-a", "--append", "-q",
+                        "--quiet"})),
+    "nohup": _NO_OPTIONS, "builtin": _NO_OPTIONS, "winpty": _NO_OPTIONS, "call": _NO_OPTIONS,
+}  # fmt: skip
+_COMMAND_LOOKUPS = frozenset({"-v", "-V"})
+_ENV_VALUES = frozenset({"-u", "--unset", "-C", "--chdir"})
+_ENV_FLAGS = frozenset({"-i", "--ignore-environment", "-0", "--null", "-v", "--debug", "-"})
+_ENV_SPLITS = frozenset({"-S", "--split-string"})  # its value is a command line of its own
+_FIND_EXECS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
+_FIND_ENDS = frozenset({";", "\\;", "+"})
+# Start-Process's parameters, each matched by any prefix PowerShell would accept.
+_START_FILE = "filepath"
+_START_ARGUMENTS = "argumentlist"
+_START_VALUES = frozenset({_START_FILE, _START_ARGUMENTS, "workingdirectory", "credential",
+                           "redirectstandarderror", "redirectstandardinput",
+                           "redirectstandardoutput", "windowstyle", "verb", "environment"})
+_START_SWITCHES = frozenset({"wait", "nonewwindow", "passthru", "loaduserprofile",
+                             "usenewenvironment"})  # fmt: skip
+_START_POSITIONS = (_START_FILE, _START_ARGUMENTS)
+_CMD_START_VALUES = frozenset({"/d", "/node", "/affinity"})  # cmd's start: these take a value
+_CMD_SWITCH = "/"
+# uv's options around `run` (one in _UV_VALUES takes the next word); any other one fails closed.
+_UV_RUN = "run"
+_UV_VALUES = frozenset({"--with", "--with-editable", "--with-requirements", "--python", "-p",
+                        "--project", "--directory", "--package", "--extra", "--group",
+                        "--only-group", "--env-file", "--index", "--cache-dir", "--config-file",
+                        "--color"})  # fmt: skip
+_UV_FLAGS = frozenset({_UV_NO_PROJECT, "--frozen", "--locked", "--quiet", "-q", "--no-sync",
+                       "--offline", "--isolated", "--all-extras", "--no-dev", "--verbose", "-v",
+                       "--no-cache", "--active", "--exact", "--no-progress", "--no-config"})
 # The repo's own helpers stand in for the operator's scripts: `uv run reverseapoc <helper> RUN`,
 # then at most the helper's one option and its value.
 _DRIVE_HELPERS = {"drive-stop": "--wait-minutes", "drive-status": "--log"}
@@ -1777,7 +1831,7 @@ def _drive_command(payload: Mapping, env: Mapping[str, str]) -> Decision:
     except _ImageBuild as build:
         return _image_denial(live[0], str(build))
     except _ScriptRun as run:
-        return _powershell_denial(live[0], str(run))
+        return _script_run_denial(live[0], str(run))
     return _drive_denial(live[0], f"the {tool} command's {offender!r}") if offender else NO_OPINION
 
 
@@ -1788,18 +1842,23 @@ class _ImageBuild(Exception):  # noqa: N818 -- a verdict, not an error: the call
 
 
 class _ScriptRun(Exception):  # noqa: N818 -- a verdict, not an error: the call is refused
-    """A PowerShell run found anywhere in a call: refused from every cwd under a live drive,
-    with its own reason (todo hook-script-files)."""
+    """A script run found anywhere in a call (_script_run: PowerShell, todo hook-script-files;
+    any other interpreter, todo drive-hook-gaps-3): refused from every cwd under a live drive,
+    with its own reason."""
 
 
-def _powershell_denial(root: str, run: str) -> Decision:
-    return _deny(f"a reverseapoc drive holds {root}/{DRIVE_LOCK.as_posix()}, so the PowerShell "
-                 f"run {run!r} is refused from any directory, a clone included: the hook judges "
-                 "a command line, not what a -File script or a -Command text does, so such a run "
-                 "could write under the checkout unseen (todo hook-script-files, owner ruling "
-                 "2026-11-24). To stop or watch the drive use `uv run reverseapoc drive-stop RUN "
-                 "[--wait-minutes N]` or `uv run reverseapoc drive-status RUN [--log PATH]`; run "
-                 "other scripts after the drive process exits")  # fmt: skip
+def _script_run_denial(root: str, run: str) -> Decision:
+    return _deny(f"a reverseapoc drive holds {root}/{DRIVE_LOCK.as_posix()}, so the script run "
+                 f"{run!r} is refused from any directory, a clone included: the hook judges a "
+                 "command line, not what a script or a command text does, so such a run could "
+                 "write under the checkout unseen (PowerShell: todo hook-script-files, owner "
+                 "ruling 2026-11-24; bash or sh on a script, cmd on a batch file, python, node, "
+                 "a script path and `uv run` of them: todo drive-hook-gaps-3, owner ruling "
+                 "2026-11-28). To stop or watch the drive use `uv run reverseapoc drive-stop RUN "
+                 "[--wait-minutes N]` or `uv run reverseapoc drive-status RUN [--log PATH]`; a "
+                 "scratchpad script that reads runs as `uv run --no-project python -I <script "
+                 "outside the checkout>`; run other scripts after the drive process "
+                 "exits")  # fmt: skip
 
 
 def _image_denial(root: str, build: str) -> Decision:
@@ -2012,7 +2071,7 @@ def _drive_segment(
         return here, (_Run("", here, values, True) if values else None), ""
     head, rest = words[0], words[1:]
     name = _command_name(head)
-    if name in _POWERSHELLS or (name in _LAUNCHERS and _launches_powershell(rest)):
+    if _script_run(head, rest, here, live, False):
         raise _ScriptRun(" ".join(words))
     if name in _LAUNCHERS:
         _launched_image_build(rest)
@@ -2042,11 +2101,186 @@ def _drive_segment(
     return here, _Run(head, here, named, read), ""
 
 
-def _launches_powershell(rest: Sequence[str]) -> bool:
-    """Whether a launcher's words name PowerShell anywhere, a word's own command line (`bash -c
-    "pwsh -File x"`, `env -S "..."`, Start-Process's arguments) included."""
-    return any(_command_name(part) in _POWERSHELLS
-               for word in rest for part in _LAUNCHED_SPLIT.split(word))  # fmt: skip
+def _script_run(head: str, rest: Sequence[str], here: str | None, live: tuple[str, ...],
+                launched: bool) -> bool:  # fmt: skip
+    """Whether a program runs a script, which a live drive refuses from any cwd: PowerShell in
+    any form (todo hook-script-files), and (todo drive-hook-gaps-3) a script path, python, py or
+    node, uv running one (_uv_script), bash or sh on a script or stdin and cmd on a script
+    (_shell_script), or a launcher whose program is any of these (_launches_script).
+    `launched`: the program a launcher runs, whose command text _nested never reads."""
+    name = _command_name(head)
+    if name in _POWERSHELLS or _script_path(name) or _INTERPRETER.fullmatch(name):
+        return True
+    if name == "uv":
+        return _uv_script(rest, here, live)
+    if name in _NESTED_SHELLS:
+        return _shell_script(name, rest, here, live, launched)
+    return name in _LAUNCHERS and _launches_script(name, rest, here, live)
+
+
+def _script_path(name: str) -> bool:
+    """A program word that names a script: _SCRIPT_SUFFIX's suffixes, .bat and .cmd."""
+    return bool(_SCRIPT_SUFFIX.search(name) or _BATCH_SUFFIX.search(name))
+
+
+def _uv_script(rest: Sequence[str], here: str | None, live: tuple[str, ...]) -> bool:
+    """`uv [options] run [options] <program>` whose program runs a script (python, a script
+    path ...), but for _uv_read's shapes (the scratchpad script, the drive helpers). An unlisted
+    uv option fails closed in a call that holds `run`, since it may take the next word."""
+    if _uv_read(rest, here, live):
+        return False
+    words = _past_options(rest, _UV_VALUES, _UV_FLAGS)
+    if words is None:
+        return _UV_RUN in rest
+    if not words or words[0] != _UV_RUN:
+        return False
+    program = _past_options(words[1:], _UV_VALUES, _UV_FLAGS)
+    if program is None:
+        return True
+    return bool(program) and _script_run(program[0], program[1:], here, live, True)
+
+
+def _shell_script(name: str, rest: Sequence[str], here: str | None, live: tuple[str, ...],
+                  launched: bool) -> bool:  # fmt: skip
+    """bash or sh on a script or stdin (no -c text), or cmd /c, /k or /r whose text starts
+    with a script. A shell the segment runs itself has its text judged by _nested; a launched
+    one's text is judged here as a call of its own, and refused when it holds a script run or
+    cannot be read."""
+    text, _ = _nested_text(name, rest)
+    if text is None:
+        return name in _BASHES
+    first = next((part for part in _LAUNCHED_SPLIT.split(text) if part), "")
+    if name == "cmd" and _script_path(_command_name(first)):
+        return True
+    if not launched:
+        return False
+    try:
+        _drive_offender(_NESTED_SHELLS[name], text, here, live)
+    except (_ScriptRun, HookError):
+        return True
+    return False
+
+
+def _launches_script(name: str, rest: Sequence[str], here: str | None,
+                     live: tuple[str, ...]) -> bool:  # fmt: skip
+    """Whether a launcher's program (_launched_programs) runs a script; when the program cannot
+    be placed, whether any word names one (_names_script), so the reader fails closed."""
+    programs = _launched_programs(name, rest)
+    if programs is None:
+        return _names_script(rest)
+    return any(_script_run(program[0], program[1:], here, live, True)
+               for program in programs if program)  # fmt: skip
+
+
+def _names_script(words: Sequence[str]) -> bool:
+    """The broad test: whether any part of `words`, a word's own command line split (`bash -c
+    "pwsh -File x"`, Start-Process's arguments), names PowerShell, bash, sh, python, py, node
+    or a script."""
+    names = (_command_name(part) for word in words for part in _LAUNCHED_SPLIT.split(word))
+    return any(name in _POWERSHELLS or name in _BASHES or _script_path(name)
+               or _INTERPRETER.fullmatch(name) for name in names)  # fmt: skip
+
+
+def _launched_programs(name: str, rest: Sequence[str]) -> list[Sequence[str]] | None:
+    """The programs a launcher runs, each with its arguments (none for a find without -exec);
+    None when an option is unknown or the program cannot be placed."""
+    if name == "find":
+        return list(_find_programs(rest))
+    if name == "start":
+        return _cmd_start(rest)
+    if name == "command" and rest[:1] and rest[0] in _COMMAND_LOOKUPS:
+        return []  # `command -v x` only names where x is
+    if name == _TIMEOUT:
+        program = _untimed(rest)
+    elif name == "env":
+        program = _env_program(rest)
+    elif name in ("start-process", "saps"):
+        program = _start_process(rest)
+    else:
+        program = _past_options(rest, *_LAUNCHER_OPTIONS[name])
+    return None if program is None else [program]
+
+
+def _find_programs(rest: Sequence[str]) -> Iterator[Sequence[str]]:
+    """The commands find's -exec, -execdir, -ok and -okdir run, each up to its `;` or `+`."""
+    for index, word in enumerate(rest):
+        if word in _FIND_EXECS:
+            yield list(itertools.takewhile(lambda arg: arg not in _FIND_ENDS, rest[index + 1 :]))
+
+
+def _env_program(rest: Sequence[str]) -> Sequence[str] | None:
+    """The command env runs: past its options and NAME=value words, -S or --split-string's text
+    split into words of its own; None at an unknown option."""
+    words = list(rest)
+    while words and (words[0].startswith("-") or _BASH_ASSIGNMENT.match(words[0])):
+        word, words = words[0], words[1:]
+        if word in _ENV_SPLITS and words:
+            words = [*words[0].split(), *words[1:]]
+        elif word.startswith("--split-string="):
+            words = [*word.partition("=")[2].split(), *words]
+        elif word in _ENV_VALUES:
+            words = words[1:]
+        elif not (word in _ENV_FLAGS or _BASH_ASSIGNMENT.match(word)
+                  or (word.startswith("--") and "=" in word)):  # fmt: skip
+            return None
+    return words
+
+
+def _start_process(rest: Sequence[str]) -> list[str] | None:
+    """Start-Process's program: its -FilePath (or a prefix of it) or first positional, then its
+    -ArgumentList or second positional split into words; None at an unknown or ambiguous
+    parameter, a third positional or no program."""
+    bound: dict[str, str] = {}
+    positional = []
+    words = iter(rest)
+    for word in words:
+        if not word.startswith("-"):
+            positional.append(word)
+            continue
+        param = _start_parameter(word[1:].casefold())
+        if param is None:
+            return None
+        if param in _START_VALUES:
+            bound[param] = next(words, "")
+    free = [slot for slot in _START_POSITIONS if slot not in bound]
+    if len(positional) > len(free):
+        return None
+    bound.update(zip(free, positional, strict=False))
+    if not bound.get(_START_FILE):
+        return None
+    arguments = _LAUNCHED_SPLIT.split(bound.get(_START_ARGUMENTS, ""))
+    return [bound[_START_FILE], *(part for part in arguments if part)]
+
+
+def _start_parameter(prefix: str) -> str | None:
+    """The Start-Process parameter `prefix` names in full or alone abbreviates, or None."""
+    names = _START_VALUES | _START_SWITCHES
+    if prefix in names:
+        return prefix
+    matches = [param for param in names if prefix and param.startswith(prefix)]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _cmd_start(rest: Sequence[str]) -> list[Sequence[str]] | None:
+    """What `start` runs, read as cmd's (an optional title, which the quotes that mark it no
+    longer show, so read with and without the first word; then its /x switches) and as
+    PowerShell's Start-Process alias; None when a PowerShell parameter leads that Start-Process
+    cannot read."""
+    programs = [_past_switches(rest), _past_switches(rest[1:])]
+    start = _start_process(rest)
+    if start is not None:
+        programs.append(start)
+    elif rest[:1] and rest[0].startswith("-"):
+        return None
+    return programs
+
+
+def _past_switches(words: Sequence[str]) -> Sequence[str]:
+    """cmd start's words after its /x switches; /d, /node and /affinity take the next word."""
+    index = 0
+    while index < len(words) and words[index].startswith(_CMD_SWITCH):
+        index += 2 if words[index].casefold() in _CMD_START_VALUES else 1
+    return words[index:]
 
 
 def _launched_image_build(rest: Sequence[str]) -> None:

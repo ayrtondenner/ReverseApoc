@@ -3328,3 +3328,120 @@ def test_drive_guard_keeps_writes_beside_the_new_reads_refused(live_drive, scrat
     decision = guard(shell(name, text, cwd), live_drive)
     assert decision.deny, text
     assert "drive.lock" in decision.reason
+
+
+# --- 261128-f4x lane C (todo drive-hook-gaps-3, gaps 2 and 4): script runs of every interpreter,
+# judged by the launched program
+# Gap 4: a launcher is judged by the program it runs, not by every word it is handed, so a read
+# that merely names PowerShell passes. Gap 2 (owner ruling 2026-11-28, "extend to all"): under a
+# live drive a script run of any interpreter is refused from any cwd, as PowerShell's is.
+LAUNCHED_READS = [
+    ("Bash", "find . -name x -exec grep powershell {} +", "live_drive"),
+    ("Bash", "find . -name x -exec grep powershell {} +", "scratch"),
+    ("Bash", "env grep pwsh x", "scratch"),
+    ("Bash", "xargs grep powershell", "scratch"),
+    ("Bash", "nohup grep pwsh f", "scratch"),
+    ("Bash", "find . -name '*.ps1'", "scratch"),  # a find with no -exec launches nothing
+]
+
+
+@pytest.mark.parametrize("name,command,where", LAUNCHED_READS)
+def test_drive_guard_judges_a_launcher_by_its_program(live_drive, scratch, name, command, where):
+    cwd = scratch if where == "scratch" else live_drive
+    text = _placed(name, command, live_drive, scratch)
+    decision = guard(shell(name, text, cwd), live_drive)
+    assert not decision.deny, (text, decision.reason)
+
+
+LAUNCHED_SCRIPT_RUNS = [
+    ("Bash", "env pwsh -File x"),
+    ("Bash", "env FOO=1 pwsh"),
+    ("Bash", "env -S \"pwsh -File x\""),
+    ("Bash", "env -i FOO=1 -S \"BAR=2 pwsh -File x\""),
+    ("Bash", "nohup bash -c \"pwsh -File x\""),
+    ("Bash", "find . -exec pwsh -File x {} ;"),
+    ("Bash", "find . -name x -exec grep -l y {} + -execdir python x.py {} +"),
+    ("PowerShell", "Start-Process pwsh"),
+    ("PowerShell", "Start-Process -FilePath powershell"),
+    ("PowerShell", "Start-Process -File python -ArgumentList x.py -Wait"),
+    ("PowerShell", "Start-Process cmd '/c x.bat'"),
+    ("Bash", "nice --weird pwsh -File x"),  # an unknown option fails closed
+    ("Bash", "nice --weird python x.py"),
+    ("Bash", "xargs -n 1 python x.py"),
+    ("Bash", "timeout 60 node x.js"),
+    ("Bash", "sudo -u x env python x.py"),
+    ("Bash", "start \"\" python x.py"),  # cmd's start: an empty title first
+]
+SCRIPT_RUNS_2 = [
+    ("Bash", "bash x.sh"),
+    ("Bash", "sh x.sh"),
+    ("Bash", "bash -l x.sh"),
+    ("Bash", "cat {scratch}/x | sh"),
+    ("Bash", "cmd /c x.bat"),
+    ("PowerShell", "cmd /c scripts\\run.cmd"),
+    ("Bash", "./x.sh"),
+    ("Bash", "x.ps1"),
+    ("Bash", "scripts/run.bat"),
+    ("PowerShell", ".\\x.ps1"),
+    ("Bash", "python x.py"),
+    ("Bash", "python3 -c \"print(1)\""),
+    ("Bash", "python3.14 -m pytest"),
+    ("PowerShell", "py -3 x.py"),
+    ("Bash", "node x.js"),
+    ("Bash", "uv run python x.py"),
+    ("Bash", "uv run --frozen python3 -c \"print(1)\""),
+    ("Bash", "uv run --no-project python -m pytest"),
+    ("Bash", "uv run --weird reverseapoc gate --all"),  # an unknown uv option fails closed
+    ("Bash", "uv run x.py"),
+    ("Bash", "nohup python x.py"),
+    ("Bash", "env python x.py"),
+    ("Bash", "FOO=1 python x.py"),
+]
+
+
+@pytest.mark.parametrize("where", ["scratch", "live_drive"])
+@pytest.mark.parametrize("name,command", LAUNCHED_SCRIPT_RUNS + SCRIPT_RUNS_2)
+def test_drive_guard_refuses_every_interpreters_script_run(live_drive, scratch, where, name,
+                                                           command):  # fmt: skip
+    cwd = scratch if where == "scratch" else live_drive
+    text = _placed(name, command, live_drive, scratch)
+    decision = guard(shell(name, text, cwd), live_drive)
+    assert decision.deny, text
+    assert "drive-hook-gaps-3" in decision.reason
+    assert "hook-script-files" in decision.reason
+    assert "drive-stop" in decision.reason
+
+
+CLONE_WORK = [
+    ("Bash", "uv run --no-project python -I {scratch}/probe.py"),
+    ("Bash", "uv run --no-project -q python -I -B {scratch}/probe.py"),
+    ("Bash", "uv run reverseapoc drive-stop 20261128-x --wait-minutes 5"),
+    ("Bash", "uv run pytest -q"),
+    ("Bash", "uv run --frozen reverseapoc gate --all"),
+    ("Bash", "uv run ruff check ."),
+    ("Bash", "bash -c \"ls\""),
+    ("Bash", "cmd /c dir"),
+    ("PowerShell", "cmd /c dir"),
+    ("Bash", "command -v python"),
+    ("Bash", "grep -n python tools/x.py"),
+]
+
+
+@pytest.mark.parametrize("name,command", CLONE_WORK)
+def test_drive_guard_keeps_clone_work_beside_script_runs(live_drive, scratch, name, command):
+    text = _placed(name, command, live_drive, scratch)
+    decision = guard(shell(name, text, scratch), live_drive)
+    assert not decision.deny, (text, decision.reason)
+
+
+@pytest.mark.parametrize("state", ["stale_drive", "repo"])
+@pytest.mark.parametrize("name,command", [("Bash", "bash x.sh"), ("Bash", "python x.py"),
+                                          ("Bash", "env -S \"pwsh -File x\""),
+                                          ("Bash", "uv run python x.py"),
+                                          ("PowerShell", "Start-Process -FilePath powershell"),
+                                          ("Bash", "nice --weird python x.py")])  # fmt: skip
+def test_drive_guard_allows_every_script_run_without_a_live_drive(state, name, command, scratch,
+                                                                  request):  # fmt: skip
+    repo = request.getfixturevalue(state)
+    text = _placed(name, command, repo, scratch)
+    assert not guard(shell(name, text, scratch), repo).deny, text
