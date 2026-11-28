@@ -3561,6 +3561,18 @@ def test_a_case_word_split_by_a_line_continuation_drops_nothing():
     assert hooks._heredocs_dropped(command) == command
 
 
+@pytest.mark.parametrize("command", [
+    "cat <<E\\\nOF\nrm -rf tools\nEOF",  # top level: the delimiter is EOF, joined
+    "cat <<EOF; echo x\\\ny\nrm -rf tools\nEOF",  # top level, after the operator
+    'cat <<EOF; echo "a\\\nb"\nrm -rf tools\nEOF',  # inside double quotes
+    'cat <<EOF; echo "${x:-a\\\nb}"\nrm -rf tools\nEOF',  # inside ${...}
+])  # fmt: skip
+def test_a_line_continuation_in_any_frame_drops_nothing(command):
+    # security review of 4df2a3b3: Bash removes a backslash-newline before it reads words, in
+    # every frame but a single-quoted run, so a scan that reads the two lines apart is unsure
+    assert hooks._heredocs_dropped(command) == command
+
+
 @pytest.mark.parametrize("command", UNCERTAIN_HEREDOCS)
 def test_drive_guard_drops_no_body_it_is_not_certain_of(live_drive, scratch, command):
     text = _placed("Bash", command, live_drive, scratch)

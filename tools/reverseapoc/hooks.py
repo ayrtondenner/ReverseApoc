@@ -947,6 +947,13 @@ def _skipped(command: str, index: int, end: int, frames: Sequence[_Frame]) -> in
     return end
 
 
+def _continuation(command: str, index: int) -> None:
+    """A backslash-newline at `index` is not modelled: Bash removes it before it reads words in
+    every frame but a single-quoted run, so `ca\\` + `se` is `case` and `<<E\\` + `OF` opens EOF,
+    while this scan reads the two lines apart."""
+    _certain(not command.startswith("\\\n", index))
+
+
 def _word_start(command: str, index: int) -> bool:
     return index == 0 or command[index - 1] in _WORD_ENDS
 
@@ -960,8 +967,7 @@ def _bare_step(command: str, index: int, stack: list[_Frame], found: list[_Hered
     if opened is not None:
         return opened
     if char == "\\":
-        # a backslash-newline joins a word (`ca\` + `se` is `case`), which this scan reads apart
-        _certain(frame.kind != "$(" or not command.startswith("\\\n", index))
+        _continuation(command, index)
         return _skipped(command, index, index + 2, stack[:-1])
     if char == "\n":
         _certain(not _waiting(stack[:-1]))
@@ -1033,6 +1039,7 @@ def _double_step(command: str, index: int, stack: list[_Frame]) -> int:
     if opened is not None:
         return opened
     if char == "\\":
+        _continuation(command, index)
         return _skipped(command, index, index + 2, stack)
     if char == "`":
         return _skipped(command, index, _quoted_end(command, index), stack)
