@@ -3546,6 +3546,10 @@ UNCERTAIN_HEREDOCS = [
     "echo `cat <<EOF`\nrm -rf {repo}/tools\nEOF",  # a heredoc inside backticks
     "cat > notes.txt <<EOF\nrm -rf {repo}/tools\nEOF\n((x",  # a frame left open
     "cat > notes.txt <<EOF\r\nrm -rf {repo}/tools\r\nEOF\r\n",  # CRLF closes nothing
+    # security review of ce9be818: an unquoted body joins a backslash-newline first, so EO\ + F
+    # closes it in Bash and the rm runs, while a line-by-line match would close at the last EOF
+    "cat > notes.txt <<EOF\nEO\\\nF\nrm -rf {repo}/tools\nEOF",
+    "cat > notes.txt <<-EOF\n\tEO\\\nF\nrm -rf {repo}/tools\nEOF",
 ]
 
 

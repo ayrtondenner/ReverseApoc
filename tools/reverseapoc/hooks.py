@@ -1095,12 +1095,16 @@ def _operator(command: str, index: int, frame: _Frame) -> int:
 def _bodies(command: str, index: int, frame: _Frame, found: list[_Heredoc]) -> int:
     """Read the bodies of `frame`'s opened heredocs, one after another, from `index` (just after
     a newline). Each closes on the first line that is exactly its delimiter (after tabs, for
-    `<<-`); the first with no such line, and those after it, drop nothing."""
+    `<<-`); the first with no such line, and those after it, drop nothing. An unquoted body
+    that holds a backslash-newline before that line is uncertain: Bash joins the two lines
+    before it looks for the delimiter, so `EO\\` + `F` may close it earlier."""
     for opened in frame.opened:
         tabs = r"\t*" if opened.dash else ""
         line = re.compile(rf"^{tabs}{opened.delimiter}$", re.MULTILINE).search(command, index)
         if line is None:
             break
+        if not opened.quoted and "\\\n" in command[index : line.start()]:
+            raise _Uncertain
         found.append(replace(opened, body=index, close=line.start(), end=line.end()))
         index = line.end() + 1
     frame.opened.clear()
