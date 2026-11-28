@@ -3856,6 +3856,16 @@ RE_REVIEWED_SCRIPT_RUNS = [
     ("PowerShell", "C:x"),
     ("PowerShell", "tools/run"),
     ("Bash", "nohup sub/x"),
+    # security review of 5c2538b8: a relative path runs a local file whatever its name, an
+    # Invoke-Item wildcard hides the extension, and `&&&` is `&&` then the call operator
+    ("Bash", "sub/cat x"),
+    ("Bash", "tools/git status"),
+    ("PowerShell", "C:git status"),
+    ("PowerShell", "sub\\grep x"),
+    ("PowerShell", "ii x.*"),
+    ("PowerShell", "Invoke-Item *.bat"),
+    ("PowerShell", "ii x?bat"),
+    ("PowerShell", "git status &&& $x"),
 ]
 
 

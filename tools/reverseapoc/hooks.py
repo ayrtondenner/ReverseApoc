@@ -1986,6 +1986,8 @@ _LAUNCHERS = frozenset({"start-process", "saps", "start", "timeout", "env", "xar
 # The programs a path may name without being a script run: the ones the guard reads further.
 _PATH_PROGRAMS = (frozenset({"git", "uv"}) | _DOCKERS | _DRIVE_READS | _LAUNCHERS
                   | frozenset(_NESTED_SHELLS))  # fmt: skip
+_ABSOLUTE_PROGRAM = re.compile(r"[/\\]|[A-Za-z]:[/\\]")  # /usr/bin/git, \\host\..., C:\Git\...
+_WILDCARD = re.compile(r"[*?\[]")  # an Invoke-Item operand PowerShell expands
 _LAUNCHED_SPLIT = re.compile(r"""[\s,'"]+""")  # a launcher's argument may hold a command line
 _BROAD_SPLIT = re.compile(r"""[\s,'":=]+""")  # the broad test also splits -Name:value, --x=y
 # The options of the launchers whose program follows them: (those taking a value, value-free).
@@ -2321,9 +2323,10 @@ def _collect_runs(tool: str, part: str, here: str | None, live: tuple[str, ...],
 
 def _call_operator(separator: str) -> bool:
     """Whether a PowerShell separator ends in the call operator: a lone `&` (`;&` included),
-    never the `&&` of a pipeline chain."""
+    never the `&&` of a pipeline chain; after a run of them, an odd count leaves one `&` over
+    (`&&&` is `&&` then `&`)."""
     op = separator.strip()
-    return op.endswith(_CALL) and not op.endswith(_AND)
+    return (len(op) - len(op.rstrip(_CALL))) % 2 == 1
 
 
 def _calls_expression(segment: Sequence[tuple[str, bool]], separator: str, called: bool) -> bool:
@@ -2471,13 +2474,19 @@ def _script_path(name: str) -> bool:
 
 def _path_program(head: str, name: str) -> bool:
     """A program named by a path with no script suffix (`sub/x`, `tools\\run`, `C:x`): a script
-    run unless its name is one the guard reads further (_PATH_PROGRAMS); it fails closed."""
-    return (_qualified(head) or bool(_DRIVE.match(head))) and name not in _PATH_PROGRAMS
+    run, but for an absolute path (`/usr/bin/git`, `C:\\Git\\...\\grep.exe`) whose name is one the
+    guard reads further (_PATH_PROGRAMS). A relative path runs a local file whatever its name
+    (`sub/cat`), so it fails closed."""
+    if not (_qualified(head) or _DRIVE.match(head)):
+        return False
+    return not (_ABSOLUTE_PROGRAM.match(head) and name in _PATH_PROGRAMS)
 
 
 def _opens_script(rest: Sequence[str]) -> bool:
-    """Whether Invoke-Item opens a script, which runs it by its file association."""
-    return any(_script_path(_command_name(word)) for word in _operands(rest))
+    """Whether Invoke-Item opens a script, which runs it by its file association; an operand
+    holding a wildcard hides its extension, so it counts too."""
+    return any(_script_path(_command_name(word)) or _WILDCARD.search(word)
+               for word in _operands(rest))  # fmt: skip
 
 
 def _uv_script(rest: Sequence[str], here: str | None, live: tuple[str, ...]) -> bool:
