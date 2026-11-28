@@ -2055,6 +2055,11 @@ _TAR_DIRECTORY = "C"
 _TAR_EXCLUDE = "--exclude="
 _STDIO = "-"
 _GIT_FETCHES = frozenset({"fetch", "pull"})
+# git commit's message (todo drive-guard-commit-idiom): --message VALUE or --message=VALUE, and -m
+# alone or ending a short bundle of value-free flags (-am), its value next or glued (-mTEXT).
+_GIT_COMMIT = "commit"
+_GIT_LONG_MESSAGE = "--message"
+_GIT_SHORT_MESSAGE = re.compile(r"-[A-Za-z]*?m(.*)", re.DOTALL)
 _GIT_FETCH_OPTIONS = frozenset({"--ff-only", "--no-rebase", "--prune", "--tags", "--no-tags",
                                 "--quiet", "-q", "--verbose", "-v"})  # fmt: skip
 # PowerShell `$name = <literal>`: a quoted string with no expansion, or a number.
@@ -3091,7 +3096,26 @@ def _git_run(word: str, rest: Sequence[str], here: str | None, values: tuple[str
     read = bool(command) and (not _git_read_offender(command, no_locks)
                               or _git_clone_out(command, here, live)
                               or (not values and _git_fetch_in(command, here, live)))  # fmt: skip
-    return _Run(word, here, (*values, *_operands(command)), read), ""
+    return _Run(word, here, (*values, *_operands(_messageless(command))), read), ""
+
+
+def _messageless(command: Sequence[str]) -> list[str]:
+    """`git commit`'s words without its -m/--message values: a message is text, never a path,
+    so its `$(cat <<'EOF' ...)` does not make the commit look as if it named the checkout (todo
+    drive-guard-commit-idiom). The substitution's own commands are still judged; any other git
+    command is returned whole."""
+    if command[:1] != [_GIT_COMMIT]:
+        return list(command)
+    kept, index = [], 0
+    while index < len(command):
+        word = command[index]
+        index += 1
+        bundle = _GIT_SHORT_MESSAGE.fullmatch(word)  # -m, -am, -qam; -mTEXT, -amTEXT glued
+        if word == _GIT_LONG_MESSAGE or (bundle and not bundle.group(1)):
+            index += 1  # its value is the next word
+        elif not (bundle or word.startswith(f"{_GIT_LONG_MESSAGE}=")):
+            kept.append(word)
+    return kept
 
 
 def _git_fetch_in(command: Sequence[str], here: str | None, live: tuple[str, ...]) -> bool:

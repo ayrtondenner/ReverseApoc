@@ -4292,3 +4292,46 @@ def test_bash_splitter_keeps_the_commit_message_idiom_beside_a_comment_check():
                "<noreply@anthropic.com>\nEOF\n)\"")  # fmt: skip
     assert hooks._bash_tokens(command) == [("git", False), ("commit", False), ("-m", False),
                                            ("$(cat <<'EOF'\n\n)", False)]  # fmt: skip
+
+
+# --- todo drive-guard-commit-idiom: a clone commits with the commit-message idiom during a drive
+# The usual commit form, git commit -m "$(cat <<'EOF' ... EOF\n)", run from a clone while a
+# drive holds the checkout's lock, was refused with the drive denial (offender git), though it
+# writes only in the clone.
+COMMIT_IDIOMS = [
+    "git commit -m \"$(cat <<'EOF'\nfix(x): y\n\nbody, it's here\n\nCo-Authored-By: C\nEOF\n)\"",
+    "git commit -q -m \"$(cat <<'EOF'\none line\nEOF\n)\"",
+    "git add -A && git commit -m \"$(cat <<'EOF'\nfix: z\nEOF\n)\"",
+]
+
+
+@pytest.mark.parametrize("command", COMMIT_IDIOMS)
+def test_drive_guard_lets_a_clone_commit_with_the_message_idiom(live_drive, scratch, command):
+    decision = guard(shell("Bash", command, scratch), live_drive)
+    assert not decision.deny, (command, decision.reason)
+
+
+@pytest.mark.parametrize("command", [
+    "git commit -am \"$(cat <<'EOF'\nfix: z\nEOF\n)\"",  # -a and -m in one bundle
+    "git commit --message \"$(cat <<'EOF'\nfix: z\nEOF\n)\"",
+    'git commit --message="$(echo fix)"',
+    'git commit -m"$(echo fix)"',  # the value glued to -m
+])  # fmt: skip
+def test_drive_guard_reads_every_spelling_of_the_commit_message(live_drive, scratch, command):
+    decision = guard(shell("Bash", command, scratch), live_drive)
+    assert not decision.deny, (command, decision.reason)
+
+
+@pytest.mark.parametrize("where,command", [
+    ("live_drive", "git commit -m \"$(cat <<'EOF'\nx\nEOF\n)\""),  # in the checkout itself
+    ("scratch", "git -C {repo} commit -m \"$(cat <<'EOF'\nx\nEOF\n)\""),  # moved into it
+    ("scratch", 'git commit -m "$(echo x)" -- {repo}/tools/x.py'),  # a pathspec naming it
+    ("scratch", 'git commit -F "$(echo x)"'),  # -F names a file: still unplaceable
+    ("scratch", "git commit -m \"$(rm -rf {repo}/tools)\""),  # the substitution still judged
+    ("scratch", 'git tag -m "$(echo x)" v1'),  # only commit's message is read as text
+])  # fmt: skip
+def test_drive_guard_still_refuses_a_commit_that_reaches_the_checkout(live_drive, scratch, where,
+                                                                      command):  # fmt: skip
+    cwd = scratch if where == "scratch" else live_drive
+    text = _placed("Bash", command, live_drive, scratch)
+    assert guard(shell("Bash", text, cwd), live_drive).deny, text
