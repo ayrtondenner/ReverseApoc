@@ -3328,3 +3328,70 @@ def test_drive_guard_keeps_writes_beside_the_new_reads_refused(live_drive, scrat
     decision = guard(shell(name, text, cwd), live_drive)
     assert decision.deny, text
     assert "drive.lock" in decision.reason
+
+
+# --- 261128-f4x lane A (todo drive-hook-gaps-3, gap 1): a << that is not a heredoc hides nothing
+# Only a `<<` Bash reads as an operator opens a here-document. A here-string, a quoted or escaped
+# `<<`, a shift in arithmetic and one in a comment open none, so the lines after them up to a
+# line spelling the word are commands the guard judges. Real heredocs still drop their bodies.
+
+NOT_HEREDOCS = ["cat <<<EOF", 'echo "<<EOF"', "echo '<<EOF'", r"echo \<<EOF",
+                "echo $((1<<EOF))", "((x<<EOF))", "echo x # <<EOF",
+                "echo ${x#<<EOF}", r"echo $'\'<<EOF' \'"]  # fmt: skip
+HIDDEN_WRITES = ["rm -rf {repo}/tools", "echo y > {repo}/x.txt"]
+
+
+@pytest.mark.parametrize("hidden", HIDDEN_WRITES)
+@pytest.mark.parametrize("opener", NOT_HEREDOCS)
+def test_drive_guard_judges_the_lines_after_a_shift_or_quoted_marker(live_drive, scratch,
+                                                                     opener, hidden):  # fmt: skip
+    text = _placed("Bash", f"{opener}\n{hidden}\nEOF", live_drive, scratch)
+    decision = guard(shell("Bash", text, scratch), live_drive)
+    assert decision.deny, text
+    assert "drive.lock" in decision.reason
+
+
+def test_drive_guard_judges_a_write_after_a_quoted_marker_from_the_checkout(live_drive):
+    decision = guard(shell("Bash", 'echo "<<EOF"\ntouch x\nEOF', live_drive), live_drive)
+    assert decision.deny
+    assert "drive.lock" in decision.reason
+
+
+REAL_HEREDOCS = [
+    "cat > notes.txt <<EOF\nrm -rf {repo}/tools\nEOF",
+    "cat > notes.txt <<-EOF\n\trm -rf {repo}/tools\n\tEOF",
+    "cat > notes.txt <<'EOF'\nrm -rf {repo}/tools\nEOF",
+    'cat > notes.txt <<"EOF"\nrm -rf {repo}/tools\nEOF',
+    'cat > notes.txt <<E"OF"\nrm -rf {repo}/tools\nEOF',
+    "cat <<A > a.txt; cat <<B > b.txt\nrm -rf {repo}/tools\nA\necho y > {repo}/x.txt\nB",
+    'echo "$(cat <<\'EOF\'\ndon\'t rm -rf {repo}/tools\nEOF\n)"',
+]
+
+
+@pytest.mark.parametrize("command", REAL_HEREDOCS)
+def test_drive_guard_still_drops_heredoc_bodies(live_drive, scratch, command):
+    text = _placed("Bash", command, live_drive, scratch)
+    decision = guard(shell("Bash", text, scratch), live_drive)
+    assert not decision.deny, (text, decision.reason)
+
+
+OPEN_BODIES = [
+    "cat > notes.txt <<EOF\n$(rm -rf {repo}/tools)\nEOF",
+    "cat > notes.txt <<-EOF\n\t$(rm -rf {repo}/tools)\n\tEOF",
+    "cat <<'A' > a.txt; cat <<B > b.txt\nx\nA\n$(rm -rf {repo}/tools)\nB",
+    "cat <<A > a.txt; cat <<'B' > b.txt\n$(rm -rf {repo}/tools)\nA\nx\nB",
+]
+
+
+@pytest.mark.parametrize("command", OPEN_BODIES)
+def test_drive_guard_judges_substitutions_in_unquoted_heredoc_bodies(live_drive, scratch,
+                                                                     command):  # fmt: skip
+    text = _placed("Bash", command, live_drive, scratch)
+    decision = guard(shell("Bash", text, scratch), live_drive)
+    assert decision.deny, text
+    assert "drive.lock" in decision.reason
+
+
+def test_an_unterminated_heredoc_drops_nothing(live_drive, scratch):
+    text = _placed("Bash", "cat > notes.txt <<EOF\nrm -rf {repo}/tools", live_drive, scratch)
+    assert guard(shell("Bash", text, scratch), live_drive).deny

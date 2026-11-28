@@ -740,8 +740,12 @@ _UTF32_BOMS = (codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)
 _UTF16_BOMS = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
 _UNSCANNABLE_CHARS = ("\0", "\ufeff")  # a NUL, or a byte-order mark left inside the text
 # Bash: a here-document body is data, not words (an apostrophe in it must not break the split).
-_HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_]\w*)\1([^\n]*\n).*?^[ \t]*\2[ \t]*$",
-                      re.MULTILINE | re.DOTALL)  # fmt: skip
+# Only a `<<` the shell reads as an operator opens one (261128-f4x): not a `<<<` here-string, a
+# quoted or escaped `<<`, a shift in $((...)) or ((...)), or one in a comment or a ${...}.
+_HEREDOC_WORD = re.compile(r"[A-Za-z_]\w*")  # the delimiters a body is dropped for
+_DELIMITER_RUN = re.compile(r"""'(?P<single>[^']*)'|"(?P<double>[^"\\]*)"|\\(?P<escaped>.)"""
+                            r"""|(?P<bare>\w+)""", re.DOTALL)  # fmt: skip
+_WORD_ENDS = " \t\n;&|()<>"  # what ends a shell word (and so may stand before a comment)
 _BASH_OPERATORS = ";&|()<>\n"
 # PowerShell: an operator (a redirection or a separator), else a word of quoted runs, backtick
 # escapes (an escaped space stays in the word) and plain characters.
@@ -852,8 +856,205 @@ def _spells(main: str) -> str:
     return f"spells the main checkout's absolute path {main} (261109-gzy); {_RELATIVE_HINT}"
 
 
+@dataclass(frozen=True)
+class _Heredoc:
+    """A here-document Bash reads: its `<<` at `op`, its delimiter word written from `word`, its
+    body from `body` up to its closing line at `close`, which ends at `end`."""
+
+    op: int
+    word: int
+    body: int
+    close: int
+    end: int
+    quoted: bool  # a quoted delimiter: Bash expands nothing in the body
+
+
+@dataclass(frozen=True)
+class _Opened:
+    """A heredoc operator whose body starts after the next newline."""
+
+    op: int
+    word: int
+    delimiter: str
+    quoted: bool
+
+
+class _Frame:
+    """One context of the heredoc scan: kind "" is bare text (the top, a $(...) or a backtick
+    substitution of kind "$(" or "`"), '"' a double-quoted run, "${" a parameter expansion and
+    "((" arithmetic. `opened` are its heredocs waiting for a newline; they go with it."""
+
+    def __init__(self, kind: str) -> None:
+        self.kind = kind
+        self.opened: list[_Opened] = []
+        self.depth = 0  # open parentheses in a $(...) or ((...))
+
+
+def _heredocs(command: str) -> list[_Heredoc]:
+    """The here-documents Bash reads in `command`, in order, from one quote-aware walk. A heredoc
+    with no closing line drops nothing, as do those whose substitution ends before a newline."""
+    found: list[_Heredoc] = []
+    stack = [_Frame("")]
+    index = 0
+    while index < len(command):  # the top frame never closes
+        step = _HEREDOC_STEPS.get(stack[-1].kind, _bare_step)
+        index = step(command, index, stack, found)
+    return found
+
+
+def _dollar_step(command: str, index: int, stack: list[_Frame]) -> int | None:
+    """Open a $((...)), $(...) or ${...} at `index`, or None when none opens there."""
+    for opener, kind in (("$((", "(("), ("$(", "$("), ("${", "${")):
+        if command.startswith(opener, index):
+            stack.append(_Frame(kind))
+            return index + len(opener)
+    return None
+
+
+def _bare_step(command: str, index: int, stack: list[_Frame], found: list[_Heredoc]) -> int:
+    frame, char = stack[-1], command[index]
+    opened = _dollar_step(command, index, stack) if char == "$" else None
+    if opened is not None:
+        return opened
+    if char == "\\":
+        return index + 2
+    if char == "\n":
+        return _bodies(command, index + 1, frame, found)
+    if char == "'":
+        return _quote_end(command, index) + 1
+    if command.startswith("$'", index):
+        return _ansi_end(command, index + 2)
+    if char == "#" and (index == 0 or command[index - 1] in _WORD_ENDS):
+        end = command.find("\n", index)
+        return len(command) if end < 0 else end
+    if char == "`":
+        if frame.kind == "`":
+            stack.pop()
+        else:
+            stack.append(_Frame("`"))
+        return index + 1
+    if char == '"':
+        stack.append(_Frame('"'))
+        return index + 1
+    if command.startswith("<<<", index):
+        return index + 3
+    if command.startswith("<<", index):
+        return _operator(command, index, frame)
+    if command.startswith("((", index):
+        stack.append(_Frame("(("))
+        return index + 2
+    return _paren_step(char, index, stack)
+
+
+def _paren_step(char: str, index: int, stack: list[_Frame]) -> int:
+    """Count a parenthesis of a $(...); its unmatched `)` closes it."""
+    frame = stack[-1]
+    if frame.kind == "$(" and char == "(":
+        frame.depth += 1
+    elif frame.kind == "$(" and char == ")":
+        frame.depth -= 1
+        if frame.depth < 0:
+            stack.pop()
+    return index + 1
+
+
+def _ansi_end(command: str, index: int) -> int:
+    """The index after the quote that closes a $'...' run whose text starts at `index` (a
+    backslash escapes the next character there)."""
+    while index < len(command) and command[index] != "'":
+        index += 2 if command[index] == "\\" else 1
+    return index + 1
+
+
+def _double_step(command: str, index: int, stack: list[_Frame], found: list[_Heredoc]) -> int:
+    char = command[index]
+    opened = _dollar_step(command, index, stack) if char == "$" else None
+    if opened is not None:
+        return opened
+    if char == "\\":
+        return index + 2
+    if char == '"':
+        stack.pop()
+    elif char == "`":
+        stack.append(_Frame("`"))
+    return index + 1
+
+
+def _brace_step(command: str, index: int, stack: list[_Frame], found: list[_Heredoc]) -> int:
+    """A ${...}: quotes and substitutions nest as in a double-quoted run; `}` closes it."""
+    char = command[index]
+    if char == "'":
+        return _quote_end(command, index) + 1
+    if char not in '"}':
+        return _double_step(command, index, stack, found)
+    if char == "}":
+        stack.pop()
+    else:
+        stack.append(_Frame('"'))
+    return index + 1
+
+
+def _arithmetic_step(command: str, index: int, stack: list[_Frame],
+                     found: list[_Heredoc]) -> int:  # fmt: skip
+    """Arithmetic: a `<<` here is a shift; an unmatched `))` closes it."""
+    frame, char = stack[-1], command[index]
+    if char == "(":
+        frame.depth += 1
+    elif char == ")" and frame.depth == 0 and command.startswith("))", index):
+        stack.pop()
+        return index + 2
+    elif char == ")":
+        frame.depth -= 1
+    return index + 1
+
+
+_HEREDOC_STEPS: dict[str, Callable[[str, int, list[_Frame], list[_Heredoc]], int]] = {
+    '"': _double_step, "${": _brace_step, "((": _arithmetic_step,
+}  # fmt: skip
+
+
+def _operator(command: str, index: int, frame: _Frame) -> int:
+    """Open the heredoc whose `<<` or `<<-` is at `index` in `frame`, if a delimiter follows."""
+    start = index + 2 + command.startswith("-", index + 2)
+    word = start + len(command[start:]) - len(command[start:].lstrip(" \t"))
+    text, quoted, end = [], False, word
+    while (run := _DELIMITER_RUN.match(command, end)) is not None:
+        text.append(next(part for part in run.groups() if part is not None))
+        quoted = quoted or run.group("bare") is None
+        end = run.end()
+    ends = end == len(command) or command[end] in _WORD_ENDS
+    if not ends or _HEREDOC_WORD.fullmatch("".join(text)) is None:
+        return index + 2
+    frame.opened.append(_Opened(index, word, "".join(text), quoted))
+    return end
+
+
+def _bodies(command: str, index: int, frame: _Frame, found: list[_Heredoc]) -> int:
+    """Read the bodies of `frame`'s opened heredocs, one after another, from `index` (just after
+    a newline); the first with no closing line, and those after it, drop nothing."""
+    for opened in frame.opened:
+        closing = re.compile(rf"^[ \t]*{opened.delimiter}[ \t]*$", re.MULTILINE)
+        line = closing.search(command, index)
+        if line is None:
+            break
+        found.append(_Heredoc(opened.op, opened.word, index, line.start(), line.end(),
+                              opened.quoted))  # fmt: skip
+        index = line.end() + 1
+    frame.opened.clear()
+    return index
+
+
 def _heredocs_dropped(command: str) -> str:
-    return _HEREDOC.sub(r"<<\1\2\1\3", command)
+    """`command` with each heredoc body and its closing line dropped; the operator line stays,
+    as `<<` and the delimiter word as written, so the split still sees both."""
+    cuts = sorted(cut for doc in _heredocs(command)
+                  for cut in ((doc.op + 2, doc.word), (doc.body, doc.end)))  # fmt: skip
+    kept, index = [], 0
+    for start, end in cuts:
+        kept.append(command[index:start])
+        index = end
+    kept.append(command[index:])
+    return "".join(kept)
 
 
 def _bash_tokens(command: str) -> list[tuple[str, bool]]:
@@ -1712,9 +1913,6 @@ _POWERSHELL_PURE_CALL = re.compile(
 _POWERSHELL_PURE_PROPERTY = re.compile(r"(?<=[\w)\]])\.(?:count|length)\b(?!\s*\()", re.IGNORECASE)
 _POWERSHELL_ARRAY = "@("
 _POWERSHELL_OPERATORS = frozenset({"-replace"})  # `(...) -replace 'a','b'` after a value
-# Bash expands $(...) and backticks in the body of a here-document whose delimiter is unquoted.
-_OPEN_HEREDOC = re.compile(r"<<-?[ \t]*([A-Za-z_]\w*)[^\n]*\n(.*?)^[ \t]*\1[ \t]*$",
-                           re.MULTILINE | re.DOTALL)  # fmt: skip
 _EXIT_STATUS = "$?"  # a number, never a path
 
 
@@ -1914,8 +2112,10 @@ def _heredoc_substitutions(command: str) -> list[str]:
     """The substitutions Bash expands in the bodies of here-documents with an unquoted delimiter
     (the splitter drops every body); an apostrophe there is text, so it opens no quote."""
     found = []
-    for heredoc in _OPEN_HEREDOC.finditer(command):
-        found.extend(_substitutions("Bash", heredoc.group(2).replace("'", " ")))
+    for doc in _heredocs(command):
+        if doc.quoted:
+            continue
+        found.extend(_substitutions("Bash", command[doc.body:doc.close].replace("'", " ")))
     return found
 
 
