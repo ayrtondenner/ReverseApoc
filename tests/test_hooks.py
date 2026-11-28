@@ -3399,3 +3399,56 @@ def test_an_edit_path_still_padded_after_the_ascii_trim_is_refused(repo, pad, le
             always(payload, env)
         with pytest.raises(hooks.HookError, match="still padded"):
             matching(payload, env)
+
+
+# --- 261128-f4x lane B (todo drive-hook-gaps-3, gap 3): removing the shared image
+# Owner ruling 2026-11-28: rmi, image rm/remove naming the shared image and any prune -a/--all
+# drop the tag the running drive recorded, so they are refused like a build or retag.
+IMAGE_REMOVALS = [
+    ("Bash", "docker rmi reverseapoc-build:local"),
+    ("Bash", "docker rmi -f reverseapoc-build:local"),
+    ("Bash", "docker image rm reverseapoc-build:local"),
+    ("Bash", "docker image remove reverseapoc-build"),
+    ("Bash", "docker rmi $IMG"),
+    ("Bash", "docker image prune -a"),
+    ("Bash", "docker image prune --all -f"),
+    ("Bash", "docker system prune -af"),
+    ("Bash", "docker system prune -fa"),
+    ("Bash", "docker system $SUB -a"),  # a hidden subcommand fails closed
+    ("Bash", "nohup docker rmi reverseapoc-build:local"),
+    ("PowerShell", "docker rmi reverseapoc-build:local"),
+]
+
+
+@pytest.mark.parametrize("where", ["scratch", "live_drive"])
+@pytest.mark.parametrize("name,command", IMAGE_REMOVALS)
+def test_drive_guard_refuses_removing_the_shared_image_from_any_cwd(live_drive, scratch, where,
+                                                                     name, command):  # fmt: skip
+    cwd = scratch if where == "scratch" else live_drive
+    text = _placed(name, command, live_drive, scratch)
+    decision = guard(shell(name, text, cwd), live_drive)
+    assert decision.deny, text
+    assert "reverseapoc-build:local" in decision.reason
+    assert "removal" in decision.reason
+
+
+@pytest.mark.parametrize("command", [
+    "docker rmi other:tag",
+    "docker rm abc",
+    "docker container rm abc",
+    "docker image prune -f",
+    "docker system prune",
+    "docker container prune -f",
+])  # fmt: skip
+def test_drive_guard_allows_other_removals_from_a_clone(live_drive, scratch, command):
+    decision = guard(shell("Bash", command, scratch), live_drive)
+    assert not decision.deny, (command, decision.reason)
+
+
+@pytest.mark.parametrize("state", ["stale_drive", "repo"])
+@pytest.mark.parametrize("name,command", IMAGE_REMOVALS)
+def test_drive_guard_allows_image_removals_without_a_live_drive(state, name, command, scratch,
+                                                                request):  # fmt: skip
+    repo = request.getfixturevalue(state)
+    text = _placed(name, command, repo, scratch)
+    assert not guard(shell(name, text, scratch), repo).deny, text
