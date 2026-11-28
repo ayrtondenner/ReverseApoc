@@ -55,3 +55,10 @@ Status (batch 2026-11-18, U7): `stats` prints check curves; docs/model-routing.m
 Recommendation: **A**. "Done when" is met. Reveree's main question was budget exhaustion
 against giving up, and our records answer it. B costs a schema version for figures no
 decision is waiting on now.
+
+## Owner ruling (2026-11-28): A, close
+
+The owner closed the todo, which is option A above. The ledger funnel answers the budget question
+(CHECK_BUDGET and MAX_CHECK_RUNS are 15; the 2026-11-20 re-measure over 4,335 sessions puts the
+latest exact check at 13). The stages the funnel lacks come back as a new todo only when a
+question needs them.
