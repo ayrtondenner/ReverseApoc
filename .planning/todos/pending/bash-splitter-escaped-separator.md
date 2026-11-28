@@ -31,3 +31,31 @@ quoted `';'` is a word; the existing hook tests pass unchanged; and the tests an
 in the container too.
 
 **Effort / value.** M / medium (the fallback holds today; this removes a class of differential).
+
+## Resolution (2026-11-28)
+
+- **Method: a small lexer** in place of shlex in `_bash_tokens` (`_bash_word`, `_bash_word_step`,
+  `_bash_double`, `_bash_blanks_end`, `_bash_operators_end`). Only a run of bare
+  `_BASH_OPERATORS` characters is an operator; an escaped or quoted `;`, `&` or `|` is a word, and
+  a word glued to quotes (`a';'b`) stays one word. Words keep posix shlex's rules (a backslash in
+  a double-quoted run escapes only `"` and `\`, `$'...'` is `$` then a single-quoted run, no
+  comments) and its two errors, under the same HookError message. Position tracking around shlex
+  was rejected: shlex's `read_token` consumes one character past each token and pushes punctuation
+  back into a private list, so mapping a token to its source needs shlex internals. Lane A's
+  `_quoted_end` does not fit: it raises `_Uncertain` and reads `$'...'` with escapes, as Bash does,
+  which shlex did not.
+- **One deliberate change beyond the todo:** an unquoted backslash-newline is removed, as Bash
+  removes it. shlex kept it as a newline, so `true &&\` + newline + ` python x.py` gave a lone
+  newline token (then an operator) and `;\` + newline + `python` gave the program word
+  `\npython`.
+- **Pinned:** 63 commands and 4 error cases recorded with the shlex splitter before the change
+  (`SPLITTER_PINS`, `SPLITTER_ERRORS` in tests/test_hooks.py), plus a 300 000-command random
+  differential against the shlex splitter (scratchpad, not committed): every difference was an
+  operator flipped to a word for escaped or quoted text, or a command holding a
+  backslash-newline. All existing hook tests pass unchanged.
+- **Fallback kept** (owner's default): `_cut_find_runs_script` still gives a segment led by `-` or
+  find's `,` the broad test, now as defence in depth; no `\;` cuts a find any more, so the second
+  `-exec` of `find . -exec true \; -exec python x.py \;` is refused by find's own -exec reading.
+  The owner may still rule to remove it.
+- **Left:** the container run of the tests (lane ran them on the host only); `_powershell_tokens`
+  is unchanged (out of scope).
