@@ -3901,3 +3901,95 @@ def test_drive_guard_keeps_clone_work_beside_the_re_review(live_drive, scratch, 
     text = _placed(name, command, live_drive, scratch)
     decision = guard(shell(name, text, scratch), live_drive)
     assert not decision.deny, (text, decision.reason)
+
+
+# --- 261128-isn (owner choice 2026-11-28): more interpreters and code runners are script runs
+# A security review of the lane C push found the list incomplete; the owner chose to extend it,
+# not to switch to an allowlist. awk counts on any call: its program text can write a file
+# (`print > "y"`) or run a command (`system()`), and the hook does not read that text.
+MORE_SCRIPT_RUNS = [
+    ("Bash", "php x.php"),
+    ("Bash", "lua x.lua"),
+    ("Bash", "luajit x.lua"),
+    ("Bash", "Rscript x.r"),
+    ("Bash", "java -jar x.jar"),
+    ("Bash", "tclsh x.tcl"),
+    ("Bash", "zsh x.zsh"),
+    ("Bash", "dash -c ls"),
+    ("Bash", "ksh x"),
+    ("Bash", "fish x"),
+    ("Bash", "awk -f x.awk f"),
+    ("Bash", "awk '{print > \"y\"}' f"),
+    ("Bash", "gawk 'BEGIN{system(\"ls\")}'"),
+    ("Bash", "mawk 1 f"),
+    ("Bash", "nawk 1 f"),
+    ("Bash", "/usr/bin/gawk 1 f"),
+    ("Bash", "make"),
+    ("Bash", "make -C sub test"),
+    ("Bash", "gmake"),
+    ("Bash", "npm test"),
+    ("Bash", "npx some-tool"),
+    ("Bash", "pnpm run x"),
+    ("Bash", "yarn build"),
+    ("Bash", "bunx some-tool"),
+    ("Bash", "go run ."),
+    ("Bash", "go test ./..."),
+    ("Bash", "dotnet run"),
+    ("Bash", "cargo build"),
+    ("Bash", "busybox sh x"),
+    ("Bash", "nohup make"),
+    ("Bash", "env npm test"),
+    ("Bash", "find . -exec php {} \;"),
+    ("Bash", "uv run php x.php"),
+    ("Bash", "uv run make"),
+    ("PowerShell", "php.exe x.php"),
+    ("PowerShell", "& npm test"),
+    ("PowerShell", "Rscript.exe x.r"),
+    ("Bash", "./x.php"),
+    ("Bash", "x.lua"),
+    ("Bash", "x.awk"),
+    ("PowerShell", "x.tcl"),
+]
+
+
+@pytest.mark.parametrize("where", ["scratch", "live_drive"])
+@pytest.mark.parametrize("name,command", MORE_SCRIPT_RUNS)
+def test_drive_guard_refuses_more_interpreters_and_runners(live_drive, scratch, where, name,
+                                                           command):  # fmt: skip
+    cwd = scratch if where == "scratch" else live_drive
+    text = _placed(name, command, live_drive, scratch)
+    decision = guard(shell(name, text, cwd), live_drive)
+    assert decision.deny, text
+    assert "drive-hook-gaps-3" in decision.reason
+
+
+MORE_CLONE_WORK = [
+    ("Bash", "uv run pytest -q"),
+    ("Bash", "uv run ruff check ."),
+    ("Bash", "git status"),
+    ("Bash", "cut -f1 x"),
+    ("Bash", "grep make Makefile"),
+    ("Bash", "find . -name '*.php' -exec grep php {} +"),
+    ("Bash", "env grep npm package.json"),
+    ("Bash", "uv run --no-project python -I {scratch}/probe.py"),
+    ("Bash", "docker compose run --rm -T build uv run --frozen reverseapoc gate --all"),
+]
+
+
+@pytest.mark.parametrize("name,command", MORE_CLONE_WORK)
+def test_drive_guard_keeps_clone_work_beside_more_runners(live_drive, scratch, name, command):
+    text = _placed(name, command, live_drive, scratch)
+    decision = guard(shell(name, text, scratch), live_drive)
+    assert not decision.deny, (text, decision.reason)
+
+
+@pytest.mark.parametrize("state", ["stale_drive", "repo"])
+@pytest.mark.parametrize("name,command", [("Bash", "php x.php"), ("Bash", "awk -f x.awk f"),
+                                          ("Bash", "make -C sub test"), ("Bash", "npm test"),
+                                          ("Bash", "nohup make"), ("Bash", "x.lua"),
+                                          ("PowerShell", "& npm test")])  # fmt: skip
+def test_drive_guard_allows_more_runners_without_a_live_drive(state, name, command, scratch,
+                                                              request):  # fmt: skip
+    repo = request.getfixturevalue(state)
+    text = _placed(name, command, repo, scratch)
+    assert not guard(shell(name, text, scratch), repo).deny, text

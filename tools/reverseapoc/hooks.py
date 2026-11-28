@@ -1970,13 +1970,22 @@ _IMAGE_ID = re.compile(r"(?:sha256:)?[0-9a-f]+", re.IGNORECASE)
 # run a script: bash, sh or cmd on a script or stdin, a dot-source, python, node, perl and the
 # rest of _INTERPRETER, uvx, `uv tool run`, wsl, a script path or ./path as the program, a
 # program held in a variable, and `uv run` of any of them. A launcher is judged by the program
-# it runs (_launched_programs), never by every word it is handed.
+# it runs (_launched_programs), never by every word it is handed. Quick 261128-isn (owner choice
+# 2026-11-28: extend the list, no allowlist) adds php, lua, Rscript, java, tclsh, the other
+# shells (zsh, dash, ksh, fish), awk on any call (its program text can `print > file` or call
+# system()), and the build and package runners (make, npm, npx, go, cargo, busybox ...), whose
+# Makefiles, package scripts and build scripts run unread.
 _POWERSHELLS = frozenset({"powershell", "pwsh"})
 _BASHES = frozenset({"bash", "sh"})
 _DOT_SOURCES = frozenset({".", "source"})
-_OPAQUE_RUNNERS = frozenset({"uvx", "wsl"})  # each call runs a program unread
-_INTERPRETER = re.compile(rf"{_PYTHON.pattern}|node|perl|ruby|deno|bun|cscript|wscript|mshta")
-_RUN_SUFFIX = re.compile(r"\.(?:bat|cmd|pl|rb|vbs|wsf|ts)$", re.IGNORECASE)  # and _SCRIPT_SUFFIX
+_OPAQUE_RUNNERS = frozenset({"uvx", "wsl", "make", "gmake", "npm", "npx", "pnpm", "yarn", "bunx",
+                             "go", "dotnet", "cargo", "busybox"})  # each call runs a program unread
+_INTERPRETER = re.compile(rf"{_PYTHON.pattern}|node|perl|ruby|deno|bun|cscript|wscript|mshta"
+                          r"|php|lua|luajit|rscript|java|tclsh|zsh|dash|ksh|fish"
+                          r"|awk|gawk|mawk|nawk")  # fmt: skip
+# a program word ending in one of these, or in one of _SCRIPT_SUFFIX's, names a script
+_RUN_SUFFIX = re.compile(r"\.(?:bat|cmd|pl|rb|vbs|wsf|ts|php|lua|r|tcl|zsh|awk|jar)$",
+                         re.IGNORECASE)  # fmt: skip
 _RELATIVE_PROGRAM = ("./", ".\\", "../", "..\\")
 _INVOKE_ITEMS = frozenset({"ii", "invoke-item"})  # opens a file: a script runs by association
 _CMD_DELAYED = re.compile(r"![^!\s]+!")  # cmd's delayed expansion, !X!
@@ -2448,7 +2457,8 @@ def _script_run(head: str, rest: Sequence[str], here: str | None, live: tuple[st
                 launched: bool) -> bool:  # fmt: skip
     """Whether a program runs a script, which a live drive refuses from any cwd: PowerShell in
     any form (todo hook-script-files), and (todo drive-hook-gaps-3) a script path or a ./ or ../
-    path, an _INTERPRETER, uvx or wsl, a dot-source, uv running one (_uv_script), bash, sh or
+    path, an _INTERPRETER (php, awk, zsh ... since quick 261128-isn), an _OPAQUE_RUNNERS one
+    (uvx, wsl, make, npm, go, cargo ...), a dot-source, uv running one (_uv_script), bash, sh or
     cmd on a script or stdin (_shell_script), or a launcher whose program is any of these
     (_launches_script). `launched`: the program a launcher runs, which is a script run too when
     a variable holds it, and whose command text _nested never reads."""
@@ -2557,8 +2567,8 @@ def _cut_find_runs_script(words: Sequence[str], here: str | None, live: tuple[st
 def _names_script(words: Sequence[str]) -> bool:
     """The broad test: whether any part of `words` (a word's own command line split, `bash -c
     "pwsh -File x"`, Start-Process's arguments, `-Name:value`, `--x=y`, and the tail glued to a
-    short option) names PowerShell, bash, sh, an _INTERPRETER, uvx, wsl or a script, or cannot
-    be placed (a variable)."""
+    short option) names PowerShell, bash, sh, an _INTERPRETER, an _OPAQUE_RUNNERS one or a
+    script, or cannot be placed (a variable)."""
     parts = [part for word in words for part in _BROAD_SPLIT.split(word) if part]
     tails = [part[_SHORT_OPTION:] for part in parts
              if part.startswith("-") and not part.startswith("--")]  # fmt: skip
