@@ -3395,3 +3395,54 @@ def test_drive_guard_judges_substitutions_in_unquoted_heredoc_bodies(live_drive,
 def test_an_unterminated_heredoc_drops_nothing(live_drive, scratch):
     text = _placed("Bash", "cat > notes.txt <<EOF\nrm -rf {repo}/tools", live_drive, scratch)
     assert guard(shell("Bash", text, scratch), live_drive).deny
+
+
+# Review round: a body closes only on a line Bash closes it on (exactly the word, or tabs and the
+# word after `<<-`), and a scan that meets a form it does not model with certainty drops nothing.
+UNCERTAIN_HEREDOCS = [
+    "cat <<EOF\n EOF\nx <<Z\nEOF\nrm -rf {repo}/tools\nZ",  # an indented word closes nothing
+    "cat <<EOF\nEOF \nx <<Z\nEOF\nrm -rf {repo}/tools\nZ",  # nor one with a trailing blank
+    "cat <<-EOF\n  EOF\nx <<Z\nEOF\nrm -rf {repo}/tools\nZ",  # <<- strips tabs, not spaces
+    "echo $[1<<EOF ]\nrm -rf {repo}/tools\nEOF",
+    "a[1<<EOF ]=1\nrm -rf {repo}/tools\nEOF",
+    'echo "$(case a in a) echo "<<EOF " ;; esac)"\nrm -rf {repo}/tools\nEOF',
+    "((echo '))' ; echo '<<EOF ' \\') )\nrm -rf {repo}/tools\nEOF",  # nested subshells
+    "((echo x) ; echo y) <<EOF\nrm -rf {repo}/tools\nEOF",
+    "echo \"${x:-'}\" '}\" <<EOF ' \\'\nrm -rf {repo}/tools\nEOF",  # ' is literal in "${...}"
+    "cat <<EOF $(echo x\nEOF\n)\nrm -rf {repo}/tools\nEOF",  # a newline inside $(...)
+    'cat <<EOF "x\nEOF\n"\nrm -rf {repo}/tools\nEOF',  # a newline inside a quote
+    "echo `cat <<EOF`\nrm -rf {repo}/tools\nEOF",  # a heredoc inside backticks
+    "cat > notes.txt <<EOF\nrm -rf {repo}/tools\nEOF\n((x",  # a frame left open
+    "cat > notes.txt <<EOF\r\nrm -rf {repo}/tools\r\nEOF\r\n",  # CRLF closes nothing
+]
+
+
+@pytest.mark.parametrize("command", UNCERTAIN_HEREDOCS)
+def test_drive_guard_drops_no_body_it_is_not_certain_of(live_drive, scratch, command):
+    text = _placed("Bash", command, live_drive, scratch)
+    decision = guard(shell("Bash", text, scratch), live_drive)
+    assert decision.deny, text
+    assert "drive.lock" in decision.reason
+
+
+def test_drive_guard_judges_a_case_in_a_substitution_as_before(live_drive):
+    """A top-level `case` in a $(...) with no heredoc is judged as on main: its reads pass, its
+    writes are refused."""
+    reads = "x=$(case a in a) echo y;; esac)"
+    assert not guard(shell("Bash", reads, live_drive), live_drive).deny
+    assert guard(shell("Bash", "x=$(case a in a) rm -rf tools;; esac)", live_drive),
+                 live_drive).deny  # fmt: skip
+
+
+CERTAIN_HEREDOCS = [
+    "cat > notes.txt <<'EOF'\nin this case rm -rf {repo}/tools\nEOF",
+    "echo \"$(cat <<'EOF'\nin this case rm -rf {repo}/tools\nEOF\n)\"",
+    "cat > notes.txt <<-EOF\n\t\trm -rf {repo}/tools\n\t\tEOF",
+]
+
+
+@pytest.mark.parametrize("command", CERTAIN_HEREDOCS)
+def test_drive_guard_drops_a_body_the_scan_is_certain_of(live_drive, scratch, command):
+    text = _placed("Bash", command, live_drive, scratch)
+    decision = guard(shell("Bash", text, scratch), live_drive)
+    assert not decision.deny, (text, decision.reason)
