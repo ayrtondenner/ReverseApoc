@@ -77,7 +77,7 @@ ARG OW_TAG
 ARG OW_SHA256
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      ca-certificates=20260816ubuntu0.24.04.1 \
+      ca-certificates=20260816ubuntu0.24.04.2 \
       curl=8.5.0-2ubuntu10.16 \
       xz-utils=5.6.1+really5.4.5-1ubuntu0.4 \
  && rm -rf /var/lib/apt/lists/*
@@ -108,7 +108,7 @@ ARG LXLOADER_ZIP
 ARG LXLOADER_SHA256
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      ca-certificates=20260816ubuntu0.24.04.1 \
+      ca-certificates=20260816ubuntu0.24.04.2 \
       curl=8.5.0-2ubuntu10.16 \
       unzip=6.0-28ubuntu4.1 \
  && rm -rf /var/lib/apt/lists/*
@@ -150,15 +150,15 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ninja-build=1.11.1-2 \
-      binutils=2.42-4ubuntu2.10 \
+      binutils=2.42-4ubuntu2.11 \
       clang-format=1:18.0-59~exp2 \
       clangd=1:18.0-59~exp2 \
       clang-18=1:18.1.3-1ubuntu1 \
       clang=1:18.0-59~exp2 \
-      openjdk-21-jdk-headless=21.0.12.1+1-1~24.04.4 \
+      openjdk-21-jdk-headless=21.0.13.1+2-1~24.04.1 \
       git=1:2.43.0-1ubuntu7.4 \
       curl=8.5.0-2ubuntu10.16 \
-      ca-certificates=20260816ubuntu0.24.04.1 \
+      ca-certificates=20260816ubuntu0.24.04.2 \
       xz-utils=5.6.1+really5.4.5-1ubuntu0.4 \
       unzip=6.0-28ubuntu4.1 \
  && rm -rf /var/lib/apt/lists/*

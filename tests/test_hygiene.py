@@ -535,7 +535,7 @@ _GHIDRA_NEEDLES = [
     "ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db",  # Ghidra 12.1.4 zip
     "0a9c65cee8c090ec4b7f72b595eb829267f80ae8f36a2a44d4ef1ef5af41be45",  # LxLoader v12.1.4-1
     "AS ghidra",
-    "openjdk-21-jdk-headless=21.0.12.1+1-1~24.04.4",
+    "openjdk-21-jdk-headless=21.0.13.1+2-1~24.04.1",
     "clang-18=1:18.1.3-1ubuntu1",
     "clang=1:18.0-59~exp2",
     "GHIDRA_INSTALL_DIR=/opt/ghidra",

@@ -309,7 +309,7 @@ The image is built locally and never pushed with proprietary bytes in it.
 | `objdiff-cli` (pinned release binary) | | |
 | wibo 1.2.0 (`COPY --from=ghcr.io/decompals/wibo:1.2.0`, as decomp.me's cromper does) | | |
 | Open Watcom v2 Linux build (`wdis`, `wlink`, `wlib` only) | | |
-| OpenJDK 21 (`openjdk-21-jdk-headless`, 21.0.12.1, apt-pinned; Phase 5) | | |
+| OpenJDK 21 (`openjdk-21-jdk-headless`, 21.0.13.1, apt-pinned; Phase 5) | | |
 | Ghidra 12.1.4 with the lastonesky LE loader v12.1.4-1, headless, in its own cached `ghidra` stage at `/opt/ghidra` (`GHIDRA_INSTALL_DIR`); run it with `uv run reverseapoc ghidra-export` (Phase 5) | | |
 | clang 18 (18.1.3, apt-pinned), the C89 lint gate `uv run reverseapoc lint` (D-14; Phase 5) | | |
 
@@ -500,7 +500,7 @@ pattern already holds `TAVILY_API_KEY` for `.mcp.json`. `.env.example` lists the
 | objdiff-cli | v3.8.2 (sha256-pinned in `docker/Dockerfile`) | Phase 2 |
 | Open Watcom v2 | `2026-10-01-Build` (sha256-pinned in `docker/Dockerfile`) | Phase 2 |
 | Watcom C | game code: 10.6 preferred (10.5 byte-identical on the probe, first fallback; 11.0 tied at `-4r`, still tied after the two Phase 5 leaf matches; Phase 6 records per-match evidence; see [Fallbacks and candidates](#fallbacks-and-candidates)); linked runtime library: 10.6 (see [Result](#result)) | Phase 4 |
-| Ghidra | 12.1.4 (sha256-pinned in `docker/Dockerfile`) + OpenJDK 21.0.12.1 | Phase 5 |
+| Ghidra | 12.1.4 (sha256-pinned in `docker/Dockerfile`) + OpenJDK 21.0.13.1 | Phase 5 |
 | ghidra-lx-loader | lastonesky v12.1.4-1 (sha256-pinned in `docker/Dockerfile`) | Phase 5 |
 | clang | 18.1.3 (`clang-18=1:18.1.3-1ubuntu1`, lint gate) | Phase 5 |
 | capstone | 5.0.9 (`[project].dependencies`) | Phase 5 |
