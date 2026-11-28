@@ -3993,3 +3993,63 @@ def test_drive_guard_allows_more_runners_without_a_live_drive(state, name, comma
     repo = request.getfixturevalue(state)
     text = _placed(name, command, repo, scratch)
     assert not guard(shell(name, text, scratch), repo).deny, text
+
+
+# --- todo read-paths-trimmed: a padded Read, Glob or Grep path is judged trimmed
+# Claude Code opens a Read file_path and a Glob or Grep path trimmed (JavaScript's trim), so the
+# matching layer and its egress rule judge the trimmed form through _target's shared check. A
+# Glob pattern or Grep glob may or may not be trimmed, so one padded at either end is refused.
+
+
+def _padded_reads(repo: Path, before: str, after: str) -> list[dict]:
+    """Read, Glob and Grep of orig/ and third_party/ by a padded path."""
+    def pad(path: Path) -> str:
+        return before + native(path) + after
+
+    return [
+        tool("Read", repo, file_path=pad(repo / "orig" / "UFO2P.EXE")),
+        tool("Glob", repo, pattern="*", path=pad(repo / "orig")),
+        tool("Glob", repo, pattern="*.h", path=pad(repo / "third_party" / "watcom")),
+        tool("Grep", repo, pattern="x", path=pad(repo / "orig")),
+        tool("Grep", repo, pattern="x", path=pad(repo / "third_party" / "watcom")),
+    ]
+
+
+@pytest.mark.parametrize("before,after", PADDINGS)
+def test_egress_session_judges_a_padded_read_path_trimmed(repo, before, after):
+    egress = {**view_env(repo), hooks.EGRESS_ENV: "1"}
+    for payload in _padded_reads(repo, before, after):
+        decision = matching(payload, egress)
+        assert decision.deny, payload["tool_input"]
+        assert "D-10" in decision.reason, decision.reason
+
+
+@pytest.mark.parametrize("before,after", PADDINGS)
+def test_matching_allows_a_padded_read_of_the_own_unit(repo, before, after):
+    own = before + native(_view_unit(repo)) + after
+    for payload in (tool("Read", repo, file_path=own), tool("Grep", repo, pattern="x", path=own)):
+        assert not matching(payload, view_env(repo)).deny, own
+        assert not matching(payload, {**view_env(repo), hooks.EGRESS_ENV: "1"}).deny, own
+
+
+@pytest.mark.parametrize("pad", UNICODE_PADS)
+@pytest.mark.parametrize("lead", [True, False])
+def test_a_read_path_still_padded_after_the_ascii_trim_is_refused(repo, pad, lead):
+    for target in (repo / "orig" / "UFO2P.EXE", _view_unit(repo)):
+        padded = pad + native(target) if lead else native(target) + pad
+        for payload in (tool("Read", repo, file_path=padded),
+                        tool("Glob", repo, pattern="*", path=padded),
+                        tool("Grep", repo, pattern="x", path=padded)):  # fmt: skip
+            with pytest.raises(hooks.HookError, match="still padded"):
+                matching(payload, view_env(repo))
+
+
+@pytest.mark.parametrize("pad", ["\n", " ", "\t", *UNICODE_PADS])
+@pytest.mark.parametrize("lead", [True, False])
+def test_a_padded_glob_pattern_or_grep_glob_is_refused(repo, pad, lead):
+    """Whether Claude Code trims a Glob pattern or a Grep glob is not known, so neither form
+    is assumed: a pattern padded at either end fails closed (exit 2), never a silent trim."""
+    text = pad + "orig/**" if lead else "orig/**" + pad
+    for payload in (tool("Glob", repo, pattern=text), tool("Grep", repo, pattern="x", glob=text)):
+        with pytest.raises(hooks.HookError, match="padded"):
+            matching(payload, view_env(repo))

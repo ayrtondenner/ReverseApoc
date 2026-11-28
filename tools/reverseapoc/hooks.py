@@ -530,15 +530,25 @@ def _target(payload: Mapping) -> tuple[str, Mapping]:
     raw = tool_input.get(field)
     if not isinstance(raw, str):
         raise HookError(f"{payload['tool_name']} payload has no {field} string")
+    return _trimmed(payload["tool_name"], raw), tool_input
+
+
+def _padded(text: str) -> bool:
+    """Whether non-empty `text` starts or ends with whitespace (str.isspace) or a BOM."""
+    return text[0].isspace() or text[-1].isspace() or _BOM in (text[0], text[-1])
+
+
+def _trimmed(tool: str, raw: str) -> str:
+    """An edit, Read, Glob or Grep path as Claude Code opens it: stripped of _CLAUDE_TRIMMED.
+    JavaScript's trim also drops Unicode space and the BOM, so a path still padded with one is
+    a path Claude Code opens otherwise than the hook reads it: refused (exit 2), as driver.py's
+    _claude_drive_form fails closed on it."""
     raw = raw.strip(_CLAUDE_TRIMMED)
-    # JavaScript's trim also drops Unicode space and the BOM, so a path still padded with one is
-    # a path Claude Code opens otherwise than the hook reads it: refused (exit 2), as driver.py's
-    # _claude_drive_form fails closed on it.
-    if raw and (raw[0].isspace() or raw[-1].isspace() or _BOM in (raw[0], raw[-1])):
-        raise HookError(f"{payload['tool_name']} path {raw!r} is still padded after the ASCII "
-                        "trim (a Unicode space or BOM), which Claude Code's JavaScript trim "
-                        "reads differently, so the hook refuses it")  # fmt: skip
-    return raw, tool_input
+    if raw and _padded(raw):
+        raise HookError(f"{tool} path {raw!r} is still padded after the ASCII trim (a Unicode "
+                        "space or BOM), which Claude Code's JavaScript trim reads differently, "
+                        "so the hook refuses it")  # fmt: skip
+    return raw
 
 
 def _string(mapping: Mapping, key: str) -> str:
@@ -3343,6 +3353,8 @@ def _read(payload: Mapping, root: tuple[str, ...], env: Mapping[str, str]) -> De
         raw = _cwd(payload)
     if not isinstance(raw, str):
         return _deny(f"{tool} without a path string is not allowed in a matching session")
+    raw = _trimmed(tool, raw)  # Claude Code opens the trimmed path (todo read-paths-trimmed)
+    _refuse_padded_patterns(tool, tool_input)
     rels = _repo_relatives(raw, payload, root)
     if rels is None:
         return _deny(f"{tool} outside the repository is not allowed in a matching session")
@@ -3358,6 +3370,17 @@ def _read(payload: Mapping, root: tuple[str, ...], env: Mapping[str, str]) -> De
                      "Anthropic's: the game files and the compiler never leave the machine "
                      "(D-10, docs/legal.md)")  # fmt: skip
     return NO_OPINION
+
+
+def _refuse_padded_patterns(tool: str, tool_input: Mapping) -> None:
+    """Raise HookError (exit 2) for a Glob pattern or Grep glob padded at either end: whether
+    Claude Code trims one before ripgrep reads it is not known, so neither form is assumed."""
+    keys = ("pattern", "glob") if tool == "Glob" else ("glob",)  # as _read judges them
+    for key in keys if tool in ("Glob", "Grep") else ():
+        pattern = tool_input.get(key)
+        if isinstance(pattern, str) and pattern and _padded(pattern):
+            raise HookError(f"{tool} {key} {pattern!r} is padded at an end, and whether Claude "
+                            "Code trims it is not known, so the hook refuses it")  # fmt: skip
 
 
 def _pattern_problem(pattern: object) -> str:
