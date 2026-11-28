@@ -1887,6 +1887,7 @@ _UNPLACED = re.compile(r"[$`%]|^~")  # a variable, escape or home: the hook cann
 _UV_NO_PROJECT = "--no-project"  # `uv run --no-project` neither syncs nor builds the checkout
 _UV_READ_OPTIONS = frozenset({_UV_NO_PROJECT, "--quiet", "-q"})
 _PYTHON = re.compile(r"python[\w.]*|pyw?|pypy[\w.]*")  # python3.14t, pythonw, pypy3 ...
+_READ_PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?|py")  # the read shape's: a bare, narrow name
 _PYTHON_READ_FLAGS = frozenset({"-I", "-B", "-E", "-s", "-S", "-u", "-O", "-OO", "-q"})
 # git subcommands that never write; the refreshing ones update the index unless told not to.
 _GIT_READS = frozenset({
@@ -1977,9 +1978,14 @@ _OPAQUE_RUNNERS = frozenset({"uvx", "wsl"})  # each call runs a program unread
 _INTERPRETER = re.compile(rf"{_PYTHON.pattern}|node|perl|ruby|deno|bun|cscript|wscript|mshta")
 _RUN_SUFFIX = re.compile(r"\.(?:bat|cmd|pl|rb|vbs|wsf|ts)$", re.IGNORECASE)  # and _SCRIPT_SUFFIX
 _RELATIVE_PROGRAM = ("./", ".\\", "../", "..\\")
+_INVOKE_ITEMS = frozenset({"ii", "invoke-item"})  # opens a file: a script runs by association
+_CMD_DELAYED = re.compile(r"![^!\s]+!")  # cmd's delayed expansion, !X!
 _LAUNCHERS = frozenset({"start-process", "saps", "start", "timeout", "env", "xargs", "nohup",
                         "exec", "nice", "time", "command", "builtin", "winpty", "find", "call",
                         "sudo", "setsid", "stdbuf"})  # fmt: skip
+# The programs a path may name without being a script run: the ones the guard reads further.
+_PATH_PROGRAMS = (frozenset({"git", "uv"}) | _DOCKERS | _DRIVE_READS | _LAUNCHERS
+                  | frozenset(_NESTED_SHELLS))  # fmt: skip
 _LAUNCHED_SPLIT = re.compile(r"""[\s,'"]+""")  # a launcher's argument may hold a command line
 _BROAD_SPLIT = re.compile(r"""[\s,'":=]+""")  # the broad test also splits -Name:value, --x=y
 # The options of the launchers whose program follows them: (those taking a value, value-free).
@@ -2297,9 +2303,11 @@ def _collect_runs(tool: str, part: str, here: str | None, live: tuple[str, ...],
     subshells: list[str | None] = []
     called = tool == "Bash"  # a Bash program word is always called; PowerShell's after `&`
     for segment, separator in _separated(tool, part):
+        if tool == "PowerShell" and _calls_expression(segment, separator, called):
+            raise _ScriptRun(part.strip())
         before = here
         here, run, found = _drive_segment(tool, segment, here, live, called)
-        called = tool == "Bash" or separator.strip().endswith(_CALL)
+        called = tool == "Bash" or _call_operator(separator)
         if found:
             return found
         if run is not None:
@@ -2309,6 +2317,20 @@ def _collect_runs(tool: str, part: str, here: str | None, live: tuple[str, ...],
         if tool == "Bash":
             here = _subshell_moves(separator, here, subshells)
     return ""
+
+
+def _call_operator(separator: str) -> bool:
+    """Whether a PowerShell separator ends in the call operator: a lone `&` (`;&` included),
+    never the `&&` of a pipeline chain."""
+    op = separator.strip()
+    return op.endswith(_CALL) and not op.endswith(_AND)
+
+
+def _calls_expression(segment: Sequence[tuple[str, bool]], separator: str, called: bool) -> bool:
+    """Whether the call operator runs a parenthesised expression (`& (gcm pwsh).Source`, `&(
+    $p)`), a program the hook cannot place: `&(` as one separator, or a `(` right after `&`."""
+    op = separator.strip()
+    return op.endswith(_CALL + "(") or (called and not segment and op.startswith("("))
 
 
 def _subshell_moves(separator: str, here: str | None, subshells: list[str | None]) -> str | None:
@@ -2388,7 +2410,8 @@ def _drive_segment(
     name = _command_name(head)
     # False: the segment's own program, whose nested shell text _nested judges below
     held = called and bool(_UNPLACED.search(head))
-    if held or _script_run(head, rest, here, live, False) or _cut_find_runs_script(words):
+    if (held or _script_run(head, rest, here, live, False)
+            or _cut_find_runs_script(words, here, live)):  # fmt: skip
         raise _ScriptRun(" ".join(words))
     if name in _LAUNCHERS:
         _launched_image_build(rest)
@@ -2432,6 +2455,8 @@ def _script_run(head: str, rest: Sequence[str], here: str | None, live: tuple[st
         return True
     if (name in _DOT_SOURCES and rest) or (launched and _UNPLACED.search(head)):
         return True
+    if _path_program(head, name) or (name in _INVOKE_ITEMS and _opens_script(rest)):
+        return True
     if name == "uv":
         return _uv_script(rest, here, live)
     if name in _NESTED_SHELLS:
@@ -2442,6 +2467,17 @@ def _script_run(head: str, rest: Sequence[str], here: str | None, live: tuple[st
 def _script_path(name: str) -> bool:
     """A program word that names a script: _SCRIPT_SUFFIX's suffixes and _RUN_SUFFIX's."""
     return bool(_SCRIPT_SUFFIX.search(name) or _RUN_SUFFIX.search(name))
+
+
+def _path_program(head: str, name: str) -> bool:
+    """A program named by a path with no script suffix (`sub/x`, `tools\\run`, `C:x`): a script
+    run unless its name is one the guard reads further (_PATH_PROGRAMS); it fails closed."""
+    return (_qualified(head) or bool(_DRIVE.match(head))) and name not in _PATH_PROGRAMS
+
+
+def _opens_script(rest: Sequence[str]) -> bool:
+    """Whether Invoke-Item opens a script, which runs it by its file association."""
+    return any(_script_path(_command_name(word)) for word in _operands(rest))
 
 
 def _uv_script(rest: Sequence[str], here: str | None, live: tuple[str, ...]) -> bool:
@@ -2478,6 +2514,8 @@ def _shell_script(name: str, rest: Sequence[str], here: str | None, live: tuple[
     if not launched:
         return False
     try:
+        if _held_program(name, text):
+            return True
         _drive_offender(_NESTED_SHELLS[name], text, here, live)
     except (_ScriptRun, HookError):
         return True
@@ -2496,10 +2534,15 @@ def _launches_script(name: str, rest: Sequence[str], here: str | None,
                for program in programs if program)  # fmt: skip
 
 
-def _cut_find_runs_script(words: Sequence[str]) -> bool:
+def _cut_find_runs_script(words: Sequence[str], here: str | None, live: tuple[str, ...]) -> bool:
     """A segment led by an option or find's `,`: the rest of a find the Bash splitter cut at an
-    escaped `\\;` (shlex no longer marks it as escaped), judged by the broad test."""
-    return (words[0].startswith("-") or words[0] == _FIND_COMMA) and _names_script(words)
+    escaped `\\;` (shlex no longer marks it as escaped), judged by the broad test and, like
+    find's own, by each -exec program it holds."""
+    if not (words[0].startswith("-") or words[0] == _FIND_COMMA):
+        return False
+    # True: an -exec program is launched, judged with its variable and shell text
+    return _names_script(words) or any(_script_run(program[0], program[1:], here, live, True)
+                                       for program in _find_programs(words) if program)  # fmt: skip
 
 
 def _names_script(words: Sequence[str]) -> bool:
@@ -2511,7 +2554,9 @@ def _names_script(words: Sequence[str]) -> bool:
     tails = [part[_SHORT_OPTION:] for part in parts
              if part.startswith("-") and not part.startswith("--")]  # fmt: skip
     names = [_command_name(part) for part in (*parts, *tails)]
-    return any(_UNPLACED.search(part) for part in parts) or any(
+    if any(_UNPLACED.search(part) or part.startswith(_RELATIVE_PROGRAM) for part in parts):
+        return True
+    return any(
         name in _POWERSHELLS or name in _BASHES or name in _OPAQUE_RUNNERS or _script_path(name)
         or _INTERPRETER.fullmatch(name) for name in names)  # fmt: skip
 
@@ -2846,7 +2891,7 @@ def _uv_read(rest: Sequence[str], here: str | None, live: tuple[str, ...]) -> bo
     if _UV_NO_PROJECT not in options or not set(options) <= _UV_READ_OPTIONS:
         return False
     program = rest[1 + len(options) :]
-    if not program or not _PYTHON.fullmatch(_command_name(program[0])):
+    if not program or not _READ_PYTHON.fullmatch(program[0]):  # a bare name, never a path
         return False
     flags = list(itertools.takewhile(lambda word: word.startswith("-"), program[1:]))
     script = program[1 + len(flags) :][:1]
@@ -2935,9 +2980,23 @@ def _nested(word: str, name: str, rest: Sequence[str], here: str | None,
     if text is None:
         return False, ""
     try:
+        if _held_program(name, text):
+            raise _ScriptRun(" ".join((word, *rest)))
         return True, _drive_offender(_NESTED_SHELLS[name], text, here, live)
     except HookError:
         return True, word
+
+
+def _held_program(name: str, text: str) -> bool:
+    """Whether a nested shell's text calls a program held in a variable, which _drive_offender
+    reads as uncalled in PowerShell's splitter: cmd calls every command's program word (and
+    expands %X% and !X! in it), an evaluator or shell its first one."""
+    tool = _NESTED_SHELLS[name]
+    commands = (_redirected(tool, segment)[0] for segment in _simple_commands(tool, text))
+    heads = [words[0] for words in commands if words]
+    called = heads if name == "cmd" else heads[:1]
+    return any(_UNPLACED.search(head) or (name == "cmd" and _CMD_DELAYED.search(head))
+               for head in called)  # fmt: skip
 
 
 def _nested_text(name: str, rest: Sequence[str]) -> tuple[str | None, bool]:
