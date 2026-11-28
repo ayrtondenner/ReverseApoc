@@ -52,6 +52,11 @@ look-alike ratio (`Similarity`: contextpack.lookalikes over mnemonic sequences, 
 floor) against the matched functions of both EXEs, highest first, before level and rank; a
 match the night lands raises its look-alikes' ratios at once. The group and pass rules stay.
 
+The twin preference (todo twin-aware-picking, owner approval 2026-11-28; `Twins`) puts a row
+with more unmatched twins (rows of either EXE with its relocation-masked body, none matched yet)
+first inside its group and pass, before similarity, level and rank: one match there lets
+`reverseapoc twins` land the others with no session. A match ends its body's preference.
+
 The hand-off board (todo long-tail-handoff-board; config/handoff.csv, `read_handoff`) lists the
 functions retired from every agent queue for the owner or a human contributor. No queue offers
 a board row: the tier queue leaves it out of its group like a held row (nothing waits on it),
@@ -65,8 +70,8 @@ from __future__ import annotations
 import csv
 import datetime
 import re
-from collections import Counter
-from collections.abc import Callable, Container, Iterable, Iterator, Mapping, Sequence
+from collections import Counter, defaultdict
+from collections.abc import Callable, Container, Hashable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol
@@ -368,6 +373,36 @@ class Similarity:
             self._best[other] = max(best, self._against(other, {key: sequence}))
 
 
+class Twins:
+    """Todo twin-aware-picking (owner approval 2026-11-28): the keys that share a body (their
+    relocation-masked bytes, twins.row_bodies) across and inside the EXEs, and each key's
+    unmatched twins (`count`): the other keys of its body while none of them is matched, else
+    0, since `reverseapoc twins` lands the rest of a body with a matched key without a session.
+    A key with no body, or a body of its own, counts 0. `matched` records a new match."""
+
+    def __init__(self, bodies: Mapping[Key, Hashable], *, matched: Iterable[Key]) -> None:
+        by_body: defaultdict[Hashable, list[Key]] = defaultdict(list)
+        for key, body in bodies.items():
+            by_body[body].append(key)
+        shared = [keys for keys in by_body.values() if len(keys) > 1]
+        self._body = {key: i for i, keys in enumerate(shared) for key in keys}
+        self._size = [len(keys) for keys in shared]
+        self._unlocked: set[int] = set()  # bodies with a matched key
+        for key in matched:
+            self.matched(key)
+
+    def count(self, key: Key) -> int:
+        body = self._body.get(key)
+        if body is None or body in self._unlocked:
+            return 0
+        return self._size[body] - 1
+
+    def matched(self, key: Key) -> None:
+        body = self._body.get(key)
+        if body is not None:
+            self._unlocked.add(body)
+
+
 @dataclass(frozen=True, slots=True)
 class TierItem:
     """One queued function: its signed tier, its callees-first level in its group (0: a leaf),
@@ -397,14 +432,17 @@ class TierQueue:
     `aborted`, a pass a transient abort ended, sends it behind its group's other work;
     `parked`, a pass a sweep hit ended, quick 261109-gzu, keeps it out for the queue's life).
     `similarity` (todo similarity-first-picking) switches to the similarity order; a match
-    `finish` records raises its look-alikes' ratios."""
+    `finish` records raises its look-alikes' ratios. `twins` (todo twin-aware-picking) puts a
+    key with more unmatched twins first inside its group and pass; a match `finish` records
+    ends its body's preference."""
 
     def __init__(self, items: Iterable[TierItem], callees: Mapping[Key, Iterable[Key]], *,
                  matched: Iterable[Key] = (), passes: Passes | None = None,
-                 held: Iterable[Key] = (),
-                 similarity: Similarity | None = None) -> None:  # fmt: skip
+                 held: Iterable[Key] = (), similarity: Similarity | None = None,
+                 twins: Twins | None = None) -> None:  # fmt: skip
         self._items = tuple(items)
         self._similarity = similarity
+        self._twins = twins
         self._held = tuple(held)
         self._callees = {key: tuple(keys) for key, keys in callees.items()}
         self._matched = set(matched)
@@ -442,11 +480,13 @@ class TierQueue:
     def _order(self, item: TierItem) -> tuple:
         """07-26 review I1 (orchestrator ruling): the group (tier, member before hub) first, so
         an eligible member is never passed over for a hub or a later tier; inside the group
-        aborted passes go last, then pass N before N+1 (D-08), then (the similarity order) the
-        best look-alike ratio, highest first, then level and rank."""
+        aborted passes go last, then pass N before N+1 (D-08), then (todo twin-aware-picking)
+        the most unmatched twins, then (the similarity order) the best look-alike ratio, highest
+        first, then level and rank."""
         key = item.key
+        twinned = 0 if self._twins is None else -self._twins.count(key)
         similar = 0.0 if self._similarity is None else -self._similarity.ratio(key)
-        return (*self._group(item), similar, item.level, item.rank,
+        return (*self._group(item), twinned, similar, item.level, item.rank,
                 EXE_ORDER.index(item.pick.exe))  # fmt: skip
 
     def _group(self, item: TierItem) -> tuple[int, bool, int, int]:
@@ -457,7 +497,8 @@ class TierQueue:
     def next_item(self, claimed_units: Container[tuple[str, str]] = frozenset(), *,
                   skip: Container[Key] = frozenset()) -> TierItem | None:  # fmt: skip
         """The eligible item with the least (tier, member before hub, aborted passes, finished
-        passes, level, rank), its `pass_n` set; None when no item is eligible now.
+        passes, most unmatched twins, level, rank), its `pass_n` set; None when no item is
+        eligible now.
         `claimed_units` holds the (EXE, unit) pairs other passes hold: their items are skipped,
         not dropped. Quick 261112-fdr (WR-01): so are the functions in `skip`, one by one.
         Under the similarity order only the items of the least `_group` are ranked, so a ratio
@@ -483,7 +524,8 @@ class TierQueue:
         in this queue."""
         passes = dict(self._passes)
         trial = TierQueue(self._items, self._callees, matched=self._matched, passes=passes,
-                          held=self._held, similarity=self._similarity)  # fmt: skip
+                          held=self._held, similarity=self._similarity,
+                          twins=self._twins)  # fmt: skip
         trial._flight = set(self._flight)
         trial._aborts = Counter(self._aborts)
         trial._parked = set(self._parked)
@@ -498,12 +540,13 @@ class TierQueue:
         """The queue's own items whose key is in `keys`, in the same order, each waiting only
         on callees in `keys` (quick 261101-b5f, OD-3: a Fable trial never offers the rest, so
         nothing may wait on them); the matched set, the passes (read live) and the held rows
-        are kept, and the order rules (the similarity order's too) are untouched."""
+        are kept, and the order rules (the similarity and twin orders' too) are untouched."""
         items = [item for item in self._items if item.key in keys]
         callees = {item.key: [c for c in self._callees.get(item.key, ()) if c in keys]
                    for item in items}  # fmt: skip
         return TierQueue(items, callees, matched=self._matched, passes=self._passes,
-                         held=self._held, similarity=self._similarity)  # fmt: skip
+                         held=self._held, similarity=self._similarity,
+                         twins=self._twins)  # fmt: skip
 
     def take(self, key: Key) -> None:
         self._flight.add(key)
@@ -519,6 +562,8 @@ class TierQueue:
             self._matched.add(key)
             if self._similarity is not None:
                 self._similarity.matched(key)
+            if self._twins is not None:
+                self._twins.matched(key)
         if parked:
             self._parked.add(key)
         if aborted:
@@ -592,6 +637,7 @@ def tier_queue(
     held: Iterable[Key] = (),
     retired: Iterable[Key] = (),
     similarity: Similarity | None = None,
+    twins: Twins | None = None,
 ) -> TierQueue:
     """The tier queue of every signed tier (`mechanics.signed_tiers`: signed, digest matching),
     in tier order: each tier's members, then its hubs, a row queued once (by its first tier).
@@ -600,7 +646,8 @@ def tier_queue(
     `held` (07-44; `mechanics.signed_held`) is left out of every group before its levels, so
     nothing waits on it; `TierQueue.held` lists the held rows a group would have queued.
     `retired` (the hand-off board, `read_handoff`) is left out the same way, and listed nowhere.
-    `similarity` (todo similarity-first-picking) gives the queue the similarity order."""
+    `similarity` (todo similarity-first-picking) gives the queue the similarity order, and
+    `twins` (todo twin-aware-picking) the twin preference inside each group and pass."""
     hold = frozenset(held)
     items: list[TierItem] = []
     callees: dict[Key, tuple[Key, ...]] = {}
@@ -612,7 +659,7 @@ def tier_queue(
             callees[item.key] = waits
     return TierQueue(items, callees, matched=matched, passes=passes,
                      held=_held_in_order(mech, members, hold),
-                     similarity=similarity)  # fmt: skip
+                     similarity=similarity, twins=twins)  # fmt: skip
 
 
 @dataclass(frozen=True)

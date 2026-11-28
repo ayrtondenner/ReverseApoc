@@ -191,14 +191,20 @@ class TwinsPlan:
         return lines
 
 
+def row_bodies(code: Code, rows: Iterable[FunctionRow]) -> Iterator[tuple[FunctionRow, Body]]:
+    """Each game and thunk row with a span and its masked body: the rows twins groups (and,
+    todo twin-aware-picking, the bodies the driver's picker counts twins by)."""
+    for row in rows:
+        if row.kind not in _GROUPED_KINDS or row.end <= row.start:
+            continue
+        yield row, masked(code, row.start, row.end - row.start)
+
+
 def _groups(exes: Mapping[str, ExeInputs], codes: Mapping[str, Code],
             matched: Mapping[str, set[int]]) -> dict[Body, list[Member]]:  # fmt: skip
     groups: dict[Body, list[Member]] = defaultdict(list)
     for name, inputs in exes.items():
-        for row in inputs.rows:
-            if row.kind not in _GROUPED_KINDS or row.end <= row.start:
-                continue
-            body = masked(codes[name], row.start, row.end - row.start)
+        for row, body in row_bodies(codes[name], inputs.rows):
             c_name = inputs.symbols.c_name(row.start)
             groups[body].append(Member(name, row, row.start in matched[name], c_name))
     return groups
