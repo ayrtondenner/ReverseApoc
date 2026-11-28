@@ -3445,3 +3445,109 @@ def test_drive_guard_allows_every_script_run_without_a_live_drive(state, name, c
     repo = request.getfixturevalue(state)
     text = _placed(name, command, repo, scratch)
     assert not guard(shell(name, text, scratch), repo).deny, text
+
+
+# Review round: the bypasses two reviews of the first lane C commit found.
+REVIEWED_SCRIPT_RUNS = [
+    # a second -exec after an escaped `\;`, which the Bash splitter takes for a separator
+    ("Bash", "find . -exec true \\; -exec python x.py \\;"),
+    ("Bash", "find . -exec grep pwsh {} \\; -exec pwsh {} \\;"),
+    ("Bash", "find . -exec true \\; ! -exec node x.js \\;"),
+    ("Bash", "find . -exec true \\; , -exec node x.js \\;"),
+    # cmd as MSYS hands it over (//c is /c), and cmd reading a script from stdin
+    ("Bash", "cmd //c x.bat"),
+    ("Bash", "cmd //c pwsh -File x"),
+    ("Bash", "cmd //C python x.py"),
+    ("Bash", "cmd < x.bat"),
+    ("Bash", "cat x.bat | cmd"),
+    ("PowerShell", "Get-Content x.bat | cmd"),
+    # dot-sourcing
+    ("PowerShell", ". ./x.ps1"),
+    ("PowerShell", ". .\\x.ps1"),
+    ("Bash", "source x.sh"),
+    ("Bash", ". x.sh"),
+    # a suffixless path to a program
+    ("Bash", "./x"),
+    ("PowerShell", ".\\x"),
+    ("Bash", "../tools/x"),
+    ("PowerShell", "cmd /c .\\x"),
+    # more interpreters and script suffixes
+    ("Bash", "pythonw x.py"),
+    ("Bash", "python3.14t x.py"),
+    ("PowerShell", "pyw x.py"),
+    ("Bash", "pypy3 x.py"),
+    ("Bash", "perl -e 'print 1'"),
+    ("Bash", "ruby x.rb"),
+    ("Bash", "deno run x.ts"),
+    ("Bash", "bun x.ts"),
+    ("PowerShell", "cscript x.vbs"),
+    ("PowerShell", "wscript x.wsf"),
+    ("PowerShell", "mshta x.hta"),
+    ("Bash", "uvx ruff check ."),
+    ("Bash", "uv tool run ruff check ."),
+    ("Bash", "wsl ls"),
+    ("Bash", "tools/x.pl"),
+    ("Bash", "x.rb"),
+    ("PowerShell", "x.vbs"),
+    ("Bash", "nohup x.ts"),
+    # Start-Process with a -Name:value parameter
+    ("PowerShell", "Start-Process -FilePath:pwsh"),
+    ("PowerShell", "saps -FilePath:powershell"),
+    ("PowerShell", "Start-Process -File:python -ArgumentList:x.py"),
+    # env -S text glued to the option, or past what shlex reads
+    ("Bash", "env -S'pwsh -File x'"),
+    ("Bash", "env -S\"pwsh\""),
+    ("Bash", "env --split-string='python x.py'"),
+    ("Bash", "env -S 'FOO=1 node x.js'"),
+    ("Bash", "env -S 'a$X python x.py'"),  # an expansion fails closed
+    # a program held in a variable
+    ("Bash", "P=python; $P x.py"),
+    ("Bash", "nohup $P x.py"),
+    ("Bash", "env ${P} x.py"),
+    ("PowerShell", "$p='pwsh'; & $p -File x"),
+    ("PowerShell", "Start-Process $p"),
+    # a placed launcher program, then a script run in a later segment
+    ("Bash", "env grep x f; pwsh -File y"),
+    ("Bash", "nohup grep x f && python y.py"),
+]
+
+
+@pytest.mark.parametrize("where", ["scratch", "live_drive"])
+@pytest.mark.parametrize("name,command", REVIEWED_SCRIPT_RUNS)
+def test_drive_guard_refuses_the_reviewed_script_runs(live_drive, scratch, where, name, command):
+    cwd = scratch if where == "scratch" else live_drive
+    text = _placed(name, command, live_drive, scratch)
+    decision = guard(shell(name, text, cwd), live_drive)
+    assert decision.deny, text
+    assert "drive-hook-gaps-3" in decision.reason
+
+
+GLUED_LAUNCHER_READS = [
+    ("Bash", "xargs -I{} grep python {}", "scratch"),
+    ("Bash", "nice -n5 grep pwsh x", "scratch"),
+    ("Bash", "env -uFOO grep pwsh x", "scratch"),
+    ("Bash", "stdbuf -oL grep pwsh x", "scratch"),
+    ("Bash", "find . -name x -exec grep powershell {} \\;", "scratch"),
+    ("Bash", "find . -name x -exec grep powershell {} \\;", "live_drive"),
+    ("Bash", "find . -exec grep -l x {} \\; -exec wc -l {} \\;", "scratch"),
+    ("PowerShell", "Get-ChildItem tools | % { $_.Name }", "live_drive"),
+]
+
+
+@pytest.mark.parametrize("name,command,where", GLUED_LAUNCHER_READS)
+def test_drive_guard_reads_glued_launcher_options(live_drive, scratch, name, command, where):
+    cwd = scratch if where == "scratch" else live_drive
+    text = _placed(name, command, live_drive, scratch)
+    decision = guard(shell(name, text, cwd), live_drive)
+    assert not decision.deny, (text, decision.reason)
+
+
+@pytest.mark.parametrize("command", ["uv run --quiet python x.py",
+                                     "uv run --no-project pytest tests/test_hooks.py",
+                                     "uv run --locked python x.py"])  # fmt: skip
+def test_worktree_allowlist_keeps_its_own_uv_flags(worktree, command):
+    """The A6 uv shape takes only --frozen: the drive guard's uv option sets are its own (the
+    first lane C commit rebound _UV_FLAGS and widened A6 by accident)."""
+    clean_scripts(worktree)
+    decision = always(shell("Bash", command, worktree))
+    assert decision.deny and CANNOT_TELL in decision.reason, command
