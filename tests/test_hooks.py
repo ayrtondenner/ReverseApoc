@@ -3328,3 +3328,55 @@ def test_drive_guard_keeps_writes_beside_the_new_reads_refused(live_drive, scrat
     decision = guard(shell(name, text, cwd), live_drive)
     assert decision.deny, text
     assert "drive.lock" in decision.reason
+
+
+# --- 261128-f4x lane D (todo drive-hook-gaps-3): a whitespace-padded edit path is judged trimmed,
+# as Claude Code opens it
+# Run 20261124-ladder-w6-b: a session's Edit named "\nC:/.../view/src/tacp/u_00048350.c" and
+# Claude Code (JavaScript's trim) edited C:/... The cwd is a directory outside the checkout, so a
+# padded path read untrimmed (as relative) would land there and pass for the wrong reason.
+
+PADDINGS = [("\n", ""), (" \t", "\r\n"), ("\v\f", " ")]
+
+
+@pytest.mark.parametrize("before,after", PADDINGS)
+@pytest.mark.parametrize("rel", ["orig/UFO2P.EXE", "config/targets.toml"])
+def test_always_judges_a_padded_edit_path_trimmed(repo, scratch, rel, before, after):
+    target = repo.joinpath(*rel.split("/"))
+    padded = before + native(target) + after
+    for payload in (write(padded, cwd=scratch), {**edit(padded, "a", "b"), "cwd": str(scratch)}):
+        decision = always(payload)
+        assert decision.deny, (payload["tool_name"], padded)
+        assert "D-16" in decision.reason, decision.reason
+
+
+def test_a_path_of_only_padding_is_unusable_like_an_empty_one(scratch):
+    for raw in ("", " \t\n\r\v\f"):
+        with pytest.raises(hooks.HookError, match="not a usable path"):
+            always(write(raw, cwd=scratch))
+
+
+@pytest.mark.parametrize("before,after", PADDINGS)
+def test_matching_judges_a_padded_edit_path_trimmed(repo, before, after):
+    unit = _view_unit(repo)
+    env = view_env(repo)
+    own = before + native(unit) + after
+    assert not matching(in_repo(write(own, SCAFFOLD), repo), env).deny, own
+    change = edit(own, "INCLUDE_ASM(func_00010010);", "int x;")
+    assert not matching(in_repo(change, repo), env).deny, own
+    assert not always(in_repo(change, repo), env).deny, own
+    other = before + native(_view_path(repo, "ufo2p/u_other")) + after
+    decision = matching(in_repo(write(other, SCAFFOLD), repo), env)
+    assert decision.deny, other
+    assert "build/ is protected" in decision.reason, decision.reason  # trimmed: under build/
+
+
+@pytest.mark.parametrize("before,after", PADDINGS)
+def test_drive_guard_judges_a_padded_edit_path_trimmed(live_drive, scratch, before, after):
+    target = native(live_drive / "tools" / "reverseapoc" / "driver.py")
+    for payload in (write(before + target + after, cwd=scratch),
+                    {**edit(before + target + after, "a", "b"), "cwd": str(scratch)}):  # fmt: skip
+        decision = guard(payload, live_drive)
+        assert decision.deny, payload["tool_name"]
+        assert "drive.lock" in decision.reason
+        assert repr(target) in decision.reason  # the trimmed path Claude Code opens

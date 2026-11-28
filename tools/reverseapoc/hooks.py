@@ -103,6 +103,10 @@ EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 SHELL_TOOLS = ("Bash", "PowerShell")  # judged only from a harness worktree (261109-gzy)
 _PATH_FIELD = {"Edit": "file_path", "Write": "file_path", "MultiEdit": "file_path",
                "NotebookEdit": "notebook_path"}  # fmt: skip
+# Claude Code trims an edit's path (JavaScript's trim) before it opens it, so the hook judges the
+# trimmed form; these ASCII characters mirror driver.py's _CLAUDE_TRIMMED (c1a069d5, run
+# 20261124-ladder-w6-b: "\nC:/..." edited C:/...).
+_CLAUDE_TRIMMED = " \t\n\r\v\f"
 
 # D-16: the always-on layer's protected paths, repo-relative and casefolded.
 _PROTECTED_DIRS = {
@@ -525,7 +529,7 @@ def _target(payload: Mapping) -> tuple[str, Mapping]:
     raw = tool_input.get(field)
     if not isinstance(raw, str):
         raise HookError(f"{payload['tool_name']} payload has no {field} string")
-    return raw, tool_input
+    return raw.strip(_CLAUDE_TRIMMED), tool_input
 
 
 def _string(mapping: Mapping, key: str) -> str:
