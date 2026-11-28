@@ -1693,6 +1693,10 @@ _IMAGE_REMOVES = frozenset({"rm", "remove"})  # under `image` only: `container r
 _PRUNE = "prune"
 _DOCKER_SYSTEM = "system"  # only `system prune` is judged here
 _PRUNE_ALL = re.compile(r"--all(?:=.*)?|-[^-]*a[^-]*")  # --all, -a and bundles such as -af, -fa
+# A prune filter (dangling=false, until=, label=) can remove tagged images as -a does, and an id
+# or id prefix (hex, or sha256:...) names the shared image without its name: both count.
+_PRUNE_FILTER = re.compile(r"--filter(?:=.*)?")
+_IMAGE_ID = re.compile(r"(?:sha256:)?[0-9a-f]+", re.IGNORECASE)
 # todo hook-script-files (owner ruling 2026-11-24): the hook judges a command line, not what a
 # script or a -Command text does, so under a live drive PowerShell runs nothing from any cwd:
 # directly, through cmd /c or a nested shell, or handed to one of these launchers.
@@ -1875,15 +1879,19 @@ def _image_build(name: str, rest: Sequence[str]) -> bool:
         return True
     if imaged and sub == _PRUNE:
         return _prunes_all(args)
-    named = sub in _IMAGE_RETAGS or sub == _DOCKER_RMI or (imaged and sub in _IMAGE_REMOVES)
+    removal = sub == _DOCKER_RMI or (imaged and sub in _IMAGE_REMOVES)
+    if removal and any(_IMAGE_ID.fullmatch(word) for word in args):
+        return True
+    named = sub in _IMAGE_RETAGS or removal
     return named and any(_SHARED_IMAGE in word.casefold() or _UNPLACED.search(word)
                          for word in args)  # fmt: skip
 
 
 def _prunes_all(args: Sequence[str]) -> bool:
     """Whether an image or system prune takes -a or --all (a short bundle such as -af counts),
-    or an argument the hook cannot read statically."""
-    return any(_PRUNE_ALL.fullmatch(word) or _UNPLACED.search(word) for word in args)
+    a --filter (_PRUNE_FILTER), or an argument the hook cannot read statically."""
+    return any(_PRUNE_ALL.fullmatch(word) or _PRUNE_FILTER.fullmatch(word)
+               or _UNPLACED.search(word) for word in args)  # fmt: skip
 
 
 def _compose_build(rest: Sequence[str]) -> bool:

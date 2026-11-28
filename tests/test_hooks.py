@@ -3417,6 +3417,14 @@ IMAGE_REMOVALS = [
     ("Bash", "docker system $SUB -a"),  # a hidden subcommand fails closed
     ("Bash", "nohup docker rmi reverseapoc-build:local"),
     ("PowerShell", "docker rmi reverseapoc-build:local"),
+    # security review of 6dd1797a: an id names the image without its name, and a prune filter
+    # (dangling=false, until=...) removes tagged images as -a does
+    ("Bash", "docker rmi 79f99708"),
+    ("Bash", "docker rmi -f 79F99708C0DE"),
+    ("Bash", "docker image rm sha256:79f99708c0de"),
+    ("Bash", "docker image prune --filter dangling=false"),
+    ("Bash", "docker image prune -f --filter=until=1h"),
+    ("Bash", "docker system prune --filter label=x"),
 ]
 
 
