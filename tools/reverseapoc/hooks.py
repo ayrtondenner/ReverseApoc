@@ -765,6 +765,8 @@ _BASH_OPERATORS = ";&|()<>\n"
 _BASH_BLANKS = " \t\r"  # what separates words; a newline separates commands, like `;`
 _BASH_CONTINUATION = "\\\n"  # an unquoted backslash-newline, which Bash removes
 _DOUBLE_ESCAPES = '"\\'  # what a backslash escapes in a double-quoted run (posix shlex's rule)
+_ANSI_QUOTE = "$'"  # opens a run that Bash reads with backslash escapes, so `\'` stays in it
+_COMMENT_QUOTES = "'\"`"  # a comment holding one of these blocks the split (_bash_comment)
 # PowerShell: an operator (a redirection or a separator), else a word of quoted runs, backtick
 # escapes (an escaped space stays in the word) and plain characters.
 _POWERSHELL_TOKEN = re.compile(
@@ -1141,26 +1143,50 @@ def _bash_tokens(command: str) -> list[tuple[str, bool]]:
     here-document bodies dropped. Only a run of bare _BASH_OPERATORS characters is an operator:
     an escaped or quoted `;`, `&` or `|` is a word, or part of one (todo
     bash-splitter-escaped-separator). Words follow posix shlex's rules, as the splitter did
-    before: in a double-quoted run a backslash escapes only `"` and `\\`, `$'...'` is a `$` then
-    a single-quoted run, and no `#` starts a comment (ruling 2); an unquoted backslash-newline is
-    removed, as Bash removes it. A command it cannot split blocks (exit 2)."""
+    before: in a double-quoted run a backslash escapes only `"` and `\\`, and no `#` starts a
+    comment (ruling 2). Where shlex read a command otherwise than Bash, the hook now reads it as
+    Bash does: a `$'...'` run ends at its first unescaped `'` (kept as written, `$` included), and
+    an unquoted backslash-newline is removed. A command it cannot split blocks (exit 2), as does
+    a comment that holds a quote (_bash_comment)."""
     text = _heredocs_dropped(command)
     tokens, index = [], _bash_blanks_end(text, 0)
     while index < len(text):
         if text[index] in _BASH_OPERATORS:
-            end = _bash_operators_end(text, index)
-            tokens.append((text[index:end], True))
+            operator, index = _bash_operator(text, index)
+            tokens.append((operator, True))
         else:
-            word, end = _bash_word(text, index)
+            _bash_comment(text, index)
+            word, index = _bash_word(text, index)
             tokens.append((word, False))
-        index = _bash_blanks_end(text, end)
+        index = _bash_blanks_end(text, index)
     return tokens
 
 
 def _splittable(condition: bool, reason: str) -> None:
-    """Block a Bash command the splitter cannot read, with shlex's reason."""
+    """Block a Bash command the splitter cannot read, with the reason it cannot."""
     if not condition:
         raise HookError(f"the Bash command cannot be split as the shell splits it: {reason}")
+
+
+def _bash_comment(text: str, index: int) -> None:
+    """Block a `#` at the word start `index` whose line holds a quote or a backtick: Bash reads
+    the rest of the line as a comment, while the split, which keeps every word (ruling 2), would
+    pair that quote with one on a later line and hide the lines between (review of c980dc12)."""
+    if text[index] != "#":
+        return
+    end = text.find("\n", index)
+    line = text[index : len(text) if end < 0 else end]
+    _splittable(not any(quote in line for quote in _COMMENT_QUOTES),
+                "a # comment holds a quote, which Bash reads as comment text")  # fmt: skip
+
+
+def _ansi_quote_end(text: str, index: int) -> int:
+    """The index of the `'` closing the `$'...'` run opened at `index` (a backslash escapes the
+    next character in it, as Bash reads it), or -1 when none does."""
+    end = index + len(_ANSI_QUOTE)
+    while end < len(text) and text[end] != "'":
+        end += 2 if text[end] == "\\" else 1
+    return end if end < len(text) else -1
 
 
 def _bash_blanks_end(text: str, index: int) -> int:
@@ -1174,10 +1200,19 @@ def _bash_blanks_end(text: str, index: int) -> int:
             return index
 
 
-def _bash_operators_end(text: str, index: int) -> int:
-    while index < len(text) and text[index] in _BASH_OPERATORS:
+def _bash_operator(text: str, index: int) -> tuple[str, int]:
+    """The operator run at `index`, a backslash-newline inside it removed as Bash removes it
+    (`&\\` + newline + `&` is `&&`), and the index past it."""
+    parts = []
+    while index < len(text):
+        if text.startswith(_BASH_CONTINUATION, index):
+            index += len(_BASH_CONTINUATION)
+            continue
+        if text[index] not in _BASH_OPERATORS:
+            break
+        parts.append(text[index])
         index += 1
-    return index
+    return "".join(parts), index
 
 
 def _bash_word(text: str, index: int) -> tuple[str, int]:
@@ -1191,10 +1226,16 @@ def _bash_word(text: str, index: int) -> tuple[str, int]:
 
 def _bash_word_step(text: str, index: int, parts: list[str]) -> int:
     """Append what one run of a word at `index` stands for to `parts`: a backslash-newline
-    (nothing), an escaped character, a single- or double-quoted run, or a plain character."""
+    (nothing), an escaped character, a `$'...'` run as written, a single- or double-quoted run,
+    or a plain character."""
     char = text[index]
     if text.startswith(_BASH_CONTINUATION, index):
         return index + len(_BASH_CONTINUATION)
+    if text.startswith(_ANSI_QUOTE, index):
+        end = _ansi_quote_end(text, index)
+        _splittable(end >= 0, "No closing quotation")
+        parts.append("$" + text[index + len(_ANSI_QUOTE) : end])  # its extent, not its value
+        return end + 1
     if char == "\\":
         _splittable(index + 1 < len(text), "No escaped character")
         parts.append(text[index + 1])
@@ -1299,8 +1340,8 @@ def _segment_scripts(tool: str, segment: Sequence[tuple[str, bool]]) -> Iterator
 
 def _simple_commands(tool: str, command: str) -> list[list[tuple[str, bool]]]:
     """The command's simple commands, each a list of (raw token, is an operator), split at
-    every separator (a redirection stays in its command). A Bash command shlex cannot split
-    blocks (exit 2)."""
+    every separator (a redirection stays in its command). A Bash command the splitter cannot
+    split blocks (exit 2)."""
     return [segment for segment, _separator in _separated(tool, command)]
 
 
@@ -1346,7 +1387,8 @@ def _bash_walk(tool: str, text: str, index: int, *, closing: bool) -> tuple[list
     """Walk Bash text from `index`: the contents of the substitutions found at this level, and,
     when `closing`, the index of the `)` that closes the substitution the walk started in.
     Outside single quotes a backslash escapes the next character, and `$(` and a backtick open a
-    substitution; parentheses count outside quotes."""
+    substitution; parentheses count outside quotes, and a `$'...'` run outside double quotes is
+    skipped whole (a backslash escapes in it, so `\\'` does not close it)."""
     found, depth, quoted = [], 1, False
     while index < len(text):
         char = text[index]
@@ -1359,6 +1401,10 @@ def _bash_walk(tool: str, text: str, index: int, *, closing: bool) -> tuple[list
                    else _backtick_end(tool, text, index + 1))  # fmt: skip
             found.append(text[index + opener : end])
             index = end + 1
+            continue
+        if text.startswith(_ANSI_QUOTE, index) and not quoted:
+            end = _ansi_quote_end(text, index)
+            index = len(text) if end < 0 else end + 1
             continue
         if char == "'" and not quoted:
             index = _quote_end(text, index) + 1

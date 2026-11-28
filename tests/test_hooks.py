@@ -4089,7 +4089,9 @@ SPLITTER_PINS = [
     ("   ", []),
 ]  # fmt: skip
 SPLITTER_ERRORS = [
-    ("echo $'it\\'s'", "No closing quotation"),
+    # was `echo $'it\'s'`, which shlex could not close; Bash reads `\'` inside `$'...'` as an
+    # escape, so that command is now one word (review of c980dc12)
+    ("echo $'it\\'s", "No closing quotation"),
     ("echo 'unterminated", "No closing quotation"),
     ('echo "unterminated', "No closing quotation"),
     ("echo x\\", "No escaped character"),
@@ -4164,3 +4166,69 @@ def test_drive_guard_reads_a_second_find_exec_as_finds_own(live_drive, scratch):
 def test_drive_guard_keeps_clone_work_with_an_escaped_separator(live_drive, scratch, command):
     decision = guard(shell("Bash", command, scratch), live_drive)
     assert not decision.deny, (command, decision.reason)
+
+
+# Review of c980dc12 against Git Bash: two older fail-open holes. Bash reads `$'...'` with
+# backslash escapes, so `\'` does not close it; and a `#` at a word start in bare text starts a
+# comment, so a quote after it pairs with nothing (ruling 2 keeps every word in the split, so
+# such a comment fails closed).
+ANSI_QUOTE_RUNS = [
+    "echo $'\\'' ; python x.py ; echo '\\'",
+    "echo $'\\'' $(python x.py) '\\'",
+]
+
+
+@pytest.mark.parametrize("command", ANSI_QUOTE_RUNS)
+def test_drive_guard_reads_an_ansi_quote_as_bash_does(live_drive, scratch, command):
+    decision = guard(shell("Bash", command, scratch), live_drive)
+    assert decision.deny, command
+    assert "drive-hook-gaps-3" in decision.reason
+    assert "python x.py" in decision.reason
+
+
+def test_bash_walk_finds_a_substitution_after_an_ansi_quote():
+    assert hooks._substitutions("Bash", "echo $'\\'' $(python x.py) '\\'") == ["python x.py"]
+
+
+COMMENTED_QUOTES = [
+    "echo a # '\npython x.py\necho b # '",
+    'echo a # "\npython x.py\necho b # "',
+    "echo a # `\npython x.py\necho b # `",
+    "cat <<EOF\nx\nEOF\necho a # '\npython x.py\necho b # '",
+    "a;# '\npython x.py\n# '",
+]
+
+
+@pytest.mark.parametrize("command", COMMENTED_QUOTES)
+def test_drive_guard_refuses_a_comment_that_holds_a_quote(live_drive, scratch, command):
+    with pytest.raises(hooks.HookError, match="cannot be split.*comment"):
+        guard(shell("Bash", command, scratch), live_drive)
+
+
+@pytest.mark.parametrize("command,tokens", [
+    ("echo a#b 'c'", [("echo", False), ("a#b", False), ("c", False)]),
+    ("echo \"x # 'y\"", [("echo", False), ("x # 'y", False)]),
+    ("git log --format=%H#'%s'", [("git", False), ("log", False), ("--format=%H#%s", False)]),
+    ("echo '#' \"it's\"", [("echo", False), ("#", False), ("it's", False)]),
+    ("echo $'a\\'b'", [("echo", False), ("$a\\'b", False)]),
+    ("echo a&\\\n&b", [("echo", False), ("a", False), ("&&", True), ("b", False)]),
+    ("echo a >\\\n> f", [("echo", False), ("a", False), (">>", True), ("f", False)]),
+])  # fmt: skip
+def test_bash_splitter_reads_quotes_beside_a_hash_and_ansi_quotes(command, tokens):
+    assert hooks._bash_tokens(command) == tokens
+
+
+@pytest.mark.parametrize("command", [
+    "echo a#b 'c'", "echo \"x # 'y\"", "git log --format=%H#'%s'", "echo $'a\\'b'",
+])  # fmt: skip
+def test_drive_guard_keeps_clone_work_beside_a_hash_or_ansi_quote(live_drive, scratch, command):
+    decision = guard(shell("Bash", command, scratch), live_drive)
+    assert not decision.deny, (command, decision.reason)
+
+
+def test_bash_splitter_keeps_the_commit_message_idiom_beside_a_comment_check():
+    """The idiom's heredoc body (an apostrophe and a `#` in it) is dropped before the split."""
+    command = ("git commit -m \"$(cat <<'EOF'\nfix(x): it's done # x\n\nCo-Authored-By: Claude "
+               "<noreply@anthropic.com>\nEOF\n)\"")  # fmt: skip
+    assert hooks._bash_tokens(command) == [("git", False), ("commit", False), ("-m", False),
+                                           ("$(cat <<'EOF'\n\n)", False)]  # fmt: skip

@@ -59,3 +59,18 @@ in the container too.
   The owner may still rule to remove it.
 - **Left:** the container run of the tests (lane ran them on the host only); `_powershell_tokens`
   is unchanged (out of scope).
+- **Follow-up commit (review of c980dc12 against Git Bash).** The review approved c980dc12 and
+  found two older fail-open holes in the same code, both now closed:
+  - `$'...'` is read as Bash reads it, a backslash escaping the next character, both in the
+    splitter (`_bash_word_step`) and in the substitution walker (`_bash_walk`), through
+    `_ansi_quote_end`. So `echo $'\'' ; python x.py ; echo '\'` splits at both `;`, and
+    `echo $'\'' $(python x.py) '\'` shows its substitution. The word stays as written, `$`
+    included. The pin `echo $'it\'s'`, which shlex could not close, is now one word; it became
+    `echo $'it\'s` (still unclosed).
+  - A `#` at a word start in bare text whose line holds `'`, `"` or a backtick blocks
+    (`_bash_comment`). Ruling 2 is kept: no comment hides a word, so the split would pair that
+    quote with one on a later line and hide the lines between. A `#` inside quotes or mid-word
+    does not trigger it, and the commit-message idiom still splits (its body is dropped first).
+  - A backslash-newline inside an operator run is removed (`&\` + newline + `&` is `&&`).
+  - Not changed: a `git commit -m "$(cat <<'EOF' ... EOF\n)"` run under a live drive is refused
+    with the drive denial (offender `git`) from a clone cwd, before and after both commits.
