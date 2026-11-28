@@ -960,6 +960,8 @@ def _bare_step(command: str, index: int, stack: list[_Frame], found: list[_Hered
     if opened is not None:
         return opened
     if char == "\\":
+        # a backslash-newline joins a word (`ca\` + `se` is `case`), which this scan reads apart
+        _certain(frame.kind != "$(" or not command.startswith("\\\n", index))
         return _skipped(command, index, index + 2, stack[:-1])
     if char == "\n":
         _certain(not _waiting(stack[:-1]))

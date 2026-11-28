@@ -3550,7 +3550,15 @@ UNCERTAIN_HEREDOCS = [
     # closes it in Bash and the rm runs, while a line-by-line match would close at the last EOF
     "cat > notes.txt <<EOF\nEO\\\nF\nrm -rf {repo}/tools\nEOF",
     "cat > notes.txt <<-EOF\n\tEO\\\nF\nrm -rf {repo}/tools\nEOF",
+    "cat > notes.txt <<EOF\nx\\\nEOF\necho <<Z\nEOF\nrm -rf {repo}/tools\nZ",  # x\ + EOF joins
 ]
+
+
+def test_a_case_word_split_by_a_line_continuation_drops_nothing():
+    # re-review of ce9be818: Bash reads `ca\` + newline + `se` as `case`, whose pattern's `)`
+    # closes the $(...) early; the scan reads the word apart, so it drops no body there
+    command = 'echo "$(ca\\\nse a in a) echo "<<EOF " ;; esac)"\nrm -rf tools\nEOF'
+    assert hooks._heredocs_dropped(command) == command
 
 
 @pytest.mark.parametrize("command", UNCERTAIN_HEREDOCS)
