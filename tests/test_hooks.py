@@ -3825,3 +3825,69 @@ def test_worktree_allowlist_keeps_its_own_uv_flags(worktree, command):
     clean_scripts(worktree)
     decision = always(shell("Bash", command, worktree))
     assert decision.deny and CANNOT_TELL in decision.reason, command
+
+
+# Re-review round: a call operator on an expression, a cut find's relative program, Invoke-Item,
+# a program held in a cmd or iex variable, a program path with no suffix, and a narrower read.
+RE_REVIEWED_SCRIPT_RUNS = [
+    ("PowerShell", "& (gcm pwsh).Source -File x"),
+    ("PowerShell", "& (Get-Command pwsh) -File x"),
+    ("PowerShell", "& ($p) -File x"),
+    ("PowerShell", "&(Get-Command pwsh) -File x"),
+    ("PowerShell", "git status; & (gcm pwsh) -File x"),
+    ("PowerShell", "& $(Get-Command pwsh)"),
+    ("Bash", "find . -exec true \\; -exec ./x {} \\;"),
+    ("Bash", "find . -exec true \\; -exec ../x {} \\;"),
+    ("PowerShell", "ii x.bat"),
+    ("PowerShell", "Invoke-Item x.cmd"),
+    ("PowerShell", "ii x.py"),
+    ("PowerShell", "Invoke-Item -Path x.ps1"),
+    ("Bash", "cmd /c %P% x"),
+    ("Bash", "cmd /c !P! x"),
+    ("Bash", "cmd /c \"dir & %P% x\""),
+    ("PowerShell", "iex '$p x'"),
+    ("Bash", "nohup cmd /c %P% x"),
+    ("Bash", "uv run --no-project ./python -I {scratch}/probe.py"),
+    ("Bash", "uv run --no-project python_evil -I {scratch}/probe.py"),
+    ("Bash", "uv run --no-project pypy3 -I {scratch}/probe.py"),
+    ("Bash", "sub/x"),
+    ("Bash", "tools/run --all"),
+    ("PowerShell", "tools\\run"),
+    ("PowerShell", "C:x"),
+    ("PowerShell", "tools/run"),
+    ("Bash", "nohup sub/x"),
+]
+
+
+@pytest.mark.parametrize("where", ["scratch", "live_drive"])
+@pytest.mark.parametrize("name,command", RE_REVIEWED_SCRIPT_RUNS)
+def test_drive_guard_refuses_the_re_reviewed_script_runs(live_drive, scratch, where, name,
+                                                         command):  # fmt: skip
+    cwd = scratch if where == "scratch" else live_drive
+    text = _placed(name, command, live_drive, scratch)
+    decision = guard(shell(name, text, cwd), live_drive)
+    assert decision.deny, text
+    assert "drive-hook-gaps-3" in decision.reason
+
+
+RE_REVIEWED_CLONE_WORK = [
+    ("PowerShell", "git status && $x"),
+    ("PowerShell", "git --no-optional-locks status && $x"),
+    ("Bash", "uv run --no-project python -I {scratch}/probe.py"),
+    ("Bash", "uv run --no-project python3 -I {scratch}/probe.py"),
+    ("Bash", "uv run --no-project python3.14 -I {scratch}/probe.py"),
+    ("Bash", "uv run --no-project py -I {scratch}/probe.py"),
+    ("Bash", "uv run pytest -q"),
+    ("Bash", "git status"),
+    ("Bash", "docker compose run --rm -T build uv run --frozen reverseapoc gate --all"),
+    ("Bash", "/usr/bin/git status"),
+    ("PowerShell", "C:\\Git\\usr\\bin\\grep.exe x y"),
+    ("PowerShell", "ii notes.txt"),
+]
+
+
+@pytest.mark.parametrize("name,command", RE_REVIEWED_CLONE_WORK)
+def test_drive_guard_keeps_clone_work_beside_the_re_review(live_drive, scratch, name, command):
+    text = _placed(name, command, live_drive, scratch)
+    decision = guard(shell(name, text, scratch), live_drive)
+    assert not decision.deny, (text, decision.reason)
