@@ -4,6 +4,7 @@ bytes which would land are not exact (spec 2026-11-29-landing-lock-candidates, r
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -134,3 +135,28 @@ def test_replay_cli_exits_one_on_a_matched_skip(tmp_path: Path, capsys: pytest.C
     _three(tmp_path)
     assert cli.main(["candidates-replay", "--repo", str(tmp_path)]) == 1
     assert "matched_skipped: 1" in capsys.readouterr().out
+
+
+def test_replay_counts_matched_seen_and_unreadable(tmp_path: Path):
+    _three(tmp_path)
+    gone = _recorded(tmp_path, 4, "MATCHED", LANDING, None, func="gone")
+    shutil.rmtree(gone)  # a MATCHED record whose attempt dir is missing
+    bare = _recorded(tmp_path, 5, "MATCHED", LANDING, None, func="bare")
+    shutil.rmtree(bare / "view")  # a MATCHED record whose view is missing
+    log = tmp_path / "progress" / "attempts.jsonl"
+    report = candidates.replay(tmp_path / "build" / "driver", log)
+    assert report.matched_seen == 1
+    assert report.matched_unreadable == 2
+    out = report.format()
+    assert "matched_seen: 1" in out
+    assert "matched_unreadable: 2" in out
+
+
+def test_replay_cli_exits_one_when_no_matched_attempt_was_evaluated(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+):
+    from reverseapoc import cli
+
+    _recorded(tmp_path, 1, "GAVE_UP", LANDING, [(1, LANDING, False)])
+    assert cli.main(["candidates-replay", "--repo", str(tmp_path)]) == 1
+    assert "vacuous" in capsys.readouterr().err

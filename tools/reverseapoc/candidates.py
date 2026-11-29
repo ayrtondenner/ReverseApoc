@@ -57,10 +57,14 @@ class ReplayReport:
     matched_skipped: tuple[str, ...]
     per_run: dict[str, tuple[int, int]]
     unusable: int = 0
+    matched_seen: int = 0  # MATCHED records evaluated: 0 makes `matched_skipped: 0` vacuous
+    matched_unreadable: int = 0  # MATCHED records whose key never reached evaluation
 
     def format(self) -> str:
         lines = [f"attempts: {self.attempts}", f"with_checks: {self.with_checks}",
                  f"skipped: {self.skipped}", f"unusable: {self.unusable}",
+                 f"matched_seen: {self.matched_seen}",
+                 f"matched_unreadable: {self.matched_unreadable}",
                  f"matched_skipped: {len(self.matched_skipped)}"]  # fmt: skip
         lines += [f"  {path}" for path in self.matched_skipped]
         lines += [f"run {run}: {count} attempts, {skip} skipped"
@@ -102,6 +106,7 @@ def replay(build_driver: Path, log: Path) -> ReplayReport:
     records = _records(Path(log))
     attempts = with_checks = skipped = unusable = 0
     matched_skipped: list[str] = []
+    seen: set[tuple[str, str, str, int]] = set()
     per_run: dict[str, tuple[int, int]] = {}
     for run, exe, func, number, path in _attempt_dirs(build_driver):
         rec = records.get((run, exe, func, number))
@@ -115,8 +120,12 @@ def replay(build_driver: Path, log: Path) -> ReplayReport:
         with_checks += (path / attempt.CHECK_LOG).is_file()
         proven = proven_non_exact(path, landing)
         skipped += proven
-        if proven and rec.get("outcome") == MATCHED:
-            matched_skipped.append(str(path))
+        if rec.get("outcome") == MATCHED:
+            seen.add((run, exe, func, number))
+            if proven:
+                matched_skipped.append(str(path))
         count, skip = per_run.get(run, (0, 0))
         per_run[run] = (count + 1, skip + proven)
-    return ReplayReport(attempts, with_checks, skipped, tuple(matched_skipped), per_run, unusable)
+    matched = {key for key, rec in records.items() if rec.get("outcome") == MATCHED}
+    return ReplayReport(attempts, with_checks, skipped, tuple(matched_skipped), per_run, unusable,
+                        len(seen), len(matched - seen))  # fmt: skip

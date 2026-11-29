@@ -3326,6 +3326,10 @@ def _cmd_candidates_replay(args: argparse.Namespace) -> int:
     report = candidates.replay(args.repo / "build" / "driver",
                                args.repo / "progress" / "attempts.jsonl")  # fmt: skip
     print(report.format())
+    if report.matched_seen == 0:
+        print("candidates-replay: no MATCHED attempt was evaluated, so the guard is vacuous",
+              file=sys.stderr)
+        return 1
     return 1 if report.matched_skipped else 0
 
 
