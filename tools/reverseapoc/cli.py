@@ -24,6 +24,7 @@ from . import (
     backends,
     batch,
     broker,
+    candidates,
     causes,
     classify,
     compare_objects,
@@ -3320,6 +3321,14 @@ def _cmd_cd_map(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_candidates_replay(args: argparse.Namespace) -> int:
+    """Exit 1 when the candidate rule would have skipped a MATCHED attempt (the rule is wrong)."""
+    report = candidates.replay(args.repo / "build" / "driver",
+                               args.repo / "progress" / "attempts.jsonl")  # fmt: skip
+    print(report.format())
+    return 1 if report.matched_skipped else 0
+
+
 def _add_twins_commands(sub: argparse._SubParsersAction) -> None:
     default = "default: %(default)s"
     p = sub.add_parser(
@@ -3335,6 +3344,14 @@ def _add_twins_commands(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--orig", type=Path, default=DEFAULT_ORIG, help=default)
     p.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST, help=default)
     p.set_defaults(func=_cmd_twins)
+    p = sub.add_parser(
+        "candidates-replay",
+        help="replay the landing-lock candidate rule over the recorded attempts: how many it "
+        "would have skipped; exit 1 when one of them was MATCHED (host, read-only)",
+    )
+    p.add_argument("--repo", type=Path, default=REPO_ROOT,
+                   help=f"the checkout whose build/driver and progress/ are read; {default}")
+    p.set_defaults(func=_cmd_candidates_replay)
     p = sub.add_parser(
         "cd-map",
         help="map every functions.csv row of the installed build to the CD v1.00 build by "

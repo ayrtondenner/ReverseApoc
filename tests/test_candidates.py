@@ -78,3 +78,59 @@ def test_a_linked_source_is_a_candidate(tmp_path: Path, monkeypatch: pytest.Monk
     assert proven_non_exact(attempt_dir, LANDING)
     monkeypatch.setattr(candidates, "is_link", lambda path: path.suffix == ".c")
     assert not proven_non_exact(attempt_dir, LANDING)
+
+
+# ---- replay over recorded attempts (spec "Proving it") ----
+
+
+def _recorded(root: Path, n: int, outcome: str, view: bytes, checks, *, func: str = "f") -> Path:
+    """build/driver/run1/EXE/<func>/attempt-<n> with its view unit and checks, and the record."""
+    attempt_dir = root / "build" / "driver" / "run1" / "EXE" / func / f"attempt-{n}"
+    unit_dir = attempt_dir / "view" / "src" / "EXE"
+    unit_dir.mkdir(parents=True)
+    (unit_dir / "u.c").write_bytes(view)
+    if checks:
+        _attempt(attempt_dir, checks)
+    record = {"kind": "attempt", "run": "run1", "exe": "EXE", "function": func, "unit": "u",
+              "attempt": n, "outcome": outcome}  # fmt: skip
+    log = root / "progress" / "attempts.jsonl"
+    log.parent.mkdir(exist_ok=True)
+    with log.open("a", encoding="utf-8") as out:
+        out.write(json.dumps(record) + "\n")
+    return attempt_dir
+
+
+def _three(root: Path) -> Path:
+    _recorded(root, 1, "GAVE_UP", LANDING, [(1, LANDING, False)])
+    _recorded(root, 2, "PARTIAL", LANDING, [(1, OTHER, False)])
+    return _recorded(root, 3, "MATCHED", LANDING, [(1, LANDING, False)])
+
+
+def test_replay_counts_skips_and_matched_skips(tmp_path: Path):
+    matched = _three(tmp_path)
+    log = tmp_path / "progress" / "attempts.jsonl"
+    report = candidates.replay(tmp_path / "build" / "driver", log)
+    assert report.attempts == 3
+    assert report.with_checks == 3
+    assert report.skipped == 2
+    assert report.matched_skipped == (str(matched),)
+    assert report.per_run == {"run1": (3, 2)}
+
+
+def test_replay_skips_what_it_cannot_read_and_counts_it(tmp_path: Path):
+    _three(tmp_path)
+    stray = tmp_path / "build" / "driver" / "run1" / "EXE" / "g" / "attempt-1"
+    stray.mkdir(parents=True)  # no record, no view
+    log = tmp_path / "progress" / "attempts.jsonl"
+    report = candidates.replay(tmp_path / "build" / "driver", log)
+    assert report.attempts == 3
+    assert report.unusable == 1
+    assert candidates.replay(tmp_path / "none", tmp_path / "none.jsonl").attempts == 0
+
+
+def test_replay_cli_exits_one_on_a_matched_skip(tmp_path: Path, capsys: pytest.CaptureFixture):
+    from reverseapoc import cli
+
+    _three(tmp_path)
+    assert cli.main(["candidates-replay", "--repo", str(tmp_path)]) == 1
+    assert "matched_skipped: 1" in capsys.readouterr().out

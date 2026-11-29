@@ -9,7 +9,9 @@ error, an unreadable log or source and a link are no evidence, so the attempt st
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import attempt
@@ -42,3 +44,79 @@ def proven_non_exact(attempt_dir: Path, landing: bytes) -> bool:
 
     exits = {code for code, data in _checked(Path(attempt_dir)) if data == landing}
     return EXIT_MISMATCH in exits and EXIT_OK not in exits
+
+
+@dataclass(frozen=True)
+class ReplayReport:
+    """`replay`'s counts. `unusable` is the attempt dirs with no record, no unit name or no
+    readable view unit (skipped, never raised on); the others count the usable attempts."""
+
+    attempts: int
+    with_checks: int
+    skipped: int
+    matched_skipped: tuple[str, ...]
+    per_run: dict[str, tuple[int, int]]
+    unusable: int = 0
+
+    def format(self) -> str:
+        lines = [f"attempts: {self.attempts}", f"with_checks: {self.with_checks}",
+                 f"skipped: {self.skipped}", f"unusable: {self.unusable}",
+                 f"matched_skipped: {len(self.matched_skipped)}"]  # fmt: skip
+        lines += [f"  {path}" for path in self.matched_skipped]
+        lines += [f"run {run}: {count} attempts, {skip} skipped"
+                  for run, (count, skip) in sorted(self.per_run.items())]  # fmt: skip
+        return "\n".join(lines)
+
+
+def _records(log: Path) -> dict[tuple[str, str, str, int], dict]:
+    """The last attempt record per (run, exe, function, attempt); bad lines are skipped."""
+    from .driver import KIND_ATTEMPT, _read
+
+    raw = _read(log)
+    found: dict[tuple[str, str, str, int], dict] = {}
+    for text in (raw or b"").decode("utf-8", errors="replace").splitlines():
+        try:
+            rec = json.loads(text)
+            key = (rec["run"], rec["exe"], rec["function"], rec["attempt"])
+        except ValueError, KeyError, TypeError:
+            continue
+        if rec.get("kind") == KIND_ATTEMPT:
+            found[key] = rec
+    return found
+
+
+def _attempt_dirs(build_driver: Path) -> Iterator[tuple[str, str, str, int, Path]]:
+    """(run, exe, function, n, dir) for each build/driver/<run>/<exe>/<func>/attempt-<n>."""
+    for path in sorted(Path(build_driver).glob("*/*/*/attempt-*")):
+        number = path.name.removeprefix("attempt-")
+        if number.isdecimal() and path.is_dir():
+            func, exe, run = (p.name for p in path.parents[:3])
+            yield run, exe, func, int(number), path
+
+
+def replay(build_driver: Path, log: Path) -> ReplayReport:
+    """Rules 1-3 over the recorded attempts: what the rule would have skipped, and which of those
+    the record says MATCHED (there must be none). Reads files, writes nothing."""
+    from .driver import MATCHED, _read
+
+    records = _records(Path(log))
+    attempts = with_checks = skipped = unusable = 0
+    matched_skipped: list[str] = []
+    per_run: dict[str, tuple[int, int]] = {}
+    for run, exe, func, number, path in _attempt_dirs(build_driver):
+        rec = records.get((run, exe, func, number))
+        unit = rec.get("unit") if rec else None
+        view = path / attempt.VIEW_DIR / attempt.VIEW_SRC / exe / f"{unit}.c"
+        landing = _read(view) if isinstance(unit, str) else None
+        if landing is None:
+            unusable += 1
+            continue
+        attempts += 1
+        with_checks += (path / attempt.CHECK_LOG).is_file()
+        proven = proven_non_exact(path, landing)
+        skipped += proven
+        if proven and rec.get("outcome") == MATCHED:
+            matched_skipped.append(str(path))
+        count, skip = per_run.get(run, (0, 0))
+        per_run[run] = (count + 1, skip + proven)
+    return ReplayReport(attempts, with_checks, skipped, tuple(matched_skipped), per_run, unusable)
