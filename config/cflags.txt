@@ -87,3 +87,4 @@ src/ufo2p/u_0005db20.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0029 approved ayrto
 src/tacp/u_000a5ba0.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0018 approved ayrtondenner 2026-11-24
 src/tacp/u_00032980.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0092 approved ayrtondenner 2026-11-28
 src/tacp/u_0003a120.c  wcc386@10.6 -4r -ox -s -fpi  # F-0093 approved ayrtondenner 2026-11-28
+src/tacp/u_00077d90.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0094 approved ayrtondenner 2026-11-28
