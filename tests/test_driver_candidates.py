@@ -22,7 +22,8 @@ from test_driver import FEED_NAME, UNIT_REL, Night, Sess, _one, check_line
 # each check's source as this text), and that check exited 1: proven not exact.
 LANDING = "/* made-up C of check 1 */\n"
 STATUS_REL = "config/ufo2p/status.csv"
-INPUTS = (UNIT_REL, "include", "config/cflags.txt")
+INPUTS = (UNIT_REL, "include", "config/cflags.txt", "config/watcom.toml",
+          "config/ufo2p/functions.csv")  # fmt: skip
 FAKE_HEAD = "f" * 40  # made up: a commit that landed after the decision
 
 
@@ -127,16 +128,46 @@ def test_head_moved_under_the_lock_is_a_candidate(tmp_path, monkeypatch):
     _gated(night)
 
 
-def test_cflags_change_since_view_head_is_a_candidate(tmp_path):
+@pytest.mark.parametrize("changed", INPUTS[2:])
+def test_flags_or_table_change_since_view_head_is_a_candidate(tmp_path, changed):
+    """config/cflags.txt, config/watcom.toml or the claim's functions.csv changed since the
+    view head (git diff exits 1 on that path): the gate runs."""
     night = _night(tmp_path)
 
     def git(args, input=None):
-        if _rule4_call(list(args)):
+        if _rule4_call(list(args)) and changed in args:
             night.git_calls.append(list(args))
             return subprocess.CompletedProcess(list(args), 1, b"", b"")
         return night._recorded_git(args, input=input)
 
     _run(night, git=git)
+    _gated(night)
+
+
+def test_view_head_absent_from_the_checkout_is_a_candidate(tmp_path):
+    """git diff exits 128 when the view head is not a commit of this checkout: no evidence."""
+    night = _night(tmp_path)
+
+    def git(args, input=None):
+        if _rule4_call(list(args)):
+            night.git_calls.append(list(args))
+            return subprocess.CompletedProcess(list(args), 128, b"", b"fatal: bad object\n")
+        return night._recorded_git(args, input=input)
+
+    _run(night, git=git)
+    _gated(night)
+
+
+def test_a_decision_error_of_any_kind_is_a_candidate(tmp_path, monkeypatch):
+    """Spec: any read error fails toward today's path, so a ValueError in the decision leaves
+    the attempt a candidate and the gate runs."""
+
+    def boom(attempt_dir, landing):
+        raise ValueError("made-up read error")
+
+    monkeypatch.setattr(driver, "proven_non_exact", boom)
+    night = _night(tmp_path)
+    _run(night)
     _gated(night)
 
 
@@ -197,6 +228,18 @@ def test_record_carries_gate_phases(tmp_path):
     assert steps["gate_diff"] == 8.0 and steps["gate_cross"] == 0.5
     assert steps["gate_write"] == 0.2
     assert steps["gate_startup"] == round(max(0, steps["gate"] - 41.0), 1) == 19.0
+    driver.validate_record(record)
+
+
+def test_a_non_numeric_timing_is_skipped(tmp_path):
+    night = _night(tmp_path, sessions=[_exact()], gate_exits=(1,))
+    night.gate_timings = {**GATE_TIMINGS, "land": "20.0", "total": True}  # made up
+    night.gate_seconds = 60.0
+    _run(night)
+    record = _one(night.kinds("attempt"))
+    steps = record["step_seconds"]
+    assert "gate_land" not in steps and "gate_startup" not in steps
+    assert steps["gate_compile"] == 10.0
     driver.validate_record(record)
 
 

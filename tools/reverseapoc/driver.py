@@ -298,6 +298,7 @@ MATCHED_BY = "Matched-By: reverseapoc drive"
 READABILITY_BY = "Readability-By: reverseapoc drive"  # 07-38: the trailer of a readability commit
 LITERAL = "--literal-pathspecs"  # security ruling (06-23 commit_match): paths are never globs
 _CFLAGS_REL = "config/cflags.txt"  # a view check reads its copy at the view head (rule 4)
+_WATCOM_REL = "config/watcom.toml"  # the compiler pins a check reads (rule 4)
 OPTIONAL_LOCKS = "GIT_OPTIONAL_LOCKS"  # "0" in the driver's git env and every session's (D-27 P4)
 INDEX_LOCK = b"index.lock"  # in git's stderr: another process held the index (D-27 P4)
 INDEX_LOCK_WAIT_S = 1.0  # the wait before the one retry of `git add` / `git commit`
@@ -6093,15 +6094,15 @@ class _Night:
     def _gate_phases(self, gate: GateRun, gated: float) -> None:
         """Add the gate JSON's `timings` to this launch's steps (gate_compile .. gate_write),
         and `gate_startup`: the `gate` step's `gated` seconds less the JSON's total, floored at
-        0. An old-shaped doc without timings adds nothing."""
+        0. An old-shaped doc without timings adds nothing, and a non-numeric value is skipped."""
         steps = getattr(self.local, "steps", None)
         timings = gate.doc.get("timings") if isinstance(gate.doc, dict) else None
-        if steps is None or not timings:
+        if steps is None or not isinstance(timings, dict):
             return
         for key in ("compile", "land", "diff", "cross", "write"):
-            if key in timings:
+            if _number(timings.get(key)):
                 steps["gate_" + key] = steps.get("gate_" + key, 0.0) + timings[key]
-        if "total" in timings:
+        if _number(timings.get("total")):
             steps["gate_startup"] = steps.get("gate_startup", 0.0) + max(
                 0.0, gated - timings["total"])  # fmt: skip
 
@@ -6208,9 +6209,9 @@ class _Night:
         inputs are unchanged since then (rule 4, `_inputs_unchanged`) and its own check log
         proves the bytes that would land are not exact (rules 1-3,
         candidates.proven_non_exact). HEAD is read first, so a commit landing during the
-        decision moves it from the id returned and the re-check under the lock fails. A
-        DriverError or OSError (a view unit that is a link, a git call that failed) is a
-        candidate: today's landing meets it again under the lock, resets and names it."""
+        decision moves it from the id returned and the re-check under the lock fails. Any
+        error (a view unit that is a link, a git call that failed, a bad read) is a candidate:
+        today's landing meets it again under the lock, resets and names it."""
         deciding = self.deps.clock()
         claim = session.claim
         try:
@@ -6219,7 +6220,7 @@ class _Night:
                 return None
             landing = self._view_bytes(session)
             return head if proven_non_exact(claim.attempt_dir, landing) else None
-        except (DriverError, OSError):
+        except Exception:  # noqa: BLE001 - not silent: the gated landing meets and names it
             return None
         finally:
             self._step("decide", deciding)
@@ -6681,11 +6682,13 @@ class _Night:
         return None
 
     def _inputs_unchanged(self, head: str, claim: _Claim) -> bool:
-        """Spec 2026-11-29 rule 4: neither the unit, include/ nor config/cflags.txt changed
-        between the view head `head` and HEAD (`_stale_reason`'s `git diff --quiet`, the flags
-        added). False on a change (exit 1) and on any other git result: no evidence."""
+        """Spec 2026-11-29 rule 4: neither the unit, include/, config/cflags.txt,
+        config/watcom.toml nor the claim's config/<exe>/functions.csv changed between the view
+        head `head` and HEAD (`_stale_reason`'s `git diff --quiet`, the flags and tables added).
+        False on a change (exit 1) and on any other git result: no evidence."""
         done = self._git([LITERAL, "diff", "--quiet", head, "HEAD", "--", claim.unit_rel,
-                          "include", _CFLAGS_REL])  # fmt: skip
+                          "include", _CFLAGS_REL, _WATCOM_REL,
+                          _functions_rel(claim.pick.exe)])  # fmt: skip
         return done.returncode == 0
 
     def _held_message(self, held: Mapping, gate: GateRun, holders: Sequence[Mapping] = ()) -> str:
