@@ -17,7 +17,21 @@ renamed to the target's name for the paired address; any other name is left as w
 copied is the definition and the file-scope declarations it needs (transitively; a function the
 source unit defines is declared by its head), minus those the target unit already declares.
 
-`twins --dry-run` prints the counts and the planned transfers and writes nothing. `twins` lands
+What the 2026-11-28 diagnosis of the first run (1 of 16 landed) found, as the plan applies it:
+- Placement: when a definition follows the marker past its INCLUDE_ASM stubs (which emit no
+  code), the twin would run into it or be folded with it, so it goes at the end of the unit.
+- Declarations: an extern of the twin's that the target unit declares otherwise (anywhere) is
+  replaced by the target's declaration when both give one element size; otherwise the transfer
+  is skipped with the reason, since only a change to matched C could reconcile them.
+- A twin with an empty body, in a unit that defines another empty function, is skipped: wcc386
+  puts body-identical empty functions at one offset, so it needs a units.csv re-cut.
+- Flags: a target unit under the `*` default whose twin's unit matched under a rule of its own is
+  never gated under the default. `twins` files a batch proposal for the target unit under the
+  source's rule instead (flags.propose_candidate, author `reverseapoc twins`, so an approved
+  landing says MATCHED_BY), for `flags regate` and the owner's `flags approve`.
+
+`twins --dry-run` prints the counts and the planned transfers, each to land, to propose or
+skipped with its reason, and writes nothing. `twins` lands
 each transfer through `flags approve`'s landing step (flags.land_unit): the unit written, the
 container C89 lint, the container `gate EXE/UNIT --attempts 0` (the byte gate decides, never this
 module), and one commit of the unit, status.csv and the feed whose trailer is
@@ -44,9 +58,22 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import contextpack, driver, flags, unitdefs, x86
+from . import contextpack, driver, flags, search, unitdefs, x86
+from .cflags import Rule, select_rule
 from .check import ExeInputs, exe_stem, load_exe, select_exe, unit_rule_path
-from .contextpack import _COMMENT_OR_LITERAL, DEF, MACRO, _blank, _idents, _items, _needed
+from .contextpack import (
+    _COMMENT_OR_LITERAL,
+    _REST_OF_LINE,
+    DECL,
+    DEF,
+    MACRO,
+    MARKER,
+    _blank,
+    _idents,
+    _items,
+    _needed,
+    _same,
+)
 from .fileio import write_atomic
 from .functions import (
     KIND_GAME,
@@ -67,6 +94,7 @@ from .units import UnitsError, scaffold_unit
 _REL32 = 4  # bytes of a rel32 call or jump displacement
 _GROUPED_KINDS = (KIND_GAME, KIND_THUNK)  # the rows a status.csv row can match
 MATCHED_BY = "Matched-By: reverseapoc twins"  # the trailer of a twin landing (stats class by it)
+AUTHOR = MATCHED_BY.split(":", 1)[1].strip()  # a twin proposal's author (flags.AUTHORS)
 TWINS_DIR = Path("build") / "twins"  # the commit message file, gitignored
 COMMIT_MSG = "commit-msg.txt"
 UNITS_CSV = "units.csv"
@@ -160,14 +188,18 @@ class Transfer:
     renames: Mapping[str, str] = field(default_factory=dict)
     prelude: tuple[str, ...] = ()  # the renamed file-scope items the definition needs
     definition: str = ""  # the renamed definition
-    candidate: str = ""  # the target unit with both at its marker (`place`), as planned
+    candidate: str = ""  # the target unit with both in place (`place`), as planned
+    rule: str = ""  # the source unit's rule to propose for the target unit; "" lands the twin
+    base: str = ""  # with `rule`: the target unit's rule now
 
     def line(self) -> str:
         t, s = self.target, self.source
         what = (f"{t.exe} {t.row.name} ({t.row.unit}) <- {s.exe} {s.row.name} ({s.row.unit})")
         if self.reason:
             return f"  skipped   {what}: {self.reason}"
-        return f"  candidate {what}, {len(self.renames)} renames"
+        path = f"propose {self.rule} (the target unit's rule is {self.base})" if self.rule else (
+            "land")  # fmt: skip
+        return f"  candidate {what}, {len(self.renames)} renames: {path}"
 
 
 @dataclass(frozen=True)
@@ -185,8 +217,10 @@ class TwinsPlan:
         per_exe = ", ".join(f"{exe} {n} rows" for exe, n in self.cross_rows.items())
         lines.append(f"  across the EXEs: {self.cross_bodies} bodies ({per_exe})")
         ready = [t for t in self.transfers if not t.reason]
+        proposed = sum(1 for t in ready if t.rule)
         lines.append(f"  {len(self.transfers)} unmatched rows have a matched twin: {len(ready)} "
-                     f"candidates, {len(self.transfers) - len(ready)} skipped")  # fmt: skip
+                     f"candidates, {len(self.transfers) - len(ready)} skipped "
+                     f"({len(ready) - proposed} land, {proposed} propose)")  # fmt: skip
         lines += [t.line() for t in self.transfers]
         return lines
 
@@ -369,21 +403,115 @@ def _unit_text(repo: Path, inputs: ExeInputs, unit: str) -> str:
         raise TwinsError(f"{inputs.target.name}/{unit}: cannot scaffold the unit ({exc})") from None
 
 
+def _runs_into(rest: str) -> bool:
+    """Whether the first file-scope item of `rest` other than an INCLUDE_ASM stub (which emits
+    no code) is a definition: a twin put right before it would run into it or be folded with
+    it (diagnosis 2026-11-28, TACP func_00012DD0 and func_000A5D40)."""
+    return next((item.kind for item in _items(rest) if item.kind != MARKER), None) == DEF
+
+
+def _block(before: str, prelude: Sequence[str], definition: str) -> str:
+    """The prelude items `before` does not declare or include yet, then `definition`."""
+    declared, lines = unitdefs.declared_names(before), set(before.splitlines())
+    kept = [text for text in prelude if text not in lines
+            and not (unitdefs.declared_names(text) or {text}) <= declared]  # fmt: skip
+    return "\n".join(kept) + "\n\n" + definition if kept else definition
+
+
 def place(unit_text: str, target: Member, prelude: Sequence[str], definition: str) -> str | None:
     """`unit_text` with the target's INCLUDE_ASM marker (its functions.csv placeholder, or after
     a symbols.csv rename its new C name, as unitdefs allows) replaced by the prelude items the
-    text before the marker does not declare or include yet, then `definition`. None without a
-    marker (the unit defines the row already)."""
+    text before the marker does not declare or include yet, then `definition`. When a
+    definition follows the marker past its stubs (_runs_into), the marker's line goes and both
+    go at the end of the unit instead, after the prelude items the rest does not hold. None
+    without a marker (the unit defines the row already)."""
     names = "|".join(re.escape(n) for n in sorted({target.row.name, target.c_name}))
     marker = re.search(contextpack.INCLUDE_ASM_MARKER.format(name=f"(?:{names})"), unit_text)
     if marker is None:
         return None
-    before = unit_text[: marker.start()]
-    declared, lines = unitdefs.declared_names(before), set(before.splitlines())
-    kept = [text for text in prelude if text not in lines
-            and not (unitdefs.declared_names(text) or {text}) <= declared]  # fmt: skip
-    block = "\n".join(kept) + "\n\n" + definition if kept else definition
-    return before + block + unit_text[marker.end() :]
+    rest = unit_text[marker.end() :]
+    if not _runs_into(rest):
+        before = unit_text[: marker.start()]
+        return before + _block(before, prelude, definition) + rest
+    line = _REST_OF_LINE.match(rest)
+    whole = unit_text[: marker.start()] + rest[line.end() if line else 0 :]
+    whole = whole if whole.endswith("\n") else whole + "\n"
+    return whole + "\n" + _block(whole, prelude, definition) + "\n"
+
+
+_EXTERN_DECL = re.compile(r"extern (?P<type>[A-Za-z_][\w ]*?) ?(?P<stars>\**) ?"
+                          r"(?P<name>[A-Za-z_]\w*) ?(?:\[[^\]]*\] ?)*;")  # on _same text
+_EMPTY_BODIES = frozenset(("{}", "{return;}"))  # blanks and comments dropped
+
+
+def _element_size(declaration: str) -> int | None:
+    """The bytes of one element of the data a one-name extern declares (the object, or an
+    array's element), or None for another declaration or a type of unknown size."""
+    found = _EXTERN_DECL.fullmatch(_same(declaration))
+    if found is None:
+        return None
+    if found["stars"]:
+        return search.POINTER_SIZE
+    words = [word for word in found["type"].split() if word not in search._QUALIFIERS]
+    return search._SIZES.get(" ".join(words))
+
+
+def _reconciled(unit: str, where: str, prelude: Sequence[str]) -> tuple[tuple[str, ...], str]:
+    """(the prelude with each extern the target unit declares otherwise, anywhere in it,
+    replaced by the target's own declaration, "") when both give one element size, else ((),
+    why not): the matched C reads the data through its own type, so the target's type stands
+    only when that changes no access (UFO2P key_pressed_flags, `char[]` and
+    `unsigned char[]`)."""
+    theirs = [item for item in _items(unit) if item.kind == DECL]
+    out = []
+    for text in prelude:
+        mine = _EXTERN_DECL.fullmatch(_same(text))
+        other = None if mine is None else next(
+            (item for item in theirs if mine["name"] in item.declared
+             and _same(item.text) != _same(text)), None)  # fmt: skip
+        if other is None:
+            out.append(text)
+            continue
+        size, twin = _element_size(other.text), _element_size(text)
+        if size is None or size != twin:
+            sizes = (f"element sizes {size} and {twin} differ" if size and twin
+                     else "an element size is unknown")  # fmt: skip
+            return (), (f"{where} declares {mine['name']} as `{other.text}` and the twin as "
+                        f"`{text}`: {sizes}, so the matched C would change")  # fmt: skip
+        out.append(other.text)
+    return tuple(out), ""
+
+
+def _empty(definition: str) -> bool:
+    blank = _blank(definition)
+    return "".join(blank[blank.find("{") :].split()) in _EMPTY_BODIES
+
+
+def _empty_twin(unit: str, definition: str) -> str | None:
+    """The name of a function `unit` defines with an empty body when `definition` has one too:
+    wcc386 puts body-identical empty functions of one unit at one offset, so the gate cannot
+    tell them apart (the four debug_log_printf twins, diagnosis 2026-11-28)."""
+    if not _empty(definition):
+        return None
+    return next((min(item.declared) for item in _items(unit)
+                 if item.kind == DEF and item.declared and _empty(item.source)), None)  # fmt: skip
+
+
+def _rule_text(rules: Sequence[Rule], path: str) -> tuple[str, bool]:
+    """(the rule `path` compiles under as `spec flags`, whether it is the path's own rule)."""
+    rule = select_rule(rules, path)
+    return " ".join([rule.spec, *rule.flags]), rule.glob == path
+
+
+def _proposed_rule(rules: Sequence[Rule], source: str, target: str) -> tuple[str, str]:
+    """(the source unit's rule, the target unit's) when the twin should be proposed under the
+    source's rule rather than gated: the target compiles under the `*` default and the source
+    under a rule of its own that differs (diagnosis 2026-11-28: five twins failed only so). A
+    target with a rule of its own keeps it (UFO2P u_000b76d0 -ox passed TACP u_000a5ba0's
+    -oneatx twins); else ("", "")."""
+    rule, _ = _rule_text(rules, source)
+    base, own = _rule_text(rules, target)
+    return (rule, base) if rule != base and not own else ("", "")
 
 
 @dataclass(frozen=True)
@@ -391,6 +519,7 @@ class _Exes:
     repo: Path
     inputs: Mapping[str, ExeInputs]
     codes: Mapping[str, Code]
+    rules: Sequence[Rule]  # config/cflags.txt
 
 
 def _transfer(exes: _Exes, source: Member, target: Member) -> Transfer:
@@ -414,13 +543,21 @@ def _transfer(exes: _Exes, source: Member, target: Member) -> Transfer:
         return Transfer(source, target, why)
     renames = {**renames, own_a: own_b} if own_a != own_b else renames
     unit = _unit_text(exes.repo, b, target.row.unit)
-    prelude = tuple(_rename(item.text, renames) for item in needed)
+    where = unit_rule_path(b.stem, target.row.unit)
     definition = _rename(definition, renames)
+    prelude, why = _reconciled(unit, where, [_rename(item.text, renames) for item in needed])
+    if why:
+        return Transfer(source, target, why)
+    empty = _empty_twin(unit, definition)
+    if empty is not None:
+        return Transfer(source, target, f"{where} already defines {empty} with the same empty "
+                                        "body: wcc386 puts both at one offset (a units.csv "
+                                        "re-cut, not a twin)")  # fmt: skip
     candidate = place(unit, target, prelude, definition)
     if candidate is None:
-        return Transfer(source, target, f"{unit_rule_path(b.stem, target.row.unit)} has no "
-                                        f"INCLUDE_ASM({target.row.name}) marker")  # fmt: skip
-    return Transfer(source, target, "", renames, prelude, definition, candidate)
+        return Transfer(source, target, f"{where} has no INCLUDE_ASM({target.row.name}) marker")
+    rule, base = _proposed_rule(exes.rules, path, where)
+    return Transfer(source, target, "", renames, prelude, definition, candidate, rule, base)
 
 
 def plan_twins(*, repo: Path, orig_dir: Path, manifest: Path) -> TwinsPlan:
@@ -442,7 +579,7 @@ def plan_twins(*, repo: Path, orig_dir: Path, manifest: Path) -> TwinsPlan:
         members.sort(key=lambda m: (order[m.exe], m.row.start))
     cross = [g for g in groups.values() if len({m.exe for m in g}) > 1]
     cross_rows = {name: sum(m.exe == name for g in cross for m in g) for name in names}
-    exes = _Exes(repo, inputs, codes)
+    exes = _Exes(repo, inputs, codes, flags._Context(repo).rules)
     attempt = functools.partial(_transfer, exes)
     transfers = tuple(_first_candidate(s, t, attempt) for s, t in _pairs(groups))
     return TwinsPlan(_counts(groups, names), len(cross), cross_rows, transfers)
@@ -455,6 +592,7 @@ def plan_twins(*, repo: Path, orig_dir: Path, manifest: Path) -> TwinsPlan:
 class LandReport:
     landed: tuple[tuple[str, str], ...]  # (EXE, function)
     failed: tuple[tuple[str, str, str], ...]  # (EXE, function, why)
+    proposed: tuple[tuple[str, str, str], ...]  # (EXE, function, proposal id)
     lines: tuple[str, ...]
 
     def format(self) -> str:
@@ -503,15 +641,43 @@ class _Lander:
         except flags.LandingFailed as exc:
             return False, str(exc)
 
-    def _write(self, t: Transfer, rel: str) -> None:
+    def propose(self, t: Transfer) -> tuple[str | None, str]:
+        """(the id of the proposal filed, "") or (None, why none was): the target unit as it is
+        now with the transfer in place, proposed under the source unit's rule as a batch
+        proposal by AUTHOR, its evidence a note under build/twins/ naming the source, its unit
+        and its rule. Nothing is gated and nothing under src/ is written."""
+        s, target = t.source, t.target
+        stem, source_stem = self.stems[target.exe], self.stems[s.exe]
+        try:
+            text = self._placed(t, unit_rule_path(stem, target.row.unit))
+        except flags.LandingFailed as exc:
+            return None, str(exc)
+        evidence = (TWINS_DIR / source_stem / s.row.unit / f"{s.row.name}.txt").as_posix()
+        note = (f"{target.exe} {target.row.name} ({unit_rule_path(stem, target.row.unit)}, "
+                f"{t.base}) is a twin of {s.exe} {s.row.name} "
+                f"({unit_rule_path(source_stem, s.row.unit)}, {t.rule}): the relocation-masked "
+                "bodies are identical\n")  # fmt: skip
+        (self.repo / evidence).parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(self.repo / evidence, note.encode("utf-8"))
+        rows = [(target.row.start, target.c_name)]
+        report = flags.propose_candidate(stem, target.row.unit, rows, t.rule, text, evidence,
+                                         AUTHOR, repo=self.repo)  # fmt: skip
+        return (report.added[0], "") if report.added else (None, "; ".join(report.skipped))
+
+    def _placed(self, t: Transfer, rel: str) -> str:
         """The target unit as it is now (an earlier landing may have changed it) with the
-        transfer placed at the marker."""
+        transfer placed (`place`)."""
         path = self.repo / rel
         text = (place(_read_unit(path), t.target, t.prelude, t.definition) if path.is_file()
                 else t.candidate)  # no file yet: the candidate was planned on the scaffold
         if text is None:
             raise flags.LandingFailed(f"{rel} has no INCLUDE_ASM({t.target.row.name}) marker "
                                       "any more")  # fmt: skip
+        return text
+
+    def _write(self, t: Transfer, rel: str) -> None:
+        path = self.repo / rel
+        text = self._placed(t, rel)
         path.parent.mkdir(parents=True, exist_ok=True)
         write_atomic(path, text.encode("utf-8"))
 
@@ -536,18 +702,28 @@ def land_twins(*, repo: Path, orig_dir: Path, manifest: Path, runner: Runner | N
         plan = plan_twins(repo=repo, orig_dir=orig_dir, manifest=manifest)
         lander = _Lander(repo, plan, runner or driver.command_runner(repo),
                          git or driver.git_runner(repo))  # fmt: skip
-        landed, failed, lines = [], [], plan.lines()
+        landed, failed, proposed, lines = [], [], [], plan.lines()
         for t in (t for t in plan.transfers if not t.reason):
-            ok, detail = lander.land(t)
             who = (t.target.exe, t.target.row.name)
+            if t.rule:
+                pid, why = lander.propose(t)
+                if pid is None:
+                    lines.append(f"not proposed for {who[0]} {who[1]}: {why}")
+                    continue
+                proposed.append((*who, pid))
+                lines.append(f"proposed {pid} for {who[0]} {who[1]} under {t.rule}: `flags "
+                             f"regate {pid}`, then the owner's `flags approve`")  # fmt: skip
+                continue
+            ok, detail = lander.land(t)
             if ok:
                 landed.append(who)
                 lines.append(f"landed {who[0]} {who[1]} in commit {detail}")
             else:
                 failed.append((*who, detail))
                 lines.append(f"failed {who[0]} {who[1]}: {detail}; every file is restored")
-        lines.append(f"{len(landed)} twins landed, {len(failed)} failed the lint or the gate")
-        return LandReport(tuple(landed), tuple(failed), tuple(lines))
+        lines.append(f"{len(landed)} twins landed, {len(failed)} failed the lint or the gate, "
+                     f"{len(proposed)} proposed a flag rule")  # fmt: skip
+        return LandReport(tuple(landed), tuple(failed), tuple(proposed), tuple(lines))
     finally:
         lock.release()
 

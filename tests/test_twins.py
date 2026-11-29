@@ -60,6 +60,8 @@ INCLUDE_ASM(func_00010040);
 INCLUDE_ASM(func_00010060);
 """
 RULE = Rule("*", "wcc386", "10.6", ("-4r", "-s", "-fpi"), 1)
+DEFAULT_RULE = "wcc386@10.6 -4r -s -fpi"  # config/cflags.txt's `*` rule in the tree
+OX_RULE = "wcc386@10.6 -4r -ox -s -fpi"  # a per-unit rule
 
 
 def fname(start: int) -> str:
@@ -193,6 +195,7 @@ def repo(tmp_path, monkeypatch) -> Path:
                  [StatusRow(A_START, fname(A_START), A_UNIT, MATCHED, 100.0, 1,
                             lf_sha256(A_SOURCE), "2026-11-01")])  # fmt: skip
     write_status(status_path(root / "config", "tacp"), [])
+    (root / "config" / "cflags.txt").write_text(f"*  {DEFAULT_RULE}\n", encoding="utf-8")
     monkeypatch.setattr(check, "DEFAULT_SRC", root / "src")
     monkeypatch.setattr(check, "DEFAULT_CONFIG", root / "config")
     check._configure()
@@ -525,6 +528,145 @@ def test_a_twin_whose_call_lands_mid_function_is_skipped(repo):
     (t,) = plan(repo).transfers
     assert t.reason == ("func_00010010 pairs with 0x00010060, which the target EXE names no "
                         "func")  # fmt: skip
+
+
+# ---- twins: placement, declarations, certain failures and flag rules (diagnosis 2026-11-28) ----
+
+LATER = "int func_00010068(void)\n{\n    return 0;\n}\n"  # a definition the twin could run into
+TWIN = "int func_00010040(void)\n{\n    func_00010060();\n    return D_00020008;\n}"
+
+
+def write_target(repo: Path, text: str) -> None:
+    (repo / "src" / "tacp" / f"{B_UNIT}.c").write_text(text, encoding="utf-8", newline="\n")
+
+
+def write_source(repo: Path, text: str) -> None:
+    (repo / "src" / "ufo2p" / f"{A_UNIT}.c").write_text(text, encoding="utf-8", newline="\n")
+
+
+def test_a_definition_after_the_marker_puts_the_twin_at_the_end_of_the_unit(repo):
+    """Stubs emit no code: the twin placed at its marker would sit right before func_00010068
+    and run into it (or fold with it), so it goes after it, at the end."""
+    write_target(repo, B_SOURCE + LATER)
+    (t,) = plan(repo).transfers
+    assert t.reason == ""
+    assert t.candidate == ('#include "common.h"\n\nINCLUDE_ASM(func_00010060);\n' + LATER
+                           + "\nextern int D_00020008;\nint func_00010060(void);\n\n" + TWIN
+                           + "\n")  # fmt: skip
+
+
+def test_a_directive_after_the_marker_keeps_the_twin_at_its_marker(repo):
+    write_target(repo, B_SOURCE + "#define KEPT 1\n" + LATER)
+    (t,) = plan(repo).transfers
+    assert t.candidate.index(TWIN) < t.candidate.index("INCLUDE_ASM(func_00010060)")
+
+
+@pytest.mark.parametrize("before", [True, False])
+def test_a_same_size_declaration_of_the_target_is_kept(repo, before):
+    """The target declares the data as `unsigned int`, the twin's source as `int`: one element
+    size, so the target's declaration stands for the source's extern (above the marker or below
+    it, where the definition would not see it)."""
+    extern, marker = "extern unsigned int D_00020008;\n", "INCLUDE_ASM(func_00010040);\n"
+    write_target(repo, B_SOURCE.replace(marker, extern + marker if before else marker + extern))
+    (t,) = plan(repo).transfers
+    assert t.reason == ""
+    assert "extern int D_00020008;" not in t.candidate
+    assert t.candidate.index(extern) < t.candidate.index(TWIN)
+    assert t.candidate.count(extern) == (1 if before else 2)
+
+
+def test_a_declaration_of_another_size_skips_the_transfer(repo):
+    write_target(repo, B_SOURCE + "extern short D_00020008;\n")
+    (t,) = plan(repo).transfers
+    assert t.reason == (f"src/tacp/{B_UNIT}.c declares D_00020008 as `extern short D_00020008;` "
+                        "and the twin as `extern int D_00020008;`: element sizes 2 and 4 differ, "
+                        "so the matched C would change")  # fmt: skip
+    assert t.candidate == ""
+
+
+def test_an_empty_twin_beside_an_empty_function_is_skipped(repo):
+    """wcc386 gives two body-identical empty functions of one unit one offset: the gate can
+    never tell them apart, so the transfer needs a units.csv re-cut, not a gate run."""
+    write_source(repo, A_SOURCE.replace("{\n    func_00010010();\n    return D_00020004;\n}",
+                                        "{\n}"))  # fmt: skip
+    write_target(repo, B_SOURCE + "void func_00010068(void)\n{\n    return;\n}\n")
+    (t,) = plan(repo).transfers
+    assert t.reason == (f"src/tacp/{B_UNIT}.c already defines func_00010068 with the same empty "
+                        "body: wcc386 puts both at one offset (a units.csv re-cut, not a twin)")
+
+
+def with_source_rule(repo: Path, rule: str, target_rule: str | None = None) -> None:
+    lines = [f"*  {DEFAULT_RULE}", f"src/ufo2p/{A_UNIT}.c  {rule}"]
+    if target_rule:
+        lines.append(f"src/tacp/{B_UNIT}.c  {target_rule}")
+    (repo / "config" / "cflags.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    git(repo, "commit", "-qam", "rules")
+
+
+def test_a_flags_mismatch_proposes_a_rule_and_never_gates(repo):
+    with_source_rule(repo, OX_RULE)
+    before = (repo / "src" / "tacp" / f"{B_UNIT}.c").read_bytes()
+    head = git(repo, "rev-parse", "HEAD")
+    container = Container(repo)
+    report = land(repo, container)
+
+    assert container.argvs == [] and report.landed == () and report.failed == ()
+    assert report.proposed == ((TACP, fname(B_START), "F-0001"),)
+    assert f"proposed F-0001 for TACP.EXE {fname(B_START)} under {OX_RULE}" in report.format()
+    (p,) = flags.read_queue(repo / flags.QUEUE)
+    assert (p.exe, p.unit, p.rule, p.base, p.functions) == ("tacp", B_UNIT, OX_RULE, DEFAULT_RULE,
+                                                            (fname(B_START),))  # fmt: skip
+    assert (p.source, p.author, p.status) == (flags.BATCH, "reverseapoc twins", flags.PROPOSED)
+    assert f"{flags.MATCHED_BY_KEY} {p.author}" == twins.MATCHED_BY  # the approval's trailer
+    (t,) = plan(repo).transfers
+    assert (repo / p.candidate).read_text(encoding="utf-8") == t.candidate
+    assert p.candidate_sha256 == lf_sha256(t.candidate)
+    (evidence,) = p.evidence
+    assert evidence == f"build/twins/ufo2p/{A_UNIT}/{fname(A_START)}.txt"
+    assert (repo / evidence).read_text(encoding="utf-8") == (
+        f"TACP.EXE {fname(B_START)} (src/tacp/{B_UNIT}.c, {DEFAULT_RULE}) is a twin of "
+        f"UFO2P.EXE {fname(A_START)} (src/ufo2p/{A_UNIT}.c, {OX_RULE}): the relocation-masked "
+        "bodies are identical\n")
+    assert (repo / "src" / "tacp" / f"{B_UNIT}.c").read_bytes() == before
+    assert git(repo, "rev-parse", "HEAD") == head
+
+    again = land(repo, Container(repo))  # a re-run files nothing twice
+    assert again.proposed == () and len(flags.read_queue(repo / flags.QUEUE)) == 1
+    assert f"not proposed for TACP.EXE {fname(B_START)}: tacp/{B_UNIT}" in again.format()
+
+
+def test_a_target_with_its_own_rule_is_gated_under_it(repo):
+    """The owner approved the target unit's own rule: the twin is gated under it, never
+    proposed over it (UFO2P u_000b76d0 -ox against TACP u_000a5ba0 -oneatx passed so)."""
+    with_source_rule(repo, OX_RULE, target_rule="wcc386@10.6 -4r -oneatx -s -fpi")
+    (t,) = plan(repo).transfers
+    assert (t.reason, t.rule) == ("", "")
+
+
+@pytest.mark.parametrize("case, line", [
+    ("land", f"  candidate TACP.EXE {fname(B_START)} ({B_UNIT}) <- UFO2P.EXE {fname(A_START)} "
+             f"({A_UNIT}), 3 renames: land"),
+    ("propose", f"  candidate TACP.EXE {fname(B_START)} ({B_UNIT}) <- UFO2P.EXE {fname(A_START)} "
+                f"({A_UNIT}), 3 renames: propose {OX_RULE} (the target unit's rule is "
+                f"{DEFAULT_RULE})"),
+    ("skip", f"  skipped   TACP.EXE {fname(B_START)} ({B_UNIT}) <- UFO2P.EXE {fname(A_START)} "
+             f"({A_UNIT}): src/tacp/{B_UNIT}.c declares D_00020008 as"),
+])  # fmt: skip
+def test_the_dry_run_shows_the_path_of_each_twin(repo, capsys, case, line):
+    if case == "propose":
+        with_source_rule(repo, OX_RULE)
+    if case == "skip":
+        write_target(repo, B_SOURCE + "extern short D_00020008;\n")
+        git(repo, "commit", "-qam", "clash")
+    argv = ["twins", "--dry-run", "--repo", str(repo), "--orig", str(repo / "orig"),
+            "--manifest", str(repo / "config" / "targets.toml")]  # fmt: skip
+    assert cli_main(argv) == 0
+    out = capsys.readouterr().out
+    assert line in out.splitlines() or any(o.startswith(line) for o in out.splitlines())
+    counts = {"land": "(1 land, 0 propose)", "propose": "(0 land, 1 propose)",
+              "skip": "(0 land, 0 propose)"}  # fmt: skip
+    assert counts[case] in out
+    assert git(repo, "status", "--porcelain") == ""
 
 
 # ---- cd-map: the installed build against the CD build -------------------------------------------

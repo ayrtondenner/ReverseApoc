@@ -87,9 +87,10 @@ STATUSES = (PROPOSED, REGATED, FAILED, APPROVED, LANDED, REJECTED, SUPERSEDED)
 OPEN_STATUSES = (PROPOSED, REGATED, FAILED)  # a unit has at most one; a new hit merges into it
 SWEEP, SWEEP2, OWNER, BATCH = "sweep", "sweep2", "owner", "batch"
 SOURCES = (SWEEP, SWEEP2, OWNER, BATCH)
-# 07-48c: who wrote a batch proposal's C (the design's two names, and the search of D-12); a
-# batch landing names it.
-AUTHORS = ("reverseapoc lift", "claude subagent (spike 011)", "reverseapoc search")
+# 07-48c: who wrote a batch proposal's C (the design's two names, the search of D-12, and twins'
+# transfer under its source's rule, diagnosis 2026-11-28); a batch landing names it.
+AUTHORS = ("reverseapoc lift", "claude subagent (spike 011)", "reverseapoc search",
+           "reverseapoc twins")  # fmt: skip
 OPTIONAL_FIELDS: dict[str, str] = {"author": ""}  # key -> default; written only when set
 AS_WRITTEN, REDUCED, EMPTY = "as-written", "reduced", "empty"
 VARIANTS = (AS_WRITTEN, REDUCED, EMPTY)  # EMPTY: no re-gate has run
@@ -1074,13 +1075,48 @@ def propose_batch(results: Path, cell: str, author: str, *, repo: Path,
         proposals.append(proposal)
         planned.append((proposal, text))
     if planned:
-        format_queue(proposals)  # validates the whole queue before any candidate is written
-        for proposal, text in planned:
-            path = repo / proposal.candidate
-            path.parent.mkdir(parents=True, exist_ok=True)
-            write_atomic(path, text.encode("utf-8"))
-        write_queue(queue, proposals)
+        _write_planned(repo, queue, proposals, planned)
     return ProposeReport(tuple(p.id for p, _ in planned), (), tuple(skipped), tuple(proposals))
+
+
+def _write_planned(repo: Path, queue: Path, proposals: Sequence[Proposal],
+                   planned: Sequence[tuple[Proposal, str]]) -> None:  # fmt: skip
+    """Each planned proposal's candidate written, then the queue; the whole queue is validated
+    before any candidate is written."""
+    format_queue(proposals)
+    for proposal, text in planned:
+        path = repo / proposal.candidate
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(path, text.encode("utf-8"))
+    write_queue(queue, proposals)
+
+
+def propose_candidate(exe: str, unit: str, functions: Sequence[tuple[int, str]], rule: str,
+                      text: str, evidence: str, author: str, *, repo: Path,
+                      queue: Path | None = None) -> ProposeReport:  # fmt: skip
+    """One batch proposal (07-48c) for a whole-unit candidate a tool made itself rather than a
+    `reverseapoc batch` results file: twins' transfer whose source matched under another rule
+    (diagnosis 2026-11-28). `functions` are the (start, name) rows it defines, `evidence` a
+    path under build/ that says where the C came from. It is skipped exactly as propose_batch
+    skips a unit (_group_skip, _rejected_skip), so a re-run adds nothing; the proposal still
+    needs `flags regate` and the owner's `flags approve`, which lands it as `Matched-By:
+    <author>`."""
+    if author not in AUTHORS:
+        raise FlagsError(f"author {author!r}: one of {' | '.join(AUTHORS)}")
+    if not _build_path(evidence):
+        raise FlagsError(f"evidence {evidence!r} is not a path under build/")
+    repo = Path(repo)
+    queue = Path(queue) if queue is not None else repo / QUEUE
+    proposals = read_queue(queue)
+    ctx = _Context(repo)
+    rows = [_BatchRow(exe, unit, start, name, rule, evidence, text) for start, name in functions]
+    why = _group_skip(ctx, proposals, rows) or _rejected_skip(proposals, rows, evidence, text)
+    if why:
+        return ProposeReport(skipped=(why,), proposals=tuple(proposals))
+    proposal = _batch_proposal(ctx, _next_id(proposals), rows, evidence, author, text)
+    proposals = [*proposals, proposal]
+    _write_planned(repo, queue, proposals, [(proposal, text)])
+    return ProposeReport(added=(proposal.id,), proposals=tuple(proposals))
 
 
 # ---- regate: the whole-unit re-proof on a copy (D-12, D-28) ----
