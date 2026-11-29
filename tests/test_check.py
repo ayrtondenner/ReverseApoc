@@ -2755,3 +2755,9 @@ def test_check_records_the_shape_of_ours_and_the_original(env, monkeypatch, caps
     assert cli_main(["check", f"{STEM}/{UNIT}", *env.argv(), "--json"]) == 0
     (fn_doc,) = json.loads(capsys.readouterr().out)["functions"]
     assert fn_doc["shape"] == {"ours": ours.to_json(), "original": theirs.to_json()}
+
+
+def test_check_json_reports_compile_land_diff(env):
+    doc = run_check(env).to_json()
+    assert set(doc["timings"]) == {"compile", "land", "diff"}
+    assert all(isinstance(v, float) and v >= 0 for v in doc["timings"].values())

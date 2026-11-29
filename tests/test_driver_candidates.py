@@ -165,3 +165,36 @@ def test_records_with_gated_and_decide_validate(tmp_path):
     for bad in ({"gated": 1}, {"gated": None}, {"step_seconds": {"made_up": 1.0}}):
         with pytest.raises(driver.RecordError):
             driver.validate_record({**record, **bad})
+
+
+# ---- the gate's phases in the record (Task 3) ----
+
+def _exact() -> Sess:
+    return Sess(unit_text=LANDING, checks=(check_line(1, 100.0, exit_code=0),))
+
+
+GATE_TIMINGS = {"check": 40.0, "cross": 0.5, "write": 0.2, "total": 41.0,
+                "compile": 10.0, "land": 20.0, "diff": 8.0}  # made up
+
+
+def test_record_carries_gate_phases(tmp_path):
+    night = _night(tmp_path, sessions=[_exact()],
+                   gate_exits=(1,))
+    night.gate_timings, night.gate_seconds = GATE_TIMINGS, 60.0
+    _run(night)
+    record = _one(night.kinds("attempt"))
+    steps = record["step_seconds"]
+    assert steps["gate_compile"] == 10.0 and steps["gate_land"] == 20.0
+    assert steps["gate_diff"] == 8.0 and steps["gate_cross"] == 0.5
+    assert steps["gate_write"] == 0.2
+    assert steps["gate_startup"] == round(max(0, steps["gate"] - 41.0), 1) == 19.0
+    driver.validate_record(record)
+
+
+def test_gate_without_timings_still_records(tmp_path):
+    night = _night(tmp_path, sessions=[_exact()],
+                   gate_exits=(1,))
+    _run(night)
+    record = _one(night.kinds("attempt"))
+    assert not [k for k in record["step_seconds"] if k.startswith("gate_")]
+    driver.validate_record(record)

@@ -194,6 +194,10 @@ class Night:
     # The starts a passing gate writes matched rows for, like the real gate's JSON `written`
     # (every function of the unit that passed). None: the claimed pick's start only.
     gate_written: tuple[int, ...] | None = None
+    # The gate JSON's `timings` (None: an old-shaped doc has none) and the seconds the fake
+    # clock moves while the gate runs.
+    gate_timings: dict[str, float] | None = None
+    gate_seconds: float = 0.0
 
     def __post_init__(self) -> None:
         self.tmp_path.mkdir(parents=True, exist_ok=True)
@@ -334,6 +338,9 @@ class Night:
                 }
             ],
         }
+        if self.gate_timings is not None:
+            doc["timings"] = self.gate_timings
+        self.now += self.gate_seconds
         return GateRun(code, doc)
 
     def _partial(self, pick: Pick, src: str, attempts: int) -> int:

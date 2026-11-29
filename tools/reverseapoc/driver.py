@@ -1056,7 +1056,8 @@ WAIT = "_wait"
 # it.
 STEPS = ("launch_wait", "launch", "cleanup", "audit_wait", "audit", "proposals_wait",
          "proposals", "decide", "land_wait", "land", "lint", "gate", "partial_gate", "git_wait",
-         "git")  # fmt: skip
+         "git", "gate_compile", "gate_land", "gate_diff", "gate_cross", "gate_write",
+         "gate_startup")  # fmt: skip
 _STEP_SECONDS_FIELD = {"step_seconds": _mapping_of(_one_of(*STEPS), _is_number)}
 _GATED_FIELD = {"gated": _is_bool}
 # Spike 013: a Copilot attempt record also carries the session's AI credits (copilotjson.credits,
@@ -6075,8 +6076,9 @@ class _Night:
         try:
             gate = replace(self.deps.gate(pick, n), matched_before=before)
         finally:
-            self._step("gate", gating)
+            gated = self._step("gate", gating) - gating
             self.ledger.note(claim.status_rel, FEED)  # the gate's output: the one read-back
+        self._gate_phases(gate, gated)
         if gate.exit_code not in (EXIT_OK, EXIT_MISMATCH):
             self._tool_failure(session, f"gate exited {gate.exit_code}", gate=gate)
         stems = sorted(PurePosixPath(name).stem.lower() for name, _ in gate_sha1s(gate.doc))
@@ -6084,6 +6086,21 @@ class _Night:
             self._tool_failure(session, f"gate passed but its SHA-1s name {stems}, not both of "
                                         f"{sorted(EXE_ORDER)}", gate=gate)  # fmt: skip
         return gate
+
+    def _gate_phases(self, gate: GateRun, gated: float) -> None:
+        """Add the gate JSON's `timings` to this launch's steps (gate_compile .. gate_write),
+        and `gate_startup`: the `gate` step's `gated` seconds less the JSON's total, floored at
+        0. An old-shaped doc without timings adds nothing."""
+        steps = getattr(self.local, "steps", None)
+        timings = gate.doc.get("timings") if isinstance(gate.doc, dict) else None
+        if steps is None or not timings:
+            return
+        for key in ("compile", "land", "diff", "cross", "write"):
+            if key in timings:
+                steps["gate_" + key] = steps.get("gate_" + key, 0.0) + timings[key]
+        if "total" in timings:
+            steps["gate_startup"] = steps.get("gate_startup", 0.0) + max(
+                0.0, gated - timings["total"])  # fmt: skip
 
     def _gate_matched(self, session: _Session, gate: GateRun | None) -> bool:
         """06-REVIEW CR-01: a gate run is a match of the claimed function only when it passed
