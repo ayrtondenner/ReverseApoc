@@ -8,7 +8,6 @@
 #include "common.h"
 
 INCLUDE_ASM(func_000414D0);
-INCLUDE_ASM(func_00041530);
 INCLUDE_ASM(func_00041660);
 INCLUDE_ASM(func_000416C0);
 
@@ -34,6 +33,41 @@ extern short D_000E6D60;
 extern u8 D_0010A12E[];
 extern short D_00109EF0[];
 extern short D_00284CE4;
+extern short D_000E6C38;
+extern short D_002CCE70, D_002CCE72, D_002CCE74;
+extern short D_00109F7A[], D_00109F7C[];
+extern int func_00041070(short);
+extern int func_0004F190(int, int, int, int);
+
+/* void: the bytes cannot establish a return value. */
+void func_00041530(void)
+{
+    struct unk_0016 *p;
+    int i, j, offset, result;
+    u8 unit;
+    short mode;
+
+    if (D_002CCE72 != -1 && D_000E6D42 != 0) {
+        for (i = 0, j = 0; i < D_000E6D42; j += 2, i++) {
+            p = func_00021180();
+            if (p != 0) {
+                unit = *(u8 *)((char *)D_001B24AC + j);
+                p->kind = 9;
+                mode = D_000E6C38;
+                p->unit = unit;
+                if (mode == 0) {
+                    result = func_00041070(*(short *)((char *)D_001B24AC + j));
+                    p->field_0E = result;
+                } else if (D_002CCE72 != -1) {
+                    offset = p->unit * 0x49c;
+                    result = func_0004F190(*(short *)((char *)D_00109F7A + offset),
+                        *(short *)((char *)D_00109F7C + offset), D_002CCE74, D_002CCE70);
+                    p->field_0E = result;
+                }
+            }
+        }
+    }
+}
 
 /* void: the bytes cannot tell, EAX holds the index or the loop bound at ret. */
 void func_000415F0(int a)
