@@ -8,9 +8,16 @@
 #include "common.h"
 
 INCLUDE_ASM(func_000127F0);
-INCLUDE_ASM(func_00012DD0);
 INCLUDE_ASM(func_00012DE0);
 INCLUDE_ASM(func_00012E50);
 void func_00012EF0(void)
 {
+}
+
+extern char D_0027F6DC[];
+
+void func_00012DD0(short r_eax)
+{
+    *(short *)((D_0027F6DC)) = r_eax;
+    return;
 }
