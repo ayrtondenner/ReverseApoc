@@ -4760,6 +4760,7 @@ class _Night:
         self.local.started = label
         start = self.deps.clock()
         self.local.waited = 0.0
+        self.local.committed = None
         try:
             outcome = self._guarded(pick, n)
         except _PackOver as refused:
@@ -4770,7 +4771,9 @@ class _Night:
         shown = f"ABORTED ({TRANSIENT})" if outcome in (ABORTED, None) else outcome
         wall, waited = self.deps.clock() - start, self.local.waited
         waits = f" ({wall:.1f} s wall, {waited:.1f} s limit waits)" if waited else ""
-        self.deps.say(f"{label}: {shown} after {wall - waited:.1f} s{waits}")
+        committed = self.local.committed
+        commit = "" if committed is None else f" (commit {committed:.1f} s)"
+        self.deps.say(f"{label}: {shown} after {wall - waited:.1f} s{waits}{commit}")
         return outcome
 
     def _guarded(self, pick: Pick, n: int) -> str | None:
@@ -6438,8 +6441,10 @@ class _Night:
                        else self._held_message(held, gate, holders))  # fmt: skip
             self._verify_landing(session)
             old = _git_ok(self._git, ["rev-parse", "--verify", "HEAD^{commit}"]).decode().strip()
+            committing = self.deps.clock()
             self._commit_with_retry(message=message, message_file=claim.attempt_dir / COMMIT_MSG,
                                     paths=paths)  # fmt: skip
+            self.local.committed = self.deps.clock() - committing  # the console line shows it
             subject = message.partition("\n")[0]
             self._verify_commit(claim, paths, old, subject)  # I1; fix round 2: N1, N2, N4
         except _Kept as exc:  # fix round 2: the commit stays, so nothing is put back under it

@@ -198,3 +198,23 @@ def test_gate_without_timings_still_records(tmp_path):
     record = _one(night.kinds("attempt"))
     assert not [k for k in record["step_seconds"] if k.startswith("gate_")]
     driver.validate_record(record)
+
+
+# ---- the match commit's seconds on the console (Task 4) ----
+
+def test_match_line_shows_commit_seconds(tmp_path, monkeypatch):
+    night = _night(tmp_path, sessions=[_exact()], gate_exits=(0,))
+    commit = driver._Night._commit_with_retry
+
+    def timed(this, **kwargs):
+        night.now += 2.5  # the fake clock advances across the commit
+        return commit(this, **kwargs)
+
+    monkeypatch.setattr(driver._Night, "_commit_with_retry", timed)
+    lines: list[str] = []
+    report = _run(night, say=lines.append)
+    assert report.matched == 1, report.detail
+    (line,) = [text for text in lines if " MATCHED after " in text]
+    assert line.endswith(" (commit 2.5 s)"), line
+    record = _one(night.kinds("attempt"))
+    assert "commit" not in " ".join(record["step_seconds"])  # the record is unchanged

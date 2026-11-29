@@ -2074,7 +2074,7 @@ def test_console_attempt_lines_name_the_attempt_and_its_outcome(tmp_path):
     night = Night(tmp_path, sessions=[Sess()], gate_exits=[0])
     lines = []
     night.run(say=lines.append)
-    assert lines == [f"{LABEL} 1/3: started", f"{LABEL} 1/3: MATCHED after 45.0 s"]
+    assert lines == [f"{LABEL} 1/3: started", f"{LABEL} 1/3: MATCHED after 45.0 s (commit 0.0 s)"]
 
 
 def test_console_attempt_lines_for_each_gave_up_attempt(tmp_path):
@@ -2097,7 +2097,8 @@ def test_console_attempt_seconds_leave_out_limit_waits(tmp_path):
     assert lines == [f"{LABEL} 1/3: started",
                      f"{LABEL} 1/3: usage limit, next launch in 60 s",
                      f"{LABEL} 1/3: usage limit, next launch in 120 s",
-                     f"{LABEL} 1/3: MATCHED after 135.0 s (315.0 s wall, 180.0 s limit waits)"]
+                     f"{LABEL} 1/3: MATCHED after 135.0 s (315.0 s wall, 180.0 s limit waits)"
+                     " (commit 0.0 s)"]
     assert night.kinds("attempt")[0]["seconds"] == 45.0  # the record: the counted session alone
 
 
