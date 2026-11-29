@@ -15,7 +15,17 @@ int func_000B76D0(int r_eax)
     *(signed char *)((key_pressed_flags + r_eax)) = 0;
     return (*(unsigned char *)((D_00138E7C + r_eax))) & 255;
 }
-INCLUDE_ASM(func_000B76F0);
+int func_000B76F0(int r_eax)
+{
+    int v;
+    signed char z;
+
+    v = 0;
+    z = 0;
+    v = *(unsigned char *)(key_pressed_flags + r_eax);
+    *(signed char *)(key_pressed_flags + r_eax) = z;
+    return v;
+}
 
 #define KEY_FLAG_COUNT 100
 
