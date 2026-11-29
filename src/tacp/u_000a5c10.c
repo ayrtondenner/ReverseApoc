@@ -10,7 +10,6 @@
 INCLUDE_ASM(func_000A5C10);
 INCLUDE_ASM(func_000A5CB0);
 INCLUDE_ASM(func_000A5CD0);
-INCLUDE_ASM(func_000A5D40);
 INCLUDE_ASM(func_000A5D70);
 void func_000A5DA0(void)
 {
@@ -68,3 +67,11 @@ LA603D:;
     return;
 }
 
+
+extern char *D_002A1970[];
+char *_inline_strcpy(char *dst, const char *src);
+
+void func_000A5D40(int index, char *dst)
+{
+    _inline_strcpy(dst, D_002A1970[index]);
+}
