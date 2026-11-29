@@ -49,7 +49,10 @@ def proven_non_exact(attempt_dir: Path, landing: bytes) -> bool:
 @dataclass(frozen=True)
 class ReplayReport:
     """`replay`'s counts. `unusable` is the attempt dirs with no record, no unit name or no
-    readable view unit (skipped, never raised on); the others count the usable attempts."""
+    readable view unit (skipped, never raised on); the others count the usable attempts.
+    `matched_seen` is the MATCHED attempt records evaluated (0 makes `matched_skipped: 0` vacuous);
+    `matched_unreadable` is the MATCHED attempt records whose key never reached evaluation (attempt
+    dir or view gone)."""
 
     attempts: int
     with_checks: int

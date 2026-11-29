@@ -153,3 +153,18 @@ The owner approved starting a design for moving the whole-EXE gate out of the la
 (run the gate outside it, or gate only the claimed unit). The lock holds about 75-86 s per
 attempt, which caps a night at about 40 sessions an hour. This is a design only: it comes back to
 the owner before any code, because it changes the gate.
+
+## Built (2026-11-29)
+
+The candidate rule, the gate phase timings and the replay are built (branch
+`qb-landing-candidates`; spec `docs/superpowers/specs/2026-11-29-landing-lock-candidates-design.md`).
+
+The real-data replay (`reverseapoc candidates-replay` at 1f96af12, rules 1-3 only):
+
+- attempts 5146, with_checks 4853, skipped 4051 (an upper bound on the real skip rate, since
+  rule 4 only adds candidates), unusable 563.
+- matched_seen 155, matched_unreadable 3, matched_skipped 0. The 166 MATCHED log lines include 8
+  `landing` records, which are not attempts: 155 + 3 = 158 attempt records.
+
+Next step: the measured night (Haiku at 8 and 10 workers, about 25 sessions each, against the
+2026-11-24 ladder table), on the owner's go.
