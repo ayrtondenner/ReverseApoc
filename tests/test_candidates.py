@@ -16,16 +16,18 @@ LANDING = b"int f(void) { return 1; }\n"
 OTHER = b"int f(void) { return 2; }\n"
 
 
-def _attempt(tmp_path: Path, checks: list[tuple[int, bytes, bool]]) -> Path:
-    """An attempt dir with one checks/NNNN.c and one checks.jsonl line per (exit, bytes, sweep)."""
+def _attempt(tmp_path: Path, checks: list[tuple[int, bytes, bool]], **fields) -> Path:
+    """An attempt dir with one checks/NNNN.c and one checks.jsonl line per (exit, bytes, sweep),
+    each line as attempt.CheckLogLine writes it (the claimed function at 50%), `fields` over it."""
     (tmp_path / "checks").mkdir()
     lines = []
     for number, (code, data, sweep) in enumerate(checks, start=1):
         source = f"checks/{number:04d}.c"
         (tmp_path / source).write_bytes(data)
         lines.append(
-            {"exit": code, "sweep": sweep, "best_percent": 50.0, "source": source,
-             "sweep_hit": None}  # fmt: skip
+            {"exit": code, "sweep": sweep, "best_percent": 50.0, "reloc_ok": False,
+             "bytes_ok": False, "splice_ok": None if sweep else True, "source": source,
+             "sweep_hit": None, **fields}  # fmt: skip
         )
     (tmp_path / "checks.jsonl").write_text(
         "".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8"
@@ -35,6 +37,32 @@ def _attempt(tmp_path: Path, checks: list[tuple[int, bytes, bool]]) -> Path:
 
 def test_exit_one_of_the_landing_bytes_is_proof(tmp_path: Path):
     assert proven_non_exact(_attempt(tmp_path, [(1, LANDING, False)]), LANDING)
+
+
+def test_exit_one_with_the_claimed_function_exact_is_a_candidate(tmp_path: Path):
+    """Exit 1 from a failed splice (or another function, or `problems`) while the claimed
+    function itself passed proves nothing about the claimed function."""
+    attempt_dir = _attempt(tmp_path, [(1, LANDING, False)], best_percent=100.0, reloc_ok=True,
+                           bytes_ok=True, splice_ok=False)  # fmt: skip
+    assert not proven_non_exact(attempt_dir, LANDING)
+
+
+@pytest.mark.parametrize("failed", [{"best_percent": None, "reloc_ok": None, "bytes_ok": None},
+                                    {"best_percent": 99.5, "reloc_ok": True, "bytes_ok": True},
+                                    {"best_percent": 100.0, "reloc_ok": False, "bytes_ok": True},
+                                    {"best_percent": 100.0, "reloc_ok": True, "bytes_ok": False}])
+def test_exit_one_with_the_claimed_function_failing_is_proof(tmp_path: Path, failed: dict):
+    assert proven_non_exact(_attempt(tmp_path, [(1, LANDING, False)], **failed), LANDING)
+
+
+@pytest.mark.parametrize("field", ["best_percent", "reloc_ok", "bytes_ok"])
+def test_exit_one_missing_a_claimed_field_is_no_proof(tmp_path: Path, field: str):
+    attempt_dir = _attempt(tmp_path, [(1, LANDING, False)])
+    log = attempt_dir / "checks.jsonl"
+    line = json.loads(log.read_text(encoding="utf-8"))
+    del line[field]
+    log.write_text(json.dumps(line) + "\n", encoding="utf-8")
+    assert not proven_non_exact(attempt_dir, LANDING)
 
 
 def test_unchecked_edit_is_a_candidate(tmp_path: Path):

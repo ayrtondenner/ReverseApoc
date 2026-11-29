@@ -15,11 +15,24 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import attempt
+from .check import PERFECT
 from .fileio import is_link
 
+_CLAIMED = ("best_percent", "reloc_ok", "bytes_ok")  # CheckLogLine's claimed-function fields
 
-def _checked(attempt_dir: Path) -> Iterator[tuple[int, bytes]]:
-    """Each plain check line of the log as (exit, bytes of its source), skipping lines whose
+
+def _claimed_failed(line: dict) -> bool:
+    """The claimed function itself failed: `attempt check` exits 1 also when it passed and a
+    splice, another function or `problems` failed. A missing field is no proof."""
+    if any(field not in line for field in _CLAIMED):
+        return False
+    percent = line["best_percent"]
+    return (percent is None or percent < PERFECT or line["reloc_ok"] is not True
+            or line["bytes_ok"] is not True)  # fmt: skip
+
+
+def _checked(attempt_dir: Path) -> Iterator[tuple[dict, bytes]]:
+    """Each plain check line of the log with the bytes of its source, skipping lines whose
     source cannot be read as a regular file."""
     from .driver import _check_line, _read  # driver imports this module
 
@@ -34,16 +47,17 @@ def _checked(attempt_dir: Path) -> Iterator[tuple[int, bytes]]:
         source = attempt_dir / line["source"]
         data = None if is_link(source) else _read(source)
         if data is not None:
-            yield line["exit"], data
+            yield line, data
 
 
 def proven_non_exact(attempt_dir: Path, landing: bytes) -> bool:
-    """True when some plain line with exit 1 has the `landing` bytes and no plain line with
-    exit 0 has them."""
+    """True when some plain line with exit 1 whose claimed function itself failed has the
+    `landing` bytes and no plain line with exit 0 has them."""
     from .driver import EXIT_MISMATCH, EXIT_OK
 
-    exits = {code for code, data in _checked(Path(attempt_dir)) if data == landing}
-    return EXIT_MISMATCH in exits and EXIT_OK not in exits
+    lines = [line for line, data in _checked(Path(attempt_dir)) if data == landing]
+    failed = any(line["exit"] == EXIT_MISMATCH and _claimed_failed(line) for line in lines)
+    return failed and not any(line["exit"] == EXIT_OK for line in lines)
 
 
 @dataclass(frozen=True)

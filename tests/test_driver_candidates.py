@@ -93,6 +93,15 @@ def _gated(night: Night) -> None:
     assert (record["outcome"], record["gated"]) == ("PARTIAL", True)
 
 
+def test_exit_one_from_a_failed_splice_is_a_candidate(tmp_path):
+    """The claimed function passed (100%, relocations and bytes ok) and the check exited 1 on a
+    splice: no proof, so the gate runs."""
+    splice = {**check_line(1, 100.0), "splice_ok": False}
+    night = _night(tmp_path, sessions=[Sess(unit_text=LANDING, checks=(splice,))])
+    _run(night)
+    _gated(night)
+
+
 def test_head_moved_under_the_lock_is_a_candidate(tmp_path, monkeypatch):
     """The decision skips the gate, but the first `rev-parse HEAD` after it (the re-check
     under the lock) names another commit: the gate runs."""
