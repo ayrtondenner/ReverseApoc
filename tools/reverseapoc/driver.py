@@ -183,6 +183,7 @@ from . import (
     unitdefs,
 )
 from .callgraph import CallGraph
+from .candidates import proven_non_exact
 from .check import BOARD_REGION_BYTES, PERFECT, ExeInputs
 from .contextpack import PACK_FILE, CallIndex, write_pack
 from .fileio import is_link as _is_link
@@ -296,6 +297,7 @@ MATCHING_KIND = hooks.SESSION_KINDS[0]  # "matching" (D-18)
 MATCHED_BY = "Matched-By: reverseapoc drive"
 READABILITY_BY = "Readability-By: reverseapoc drive"  # 07-38: the trailer of a readability commit
 LITERAL = "--literal-pathspecs"  # security ruling (06-23 commit_match): paths are never globs
+_CFLAGS_REL = "config/cflags.txt"  # a view check reads its copy at the view head (rule 4)
 OPTIONAL_LOCKS = "GIT_OPTIONAL_LOCKS"  # "0" in the driver's git env and every session's (D-27 P4)
 INDEX_LOCK = b"index.lock"  # in git's stderr: another process held the index (D-27 P4)
 INDEX_LOCK_WAIT_S = 1.0  # the wait before the one retry of `git add` / `git commit`
@@ -1048,10 +1050,15 @@ RECORD_FIELDS_V3: dict[str, dict[str, Callable[[object], bool]]] = {
 # which overlaps the gate-lock holds). What follows the record (a match's commit, the claim's
 # release) is not in it. An optional key: no earlier record has it, and `schema` stays 3.
 WAIT = "_wait"
+# Spec 2026-11-29 (landing-lock candidates): `decide` is the candidate rule's seconds before the
+# landing (`_non_candidate`), and the optional `gated` names whether the full gate ran on a
+# matching session's landing: false when the rule skipped it. No hold or readability record has
+# it.
 STEPS = ("launch_wait", "launch", "cleanup", "audit_wait", "audit", "proposals_wait",
-         "proposals", "land_wait", "land", "lint", "gate", "partial_gate", "git_wait",
+         "proposals", "decide", "land_wait", "land", "lint", "gate", "partial_gate", "git_wait",
          "git")  # fmt: skip
 _STEP_SECONDS_FIELD = {"step_seconds": _mapping_of(_one_of(*STEPS), _is_number)}
+_GATED_FIELD = {"gated": _is_bool}
 # Spike 013: a Copilot attempt record also carries the session's AI credits (copilotjson.credits,
 # null when its usage file named none); no other record has the field, so the committed records
 # stay valid.
@@ -1136,7 +1143,8 @@ def _record_fields(obj: dict) -> dict[str, Callable[[object], bool]]:
     if fields is None:
         raise RecordError(f"unknown {version} record kind {kind!r}")
     if version == "v3" and kind == KIND_ATTEMPT:
-        fields = {**fields, **(_STEP_SECONDS_FIELD if "step_seconds" in obj else {})}
+        fields = {**fields, **(_STEP_SECONDS_FIELD if "step_seconds" in obj else {}),
+                  **(_GATED_FIELD if "gated" in obj else {})}  # fmt: skip
         if obj.get("harness") == backends.COPILOT:
             return {**fields, **_COPILOT_ATTEMPT_FIELDS}
         return fields
@@ -6138,7 +6146,10 @@ class _Night:
         readability session has its own landing (07-38, `_land_readability`). Hotfix
         2026-10-31: a unit that defines no C is not landed, linted or gated (`_defines_c`); it
         ends as any other no-match, with no gate verdict in its record. 07.2-06 (D-17): a hold
-        run's session is never landed (`_hold_counted`)."""
+        run's session is never landed (`_hold_counted`). Spec 2026-11-29: a session the
+        candidate rule proves not exact (`_non_candidate`, decided before the lock) skips the
+        copy, the lint and the gate when HEAD is still the commit it was decided at; its record
+        says `gated` false. Every other session that defines C lands as before, `gated` true."""
         if session.claim.session == READABILITY:
             return self._land_readability(session)
         self._count()
@@ -6147,12 +6158,16 @@ class _Night:
         abort = TIMEOUT if session.result.timed_out else None
         if self.config.hold:
             return self._hold_counted(session, summary, abort)
+        decided = self._non_candidate(session)
         with self._landing(session):
-            gate = None
-            if self._defines_c(session):
+            gate = gated = None
+            if decided is not None and self._head_id() == decided:
+                gated = False
+            elif self._defines_c(session):
+                gated = True
                 gate = self._judge(session)
                 if self._gate_matched(session, gate):
-                    self._commit_match(session, gate, summary, abort)
+                    self._commit_match(session, gate, summary, abort, gated=gated)
                     return MATCHED
                 if gate is None:  # a failed lint
                     abort = LINT
@@ -6161,10 +6176,39 @@ class _Night:
             self._reset(session)
             if outcome == PARTIAL and summary.best_source is not None:
                 if self._partial_gate(session, summary) == EXIT_TOOL:
-                    self._record_attempt(session, outcome, TOOL, summary, gate=gate)
+                    self._record_attempt(session, outcome, TOOL, summary, gate=gate, gated=gated)
                     raise _Stop(TOOL, "gate --partial exited 2")
-            self._record_attempt(session, outcome, abort, summary, gate=gate)
+            self._record_attempt(session, outcome, abort, summary, gate=gate, gated=gated)
             return outcome
+
+    def _non_candidate(self, session: _Session) -> str | None:
+        """Spec 2026-11-29: HEAD's commit id when the session may land without the gate, else
+        None (a candidate). It runs before the gate lock (its git calls take only the git lock)
+        and is timed as step `decide`. Skip only when the attempt's view head is known, its
+        inputs are unchanged since then (rule 4, `_inputs_unchanged`) and its own check log
+        proves the bytes that would land are not exact (rules 1-3,
+        candidates.proven_non_exact). HEAD is read first, so a commit landing during the
+        decision moves it from the id returned and the re-check under the lock fails. A
+        DriverError or OSError (a view unit that is a link, a git call that failed) is a
+        candidate: today's landing meets it again under the lock, resets and names it."""
+        deciding = self.deps.clock()
+        claim = session.claim
+        try:
+            head, view = self._head_id(), _view_head(claim.attempt_dir)
+            if head is None or view is None or not self._inputs_unchanged(view, claim):
+                return None
+            landing = self._view_bytes(session)
+            return head if proven_non_exact(claim.attempt_dir, landing) else None
+        except (DriverError, OSError):
+            return None
+        finally:
+            self._step("decide", deciding)
+
+    def _head_id(self) -> str | None:
+        """HEAD's commit id, or None when git cannot name it as one SHA-1."""
+        done = self._git(["rev-parse", "--verify", "HEAD^{commit}"])
+        text = (done.stdout or b"").decode("ascii", "replace").strip()
+        return text if done.returncode == 0 and _SHA1.fullmatch(text) else None
 
     def _hold_counted(self, session: _Session, summary: CheckSummary, abort: str | None) -> str:
         """07.2-06 (D-17, D-26): a hold run's counted session lands nothing: no copy into src/,
@@ -6356,7 +6400,8 @@ class _Night:
 
     def _commit_match(self, session: _Session, gate: GateRun, summary: CheckSummary,
                       abort: str | None = None, *, held: Mapping | None = None,
-                      holders: Sequence[Mapping] = ()) -> None:  # fmt: skip
+                      holders: Sequence[Mapping] = (), gated: bool | None = None
+                      ) -> None:  # fmt: skip
         """One match commit of explicit paths (D-25): the landed unit, status.csv, the feed and
         the log; a matching session adds no header (D-19). 07-38: a readability session's
         landing is the same commit with its own message and a LANDED record; only a match
@@ -6370,7 +6415,7 @@ class _Night:
         log_size = self.log.stat().st_size if self.log.is_file() else 0
         outcome = LANDED if claim.session == READABILITY else MATCHED
         if held is None:
-            self._record_attempt(session, outcome, abort, summary, gate=gate)
+            self._record_attempt(session, outcome, abort, summary, gate=gate, gated=gated)
         try:
             message = (self._landing_message(session, gate) if held is None
                        else self._held_message(held, gate, holders))  # fmt: skip
@@ -6612,6 +6657,14 @@ class _Night:
                 return (f"the hold run's view head {head[:12]} is not a commit of this "
                         "checkout; re-run")  # fmt: skip
         return None
+
+    def _inputs_unchanged(self, head: str, claim: _Claim) -> bool:
+        """Spec 2026-11-29 rule 4: neither the unit, include/ nor config/cflags.txt changed
+        between the view head `head` and HEAD (`_stale_reason`'s `git diff --quiet`, the flags
+        added). False on a change (exit 1) and on any other git result: no evidence."""
+        done = self._git([LITERAL, "diff", "--quiet", head, "HEAD", "--", claim.unit_rel,
+                          "include", _CFLAGS_REL])  # fmt: skip
+        return done.returncode == 0
 
     def _held_message(self, held: Mapping, gate: GateRun, holders: Sequence[Mapping] = ()) -> str:
         """D-25's match message from the held attempt's own figures, with the hold run named;
@@ -7282,8 +7335,8 @@ class _Night:
                 "worker": self.worker}  # fmt: skip
 
     def _record_attempt(self, session: _Session, outcome: str, abort: str | None,
-                        summary: CheckSummary, *, gate: GateRun | None = None
-                        ) -> None:  # fmt: skip
+                        summary: CheckSummary, *, gate: GateRun | None = None,
+                        gated: bool | None = None) -> None:  # fmt: skip
         """A schema-3 attempt record (Phase 07.2, D-16): v2's fields (DEC-07: v1's plus the
         requested model and budget, the session's argv, session.build_argv; 07-30: the pass's,
         D-09, D-25; the hook blocks, the gate's verdict, null when no gate ran, and the sweep
@@ -7340,6 +7393,8 @@ class _Night:
                   "hold_run": self.config.hold}  # fmt: skip
         if session.claim.copilot:  # spike 013: the AI credits it really spent (its usage file)
             record["credits"] = copilotjson.credits(session.usage_doc)
+        if gated is not None:  # spec 2026-11-29: a matching landing's (`_counted`) only
+            record["gated"] = gated
         record["step_seconds"] = self._step_seconds()  # todo drive-worker-throughput
         self._append(record)
         if _parks(record):  # quick 261109-gzu; lock order gate, then cond (_append holds gate)
