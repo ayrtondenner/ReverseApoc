@@ -7,7 +7,14 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_000B76D0);
+extern unsigned char key_pressed_flags[];
+extern char D_00138E7C[];
+
+int func_000B76D0(int r_eax)
+{
+    *(signed char *)((key_pressed_flags + r_eax)) = 0;
+    return (*(unsigned char *)((D_00138E7C + r_eax))) & 255;
+}
 INCLUDE_ASM(func_000B76F0);
 
 #define KEY_FLAG_COUNT 100
