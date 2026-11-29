@@ -69,6 +69,7 @@ import dataclasses
 import functools
 import importlib.util
 import sys
+import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -209,6 +210,7 @@ class GateResult:
     written: tuple[Written, ...] = ()
     splices: tuple[dict[str, Any], ...] = ()  # gate --all's one land, per EXE
     feed: Path | None = None  # the decomphub.progress.json gate rewrote, to commit with the tables
+    timings: dict[str, float] = dataclasses.field(default_factory=dict)  # JSON only
 
     @property
     def ok(self) -> bool:
@@ -219,7 +221,8 @@ class GateResult:
                 "exit_code": self.exit_code, "checks": list(self.checks),
                 "problems": list(self.problems), "splice": list(self.splices),
                 "written": [w.to_json() for w in self.written],
-                "feed": None if self.feed is None else str(self.feed)}  # fmt: skip
+                "feed": None if self.feed is None else str(self.feed),
+                "timings": dict(self.timings)}  # fmt: skip
 
     def format(self) -> str:
         lines = [*self.reports]
@@ -636,6 +639,15 @@ def _write_tables(config_root: Path, tables: Mapping[str, Sequence[StatusRow]],
     return tuple(written)
 
 
+def _phase_timings(began: float, spent: Mapping[str, float], docs: Sequence[dict[str, Any]]
+                   ) -> dict[str, float]:  # fmt: skip
+    """The gate's phase seconds for its JSON: `spent` (check, cross, write), the total since
+    `began`, and the first check's compile/land/diff copied up (absent from a fake check's)."""
+    first = (docs[0].get("timings") or {}) if docs else {}
+    return {**spent, "total": time.perf_counter() - began,
+            **{key: first[key] for key in ("compile", "land", "diff") if key in first}}
+
+
 def gate_units(
     targets: Sequence[tuple[str, str]],
     *,
@@ -649,6 +661,8 @@ def gate_units(
     write matched rows for every function they define, else write nothing (exit 1). A new row
     records `attempts_by_start[start]` when given, else `attempts` (R1). Only the committed src
     tree and compile options are accepted (_committed_src, _committed_options)."""
+    began = time.perf_counter()
+    spent = {"check": 0.0, "cross": 0.0, "write": 0.0}
     _committed_options(roots)
     _check_attempts(attempts)
     _committed_src(roots)
@@ -678,31 +692,38 @@ def gate_units(
         if reverted:
             return GateResult(MODE_UNIT, labels, EXIT_MISMATCH, tuple(reports), tuple(docs),
                               tuple(reverted))  # fmt: skip
+        checking = time.perf_counter()
         result, sha = _checked(target, roots, check_fn)
+        spent["check"] += time.perf_counter() - checking
         reports.append(result.format())
         docs.append(result.to_json())
         if result.exit_code != EXIT_OK:
-            return GateResult(MODE_UNIT, labels, EXIT_MISMATCH, tuple(reports), tuple(docs))
+            return GateResult(MODE_UNIT, labels, EXIT_MISMATCH, tuple(reports), tuple(docs),
+                              timings=_phase_timings(began, spent, docs))  # fmt: skip
         passed.append((target, result, sha))
+    crossing = time.perf_counter()
     defined, problems = _defined(passed)
     by_start = dict(attempts_by_start or {})
     _check_attempts_by_start(by_start, defined)
     for _, result, _ in passed:
         found = cross_check(result.splices, _matched(tables), defined, owners=owners)
         problems += [p for p in found if p not in problems]
+    spent["cross"] = time.perf_counter() - crossing
     if problems:
         return GateResult(MODE_UNIT, labels, EXIT_MISMATCH, tuple(reports), tuple(docs),
-                          tuple(problems))  # fmt: skip
+                          tuple(problems), timings=_phase_timings(began, spent, docs))  # fmt: skip
     for target, _, sha in passed:  # M7: the file each row will name is still the one checked
         src = roots.unit_file(target.stem, target.unit)
         if _hash_or_none(src) != sha:
             raise CheckError(f"{src} changed after its check; gate it again")
+    writing = time.perf_counter()
     _progress()  # a checkout that cannot derive the feed fails before any table is written
     written = _write_tables(roots.config_root, tables, passed, attempts, by_start, _today(today),
                             owners)  # fmt: skip
     feed = write_feed(roots.config_root, sorted({w.path for w in written}, key=str))
+    spent["write"] = time.perf_counter() - writing
     return GateResult(MODE_UNIT, labels, EXIT_OK, tuple(reports), tuple(docs), (), written,
-                      feed=feed)  # fmt: skip
+                      feed=feed, timings=_phase_timings(began, spent, docs))  # fmt: skip
 
 
 def gate_unit(

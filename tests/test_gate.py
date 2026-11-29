@@ -1508,3 +1508,25 @@ def test_gate_all_refuses_a_header_with_inline_asm(tree):
     result = run_all(tree, FakeAll(tree))
     assert result.exit_code == 1
     assert any(str(header) in p and "line 1" in p for p in result.problems), result.problems
+
+
+# ---- the gate's phase timings (landing-lock candidates, Task 3) ----
+
+
+class TimedCheck(FakeCheck):
+    """FakeCheck whose result carries fixed compile/land/diff seconds, like check_unit's."""
+
+    def __call__(self, exe: str, unit: str, **kwargs) -> CheckResult:
+        result = super().__call__(exe, unit, **kwargs)
+        return dataclasses.replace(result, timings={"compile": 1.5, "land": 2.5, "diff": 3.5})
+
+
+def test_gate_json_reports_its_phases(tree):
+    tree.write_unit(UFO, UNIT_A, [A1], crlf=True)
+    result = run_gate(tree, f"ufo2p/{UNIT_A}", check=TimedCheck(tree))
+    timings = result.to_json()["timings"]
+    assert set(timings) == {"check", "cross", "write", "total", "compile", "land", "diff"}
+    assert all(isinstance(v, float) and v >= 0 for v in timings.values())
+    assert (timings["compile"], timings["land"], timings["diff"]) == (1.5, 2.5, 3.5)
+    assert timings["total"] >= timings["check"] + timings["cross"] + timings["write"]
+    assert "timings" not in result.format()

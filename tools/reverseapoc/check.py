@@ -61,8 +61,9 @@ import math
 import re
 import shutil
 import subprocess
+import time
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from types import ModuleType
 from typing import Any
@@ -1069,6 +1070,7 @@ class CheckResult:
     compile_output: str = ""
     problems: tuple[Unaccounted, ...] = ()  # the unit's account (review round 1)
     stubs: tuple[FunctionRow, ...] = ()  # marked INCLUDE_ASM: not checked, not landed
+    timings: dict[str, float] = field(default_factory=dict)  # compile, land, diff (JSON only)
 
     @property
     def ok(self) -> bool:
@@ -1098,6 +1100,7 @@ class CheckResult:
                       for row in self.stubs],  # fmt: skip
             "splice": [s.to_json() for s in self.splices],
             "target": self._target_json(),
+            "timings": dict(self.timings),
             "ok": self.ok,
         }
 
@@ -1470,14 +1473,29 @@ def check_unit(
     compile_fn = compile_fn or compile_source
     options = CompileOptions(cflags, watcom_manifest, watcom_dir, log, src_root=Path(src_root),
                              config_root=Path(config_root))  # fmt: skip
-    source = check_source(inputs, unit, src, rows, build_dir=build_dir, compile_fn=compile_fn,
+    compiling = 0.0
+
+    def timed_compile(*args: Any, **kwargs: Any) -> Any:
+        nonlocal compiling
+        began = time.perf_counter()
+        try:
+            return compile_fn(*args, **kwargs)
+        finally:
+            compiling += time.perf_counter() - began
+
+    began = time.perf_counter()
+    source = check_source(inputs, unit, src, rows, build_dir=build_dir, compile_fn=timed_compile,
                           objdiff_runner=runner, options=options)  # fmt: skip
+    checked = time.perf_counter()
     splices = land_all(manifest, orig_dir=orig_dir, config_root=config_root, src_root=src_root,
                        build_dir=build_dir, compile_fn=compile_fn, options=options,
                        fresh={(target.name, unit)}, loaded={target.name: inputs})  # fmt: skip
+    landed = time.perf_counter()
+    timings = {"compile": compiling, "land": landed - checked,
+               "diff": max(0.0, checked - began - compiling)}  # fmt: skip
     return CheckResult(exe, unit, source.compiler, source.flags, source.functions,
                        tuple(splices), source.target, source.compile_output,
-                       source.problems, source.stubs)  # fmt: skip
+                       source.problems, source.stubs, timings)  # fmt: skip
 
 
 # ---- the D-17 sweep ----

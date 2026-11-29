@@ -90,17 +90,26 @@ An attempt that defines C (`_defines_c`) is a **candidate** unless all four of t
 1. The bytes that would land (`_view_bytes`, with renames since the view head applied) are byte
    for byte the C of a plain check in the attempt's `checks.jsonl`. "Plain" means not a sweep
    line, as `exact_source` uses it.
-2. That check exited 1, so the session's own oracle said it is not exact. `attempt check` exits
-   0 for an exact function, 1 for a mismatch and 2 for a tool error or an exit that disagrees
-   with its JSON (attempt.py ~543-556); check's `ok` needs every function ok and every splice ok
-   (check.py ~1074-1077). Only exit 1 counts as evidence; an exit of 2 is no evidence.
+2. That check exited 1 and the claimed function itself failed: its line's `best_percent` is
+   under 100 or null, or its `reloc_ok` or `bytes_ok` is not true. A line missing any of those
+   fields is no evidence. `attempt check` exits 0 for an exact function, 1 for a mismatch and 2
+   for a tool error or an exit that disagrees with its JSON (attempt.py ~543-556); check's `ok`
+   needs every function ok and every splice ok (check.py ~1074-1077). So exit 1 also covers an
+   exact claimed function whose splice, another function or unit-wide `problems` failed, which
+   says nothing about the claimed function; the real data has 48 such plain exit-1 lines. Only
+   exit 1 with the claimed function failing counts as evidence; an exit of 2 is no evidence.
 3. No plain check of those same bytes exited 0.
-4. The check's inputs are still current: neither the unit, `include/` nor `config/cflags.txt`
-   changed between the attempt's view head (`view-head.txt`) and HEAD. That is
-   `_stale_reason`'s `git diff --quiet` test, reused with `config/cflags.txt` added to its paths.
-   A view check reads the view's copy of the flags, taken from HEAD at the view head. Drive
-   commits never touch `config/cflags.txt`, but the owner's `flags approve` does, so adding it
-   costs nothing and fails safe. (My call.)
+4. The check's inputs are still current: neither the unit, `include/`, `config/cflags.txt`,
+   `config/watcom.toml` nor the claim's `config/<exe>/functions.csv` changed between the
+   attempt's view head (`view-head.txt`) and HEAD. That is `_stale_reason`'s `git diff --quiet`
+   test, reused with those config paths added. A view check reads the view's copy of the flags,
+   taken from HEAD at the view head. Drive commits never touch `config/cflags.txt`, but the
+   owner's `flags approve` does, so adding it costs nothing and fails safe. (My call.) The
+   compiler pins and the function table are inputs of the check as well.
+
+Amended 2026-11-29 after the final review: rule 2 now also needs the claimed function itself to
+have failed, and rule 4 now also diffs `config/watcom.toml` and `config/<exe>/functions.csv`.
+The approved text said "exited 1" and listed `config/cflags.txt` only.
 
 Every other attempt is a candidate and lands exactly as today. That covers:
 - no check log;
