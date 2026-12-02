@@ -81,3 +81,15 @@ figure is one mixed-arm average.
   20261124-codex, and 41 of 20261124-codex2 by 11:15. That is 86, or about 0.73 points a session
   (derived, mixed arms, interactive use inside). It agrees with the 0.67 set on 2026-11-23, so
   quota.toml stays as it is.
+
+## Terra alone at 256 B and up, run 20261201-terra-256 (2026-12-01)
+
+- Before (S, owner screenshot about 10:53): Codex week 12% used, 5-hour 0%. Nothing else used
+  Codex during the run (owner, 2026-12-01).
+- 21:24 (S, owner paste): week 43% used, 5-hour 100%. Log (T): 64 sessions started, 58
+  finished. 31 points over 58-64 sessions: **about 0.5% of the week a session** for Terra alone
+  at 256 B+ (between the 0.41 of 2026-11-18/19 and the 0.67 mixed figure).
+- 5-hour (T): windows filled at 15:12 (30 sessions from 14:19) and 20:23 (about 30 from
+  19:31): **about 3.3% of the window a session**.
+- A closing reading after the follow-up run 20261202-terra-256b goes here; then set
+  quota.toml's Terra figure by size.

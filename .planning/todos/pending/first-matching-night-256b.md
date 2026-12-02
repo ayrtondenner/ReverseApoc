@@ -87,3 +87,25 @@ the docker steps stubbed (the preflight's container `uv sync` and the container'
 drafts): exit 0, the budget line reads 150 sessions and about 10.6 expected matches, and all
 101 picks are listed with packs that fit (no over-cap line). The real `--dry-run` in the
 checkout runs the full preflight; run it there before the night.
+
+## Result of run 20261201-terra-256 (2026-12-01/02, Terra): 0 exact, 5 sweep hits, still open
+
+The 20261125-256h picks ran on gpt-6.1-terra (Codex, 5 workers) instead of Haiku:
+`drive --picks build/driver/20261125-256h-picks.txt --arm gpt-6.1-terra=5 --max-sessions 150
+--attempts-1k 1`. 98 of 101 picks fit the cap at launch.
+
+- **Sessions (T):** 91 over three Codex 5-hour windows (about 30 a window), on 50 distinct
+  functions; 0 matched, 3 GAVE_UP, the rest PARTIAL. STOPPED error at 01:48:20 (todo
+  attempt-dir-held-open), after the driver committed its attempt log (cc7acdd7); status.csv
+  committed by hand (a9071f99); `ninja verify` and `gate --all` green after it.
+- **Sweep hits (5, parked for `flags propose`):** tacp func_000677E0 (`-4r -oneatx -s -fpi`),
+  func_000BAC50 (`-4r -ot -s -fpi`), func_00050050, func_000A1610, func_000A1760 (each
+  `-4r -ox -s -fpi`). Each is an attempt that matches under other flags, so each can land after
+  `flags propose` and the owner's `flags approve`.
+- **Best percent:** 18 rows improved, among them ufo2p func_000764C0 (1 KB+) 84.34 -> 96.03,
+  func_00088210 55.71 -> 78.94, func_000AB090 97.81 -> 98.50, tacp func_0004C060 88.61 -> 94.90.
+- **Queue starvation:** from about 00:47 the tier queue served capped members again (D-08,
+  review I1: tier and member-before-hub come before passes), and 48 picks never started (5 at
+  256-1023 B, 43 of 1 KB+, the hubs and tiers 2-4). Owner ruling 2026-12-02: a fixed-list queue
+  (`TierQueue.only`) orders passes first. Follow-up run 20261202-terra-256b on those 48
+  (`build/driver/20261202-terra-256b-picks.txt`).
