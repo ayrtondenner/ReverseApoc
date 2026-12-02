@@ -434,13 +434,15 @@ class TierQueue:
     `similarity` (todo similarity-first-picking) switches to the similarity order; a match
     `finish` records raises its look-alikes' ratios. `twins` (todo twin-aware-picking) puts a
     key with more unmatched twins first inside its group and pass; a match `finish` records
-    ends its body's preference."""
+    ends its body's preference. `pass_first` (owner ruling 2026-12-02, a fixed-list night:
+    `only`) orders by passes before the group, so every item gets pass N before any gets N+1."""
 
     def __init__(self, items: Iterable[TierItem], callees: Mapping[Key, Iterable[Key]], *,
                  matched: Iterable[Key] = (), passes: Passes | None = None,
                  held: Iterable[Key] = (), similarity: Similarity | None = None,
-                 twins: Twins | None = None) -> None:  # fmt: skip
+                 twins: Twins | None = None, pass_first: bool = False) -> None:  # fmt: skip
         self._items = tuple(items)
+        self._pass_first = pass_first
         self._similarity = similarity
         self._twins = twins
         self._held = tuple(held)
@@ -489,9 +491,13 @@ class TierQueue:
         return (*self._group(item), twinned, similar, item.level, item.rank,
                 EXE_ORDER.index(item.pick.exe))  # fmt: skip
 
-    def _group(self, item: TierItem) -> tuple[int, bool, int, int]:
-        """`_order`'s head: the group (tier, member before hub), aborted passes, finished passes."""
+    def _group(self, item: TierItem) -> tuple[int, ...]:
+        """`_order`'s head: the group (tier, member before hub), aborted passes, finished passes;
+        with `pass_first`, aborted and finished passes, then the group (a fixed list's every
+        item gets its pass before any gets another, owner ruling 2026-12-02)."""
         key = item.key
+        if self._pass_first:
+            return self._aborts[key], self._passes.get(key, 0), item.tier, item.hub
         return item.tier, item.hub, self._aborts[key], self._passes.get(key, 0)
 
     def next_item(self, claimed_units: Container[tuple[str, str]] = frozenset(), *,
@@ -525,7 +531,7 @@ class TierQueue:
         passes = dict(self._passes)
         trial = TierQueue(self._items, self._callees, matched=self._matched, passes=passes,
                           held=self._held, similarity=self._similarity,
-                          twins=self._twins)  # fmt: skip
+                          twins=self._twins, pass_first=self._pass_first)  # fmt: skip
         trial._flight = set(self._flight)
         trial._aborts = Counter(self._aborts)
         trial._parked = set(self._parked)
@@ -540,13 +546,14 @@ class TierQueue:
         """The queue's own items whose key is in `keys`, in the same order, each waiting only
         on callees in `keys` (quick 261101-b5f, OD-3: a Fable trial never offers the rest, so
         nothing may wait on them); the matched set, the passes (read live) and the held rows
-        are kept, and the order rules (the similarity and twin orders' too) are untouched."""
+        are kept, and so are the similarity and twin orders; the order is `pass_first` (owner
+        ruling 2026-12-02: a fixed list gives every pick its pass before any pick a second)."""
         items = [item for item in self._items if item.key in keys]
         callees = {item.key: [c for c in self._callees.get(item.key, ()) if c in keys]
                    for item in items}  # fmt: skip
         return TierQueue(items, callees, matched=self._matched, passes=self._passes,
                          held=self._held, similarity=self._similarity,
-                         twins=self._twins)  # fmt: skip
+                         twins=self._twins, pass_first=True)  # fmt: skip
 
     def take(self, key: Key) -> None:
         self._flight.add(key)

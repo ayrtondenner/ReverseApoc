@@ -22,8 +22,11 @@ of this page.
 - `--allow-egress ARM` is the owner's opt-in for a non-Anthropic arm (D-11). See "Backends".
 - `--picks FILE` restricts the night to the functions FILE lists, through the same subset
   path a Fable trial uses (`TierQueue.only` on a signed tier, the matching pool candidates
-  without one). Each pick waits only on callees that are also picks. A pick that is not in
-  the queue, or is already matched, is refused before anything starts, and the refusal names
+  without one). Each pick waits only on callees that are also picks. On a signed tier the
+  subset queue orders by finished passes before the group (tier, member before hub), so every
+  pick gets pass N before any pick gets N+1 (owner ruling 2026-12-02: run 20261201-terra-256's
+  capped members came back while 48 hubs and later-tier picks never started). A pick that is
+  not in the queue, or is already matched, is refused before anything starts, and the refusal names
   every such pick. The file has one function per line, `<exe> 0x<8 hex digits>` (for example
   `ufo2p 0x0008A0E0`). A `#` starts a comment and blank lines are ignored. A line that does not
   parse, or a pick listed twice, is refused with its line number.
