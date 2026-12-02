@@ -677,6 +677,26 @@ def test_a_limit_relaunch_gets_a_fresh_attempt_dir(tmp_path):
     assert not (night.attempt_dir(1) / attempt.CHECK_LOG).exists()
 
 
+def test_a_held_attempt_dir_is_moved_aside_after_a_retry(tmp_path, monkeypatch):
+    """Run 20261201-terra-256 stopped on WinError 5 moving attempt-1 aside (a handle of the
+    LIMIT launch still open): the move is retried with a backoff before the night gives up."""
+    real = Path.rename
+    held = [2]
+
+    def rename(self, target):
+        if Path(target).name.endswith("-uncounted-1") and held[0]:
+            held[0] -= 1
+            raise PermissionError(13, "Access is denied", str(self))
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "rename", rename)
+    night = Night(tmp_path, sessions=[Sess("rate_limit", write=None), Sess()], gate_exits=[0])
+    report = night.run()
+    assert night.sleeps == [60, *driver.MOVE_ASIDE_RETRY_SECONDS[:2]]
+    assert report.sessions == 1
+    assert (night.attempt_dir(1).parent / "attempt-1-uncounted-1").is_dir()
+
+
 def test_limit_session_keeps_its_work(tmp_path):
     """06-17 review: a session the stream classifies LIMIT keeps its work: the gate runs on it
     as usual and a pass is a counted MATCHED, before the backoff."""

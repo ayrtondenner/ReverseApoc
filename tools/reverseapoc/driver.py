@@ -358,6 +358,11 @@ ARM_SKIP_LINE = "{label}: skipped {skipped}"
 # 261112-fdt: a usage limit mid-attempt on `arm` hands the same attempt to the row's arm `to`
 # (the one line of that LIMIT; ARM_WAIT_LINE is the line when no arm can take it).
 HANDOFF_LINE = "{label}: usage limit; arm {arm} pauses and passes this attempt to {to}"
+# Run 20261201-terra-256 stopped on WinError 5 moving an attempt directory aside: a handle of
+# the earlier launch was still open. The move is retried after each of these waits (about a
+# minute in all) before the night gives up (todo attempt-dir-held-open).
+MOVE_ASIDE_RETRY_SECONDS = (1, 2, 4, 8, 15, 30)
+MOVE_ASIDE_LINE = "{path}: held open; moving it aside again in {seconds} s"
 KIND_ATTEMPT, KIND_ABORT, KIND_RUN = "attempt", "abort", "run"
 STARTED, STOPPED, ENDED = "STARTED", "STOPPED", "ENDED"
 REFUSED = "REFUSED"  # a report only: the night did not start, so no run record is written
@@ -5002,8 +5007,22 @@ class _Night:
             k = 1
             while (aside := directory.with_name(f"{directory.name}-uncounted-{k}")).exists():
                 k += 1
-            directory.rename(aside)
+            self._move_aside(directory, aside)
         directory.mkdir(parents=True)
+
+    def _move_aside(self, directory: Path, aside: Path) -> None:
+        """Rename `directory` to `aside`; a PermissionError (WinError 5: a handle of the earlier
+        launch still open, run 20261201-terra-256) is retried after each MOVE_ASIDE_RETRY_SECONDS
+        wait, and the last one is raised."""
+        for seconds in (*MOVE_ASIDE_RETRY_SECONDS, None):
+            try:
+                directory.rename(aside)
+                return
+            except PermissionError:
+                if seconds is None:
+                    raise
+            self.deps.say(MOVE_ASIDE_LINE.format(path=directory, seconds=seconds))
+            self._nap(seconds)
 
     def _make_view(self, claim: _Claim) -> tuple[str, bool]:
         """D-24: build/driver/<run>/<exe>/<func>/attempt-<n>/view/ from HEAD, never the
