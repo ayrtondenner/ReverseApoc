@@ -443,6 +443,7 @@ class TierQueue:
                  twins: Twins | None = None, pass_first: bool = False) -> None:  # fmt: skip
         self._items = tuple(items)
         self._pass_first = pass_first
+        self._baseline: Passes | None = None  # `pass_first`: the passes at the first pick
         self._similarity = similarity
         self._twins = twins
         self._held = tuple(held)
@@ -466,6 +467,7 @@ class TierQueue:
     def use_passes(self, passes: Passes) -> None:
         """Read finished passes from `passes` from now on (the night's pass index)."""
         self._passes = passes
+        self._baseline = None
 
     def _done_once(self, key: Key) -> bool:
         return key in self._matched or self._passes.get(key, 0) > 0
@@ -493,11 +495,15 @@ class TierQueue:
 
     def _group(self, item: TierItem) -> tuple[int, ...]:
         """`_order`'s head: the group (tier, member before hub), aborted passes, finished passes;
-        with `pass_first`, aborted and finished passes, then the group (a fixed list's every
-        item gets its pass before any gets another, owner ruling 2026-12-02)."""
+        with `pass_first`, aborted passes and the passes finished since the queue's first pick
+        (`_baseline`), then the group (a fixed list's every item gets its pass before any gets
+        another, owner ruling 2026-12-02; passes of earlier nights never hold an item back)."""
         key = item.key
         if self._pass_first:
-            return self._aborts[key], self._passes.get(key, 0), item.tier, item.hub
+            if self._baseline is None:
+                self._baseline = dict(self._passes)
+            tonight = self._passes.get(key, 0) - self._baseline.get(key, 0)
+            return self._aborts[key], tonight, item.tier, item.hub
         return item.tier, item.hub, self._aborts[key], self._passes.get(key, 0)
 
     def next_item(self, claimed_units: Container[tuple[str, str]] = frozenset(), *,

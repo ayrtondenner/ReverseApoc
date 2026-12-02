@@ -997,18 +997,19 @@ def test_an_eligible_member_on_pass_2_comes_before_fresh_hubs_and_the_next_tier(
 def test_a_restricted_queue_gives_every_pick_its_pass_before_any_pick_a_second():
     """Owner ruling 2026-12-02 (run 20261201-terra-256: capped members came back while 48 hubs
     and later-tier picks never started): on a fixed-list night (`only`, a --picks night) the
-    key is passes first, then (tier, member before hub). Member A has one finished pass, hub H
-    and Tier 2 member N are fresh: H, then N, then A; capped again, they come back in group
-    order."""
+    key is the passes finished since the queue's first pick, then (tier, member before hub).
+    Member A has five finished passes from earlier nights (run 20261202-terra-256b: counted
+    over every night, such rows never started), hub H and Tier 2 member N are fresh: A, H, N
+    get a pass each, then A, H, N again."""
     rows = [_member(TA), _member(TH, role=ROLE_HUB), _member(TE, items=(T2_ITEM,))]
-    passes = {(UFO2P, TA): 1}
+    passes = {(UFO2P, TA): 5}
     full = _tq(rows, mech=_mech(rows, tiers=(1, 2), signed=(1, 2)), passes=passes)
     q = full.only({(UFO2P, TA), (UFO2P, TH), (UFO2P, TE)})
-    assert full.next_item().pick.start == TA  # an open night keeps review I1's order
+    assert _serve(full, dict(passes), limit=2) == [TA, TA]  # an open night keeps review I1's
     first = q.next_item()
-    assert (first.pick.start, first.pass_n) == (TH, 1)
-    assert [i.pick.start for i in q.preview(10)] == [TH, TE, TA]
-    assert _serve(q, passes, limit=4) == [TH, TE, TA, TH]
+    assert (first.pick.start, first.pass_n) == (TA, 6)
+    assert [i.pick.start for i in q.preview(10)] == [TA, TH, TE]
+    assert _serve(q, passes, limit=6) == [TA, TH, TE, TA, TH, TE]
 
 
 def test_an_aborted_function_goes_behind_the_other_eligible_work_of_its_group():
