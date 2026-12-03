@@ -25,7 +25,6 @@ INCLUDE_ASM(func_00023720);
 INCLUDE_ASM(func_00023890);
 INCLUDE_ASM(func_00023940);
 INCLUDE_ASM(func_00023A40);
-INCLUDE_ASM(func_00023AA0);
 
 int rand(void);
 
@@ -109,6 +108,61 @@ struct unk_000C {
 }; /* size: 0x0C */
 
 extern struct unk_0012 D_002B2852[];
+struct unk_0030 {
+    /* 0x00 */ u8 pad_00[2];
+    /* 0x02 */ s8 byte_02;
+    /* 0x03 */ u8 pad_03[0x2D];
+}; /* size: 0x30 */
+struct unk_000A {
+    /* 0x00 */ u8 byte_00;
+    /* 0x01 */ u8 pad_01[9];
+}; /* size: 0x0A */
+struct unk_02BE {
+    /* 0x000 */ u8 pad_000[0x45];
+    /* 0x045 */ u8 byte_045;
+    /* 0x046 */ u8 pad_046[2];
+    /* 0x048 */ s16 word_048;
+    /* 0x04A */ u8 pad_04A[0x60];
+    /* 0x0AA */ s16 word_0AA;
+    /* 0x0AC */ s16 word_0AC;
+    /* 0x0AE */ s16 word_0AE;
+    /* 0x0B0 */ u8 pad_0B0[0x20C];
+    /* 0x2BC */ u8 byte_2BC;
+    /* 0x2BD */ u8 byte_2BD;
+}; /* size: 0x2BE */
+extern struct unk_0030 D_000EA2BE[];
+extern struct unk_000A D_002B2581[];
+void func_00062F50(int, int, int, int);
+
+/* The return value is not used by the listing. */
+void func_00023AA0(struct unk_02BE *p)
+{
+    struct unk_0012 *entry;
+    struct unk_0030 *record;
+    if (p->byte_045 == 0) {
+        if (p->byte_2BC & 2) {
+            if (p->word_048 == -1) {
+                p->byte_2BC = 1;
+            } else {
+                record = &D_000EA2BE[p->word_048];
+                entry = &D_002B2852[record->byte_02];
+                if (D_002B2581[entry->index].byte_00 != 18) {
+                    p->byte_2BC = 1;
+                }
+            }
+            if (p->byte_2BC == 1 && p->byte_2BD != 0 && p->word_0AA != -1) {
+                func_00062F50(p->word_0AA, p->word_0AC, p->word_0AE, -1);
+                return;
+            }
+        } else if (p->word_048 != -1) {
+            record = &D_000EA2BE[p->word_048];
+            entry = &D_002B2852[record->byte_02];
+            if (D_002B2581[entry->index].byte_00 == 18) {
+                p->byte_2BC = 3;
+            }
+        }
+    }
+}
 extern struct unk_0010 D_002B2612[];
 extern struct unk_000C D_002B2E71[];
 
