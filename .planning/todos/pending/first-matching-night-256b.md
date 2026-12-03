@@ -109,3 +109,17 @@ The 20261125-256h picks ran on gpt-6.1-terra (Codex, 5 workers) instead of Haiku
   256-1023 B, 43 of 1 KB+, the hubs and tiers 2-4). Owner ruling 2026-12-02: a fixed-list queue
   (`TierQueue.only`) orders passes first. Follow-up run 20261202-terra-256b on those 48
   (`build/driver/20261202-terra-256b-picks.txt`).
+
+## Runs 20261202-terra-256b and 20261202-terra-nm256 (2026-12-02/03, Terra): first match at 256 B+
+
+- **20261202-terra-256b** (the 48 picks the first run never started): ENDED at max sessions, 60
+  sessions, 0 matched, 5 over the pack cap. Its --picks queue counted passes over every night, so
+  the 5 rows at 256-1023 B never started (fixed in 206017da).
+- **20261202-terra-nm256**: the near-miss rows of 256 B and up at 80% or more, by bytes left, not
+  tried since 2026-12-01 (49 of 50 fit): 127 sessions, **1 matched: tacp func_00023AA0, 272 B, best
+  84.00 before, attempt 1 (e276a718)**, 3 sweep hits parked (ufo2p func_0004A1E0 `-4r -ox -s -fpi`,
+  tacp func_0008F2F0 and func_0004DAA0 `-4r -oneatx -s -fpi`). STOPPED interrupted by the owner
+  while paused on the Codex 5-hour limit (5d94f1e0).
+- **Across the three Terra runs (278 sessions):** 1 exact at 256-1023 B, 8 sweep hits waiting on
+  `flags propose` and the owner's `flags approve`, 0 at 1 KB and up (43 rows of 1 KB+ tried once).
+  Spike 011's 2 of 5 at 256-1023 B is from fresh rows; these were rows earlier sessions failed.

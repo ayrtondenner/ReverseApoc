@@ -93,3 +93,13 @@ figure is one mixed-arm average.
   19:31): **about 3.3% of the window a session**.
 - A closing reading after the follow-up run 20261202-terra-256b goes here; then set
   quota.toml's Terra figure by size.
+- Later readings (S, owner pastes; T, logs), Terra alone at 256 B and up. The Codex week reset
+  early twice (new weeks from about 2026-12-02 09:00 and 2026-12-03 04:04), so each reading is
+  read against its own week:
+  - 2026-12-02 11:58: week 16% after the 36 sessions of 20261202-terra-256b's first window (1 KB+
+    rows): 0.44% a session; 5-hour 2.8%.
+  - 2026-12-02 16:30: week 30%, +14 over 24 sessions: 0.58%; 5-hour 89% over 24: 3.7%.
+  - 2026-12-03 08:04: week 16% after 29 sessions of the new week: 0.55%; 5-hour 3.4%.
+  - 2026-12-03 10:57: week 31%, window 5 held 32 sessions for 15 points: 0.47%; 5-hour 3.1%.
+  - Overall about **0.5% of the week and 3.3% of the 5-hour window a session** at 256 B and up
+    (vs quota.toml's 0.67 and 3.6 mixed). Update quota.toml's Terra figures to these, by size.
