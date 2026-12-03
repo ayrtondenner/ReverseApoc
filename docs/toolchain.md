@@ -152,7 +152,7 @@ Per-flag evidence for each EXE (D-08, D-09). "Proven (scan)" means a whole-binar
 | CPU target: `-4` vs `-5` (and `-3`) | `-4` | `-4` | `probe scan` "cpu": setcc_and 30 / 58, setcc_movzx 0 / 0, so not `-3`. "struct-copy sizes": 5-dword rep copies UFO2P 2 (`5+2`), TACP 6 (`5` x5, `5+1` x1), and no unrolled run of 5 or more `movsd` in either EXE. On the probe only a 5-dword copy (20-23 bytes) separates `-4` (rep) from `-5` (unrolled under every `-5r` option tried) | scan evidence: no `-5` evidence in either EXE. A module built at `-5` that copies no 5-dword struct would not show. Tied after the two Phase 5 leaf matches (neither copies a 5-dword struct); Phase 6 records the evidence of each pilot match |
 | Memory model: `-mf` | flat 32-bit | flat 32-bit | `probe scan` "memory model": 2 objects, both with the 32-bit flag | consistent with `-mf`, wcc386's 386 default; this is what the data shows, not a flag proof, so the rule does not write it |
 | Target: `-bt=dos` | DOS | DOS | DOS CLIB modules linked (`runtime.csv`); the NT-hosted compilers define `__NT__` without it | wrapper-owned: `uv run reverseapoc cc` always passes `-bt=dos` |
-| Optimization: `-o*` | not known yet | not known yet | the decisive idioms tie between `-4r -s` and `-4r -s -ox`; loop shapes are mixed (see Result) | candidate: the two Phase 5 leaf matches have no loop or branch for an `-o` set to change; settled by a match that holds under one `-o` set and not the other. Phase 6 records the evidence of each pilot match |
+| Optimization: `-o*` | per unit, not settled | per unit, not settled | 54 approved per-unit rules: 36 `-oneatx`, 13 `-ox`, 5 `-ot`; no single set of the five swept reproduces every one of them (see [What the per-unit `-o` rules say](#what-the-per-unit--o-rules-say)) | open: the studio's real set is probably not one of our five cells; the next experiments are listed in that section |
 | Structure packing: `-zp*` | not known yet | not known yet | field offsets of structs used by matched code | candidate: the two Phase 5 leaf matches touch no struct field. Phase 6 records the evidence of each pilot match |
 | One segment per function: `-zm` | not known yet | not known yet | padding and order between functions in the code object | candidate: the two Phase 5 leaf matches compare one function per object. Phase 6 records the evidence of each pilot match |
 | FP scheduling: `-fp3`/`-fp5` | not known yet | not known yet | `fxch` placement in x87 code | candidate: the two Phase 5 leaf matches have no x87 code. Phase 6 records the evidence of each pilot match |
@@ -179,9 +179,25 @@ References from other Watcom games, not evidence for ours:
 
 | Project | Compiler | Flags |
 |---|---|---|
-| KKND | patched OW `wcc386` (10.0/10.0a target) | `-s -of+ -5r -omiler -zm -zp1` |
-| Theme Hospital | `wpp386` 10.6 | `-s -ot -d2 -zm` |
+| KKND | patched OW `wcc386` (10.0/10.0a target) | `-s -of+ -5r -omilert -zm -zp1` (one global set since commit 1feced5; `-omiler` before it) |
+| Theme Hospital | `wpp386` 10.6 | game: `-s -ot -d2 -zm`, in that order; libraries per glob (`-d2 -otx`, `-oneatx`, `-oxat -4`, `-ox -ms -r`) |
 | NHL95PC | 10.0 GA | `-5r -fpi -zp1` |
+
+How the two projects settled their `-o` sets (read 2026-12-03 from their repositories; quotes are theirs):
+
+- **KKND** ([COMPILER_ANALYSIS.md](https://github.com/Wyrelade/KKND-Decomp/blob/main/COMPILER_ANALYSIS.md), [DECOMPILATION_LEARNINGS.md](https://github.com/Wyrelade/KKND-Decomp/blob/main/DECOMPILATION_LEARNINGS.md), [configs/DOS/cflags.txt](https://github.com/Wyrelade/KKND-Decomp/blob/main/configs/DOS/cflags.txt)).
+  - **Grid, then probe score.** A grid of `-3r`..`-6r` by eleven `-o` sets gave `-ox` first. On a probe set of struct and field functions, `-ox` matched 10 of 14 and `-omiler` 13 of 14.
+  - **Letters one at a time.** `-ob` was dropped because Open Watcom's branch prediction moves an `if` body behind the epilogue and retail never does: "`-omiler` (everything in `-ox` except `b`) matches all three and keeps every earlier match". Leaving out one letter at a time showed that "`-or` is the one letter that is required".
+  - **Overrides folded into the global set.** They had 28 per-file overrides. "`-omiler` builds everything in EAX first", and the overrides fixed argument set-up order. Adding `t` to the global set did the same, "every earlier match still builds OK and the 28 per-file overrides were removed". A letter is adopted only if no earlier match is lost.
+  - **Patch, not flags.** Idioms that no letter changes (loop-entry jump threading, jump tables through `cs:`, switch costs, register order) went into their compiler patch.
+- **Theme Hospital** ([theme-hospital-decomp](https://github.com/matteo-pacini/theme-hospital-decomp): README, docs/MATCHING.md, config/cflags.txt).
+  - **Flag order matters.** `-d2` (full debug info) turns optimisation off (`-od` gives identical code) and keeps dead loads, such as the value of a discarded `i++`, that the original has. Their sweeps only appended options after `-d2` and found nothing for register choice. Putting `-ot` before `-d2` keeps the "optimise for time" preference, which decides register allocation. Game matches went from 585 to 1112 functions (commit f2ac3c55). Their cflags.txt: "must come first: -d2 turns optimisation off but keeps the 'optimise for time' preference".
+  - **Letter order within one `-o` does not matter.** MATCHING.md: "letter order never matters".
+  - **Per-glob rules, each with a reason.** Every library glob has its own `-o` set and a comment naming the byte-level reason. Game code stays at `-ot -d2`: "every `-o` set scores far worse there".
+  - **Byte signals they used.** Dead loads mean `-d2`/`-od`. A kept `ebp` frame means `-of`. A global cached in a register means `-oa`. Unscheduled immediates mean no `-or`. Loop alignment padding means `-4`, not `-5`. `-oe=N` limits come from inlining behaviour.
+  - **Version.** Their optimised demo build matches 10.5, 10.5a and 10.6 with `-s -oneatx` in 9 of 10 functions and 11.0 in 2, which puts the game compiler in the 10.5 to 10.6 range.
+
+What this means for us is in [What the per-unit `-o` rules say](#what-the-per-unit--o-rules-say).
 
 For scratches, start from the default rule above and work through [Fallbacks and candidates](#fallbacks-and-candidates) below.
 
@@ -242,6 +258,36 @@ The evidence is `build/gate/07-evidence/29-*.log`, `29-batch-summary.txt` and `b
 
 Plan 07-33 printed the evidence with `flags default --rule "wcc386@10.6 -4r -oneatx -s -fpi" --evidence`. It found four agreeing functions, but only func_00026FF0 (branch) and func_0006FC00 (64 bytes) qualify, and they come from just two EXE regions, so the bar is not met. The `*` default `wcc386@10.6 -4r -s -fpi` was kept by owner ruling 2026-10-31 for Phase 7 (D-14, D-33).
 
+### What the per-unit `-o` rules say
+
+State on 2026-12-03 (GitHub main 206017da): `config/cflags-proposals.toml` holds 96 proposals, 54 landed, 29 failed their re-gate and 13 still proposed. `config/cflags.txt` holds the 54 landed ones as per-unit rules beside the `*` default. Every landed rule is `wcc386@10.6 -4r <o-set> -s -fpi`, and they differ only in the `-o` set: 36 `-oneatx`, 13 `-ox`, 5 `-ot`. No proposal, landed or not, carries any flag outside `-4r`/`-5r`, the `-o` set, `-s` and `-fpi`. The second-stage letters (`-zp*`, `-zm`, `-fp3`/`-fp5`, single `-o` letters) have produced no rule. Each proposal's `alternatives` field lists the other sweep cells that also reached 100.0. The counts below come from that field, counted by a read-only scratch script (not committed).
+
+| Landed `-o` set | Count | Alternatives recorded | Also hits under `-4r -oneatx` (10.6) |
+|---|---:|---|---|
+| `-oneatx` | 36 | 20 (sweep) | the rule itself; in those 20, no other `-o` set hits |
+| `-ox` | 13 | 11 (sweep); F-0093 and F-0096 came from batches and record none | all 11 with alternatives |
+| `-ot` | 5 | 5 (sweep) | 4 of 5; **F-0009** (TACP func_000443F0, unit u_000443f0) hits only under `-ot` |
+
+What follows from it:
+
+- **The rules overstate the variety.** 15 of the 16 `-ox`/`-ot` landings with recorded alternatives also match under `-oneatx`. The sweep picks the first cell that hits, so the rule names `-ox` or `-ot` where `-oneatx` would do too. 51 of the 54 landed functions are consistent with `-4r -oneatx`. For F-0093 and F-0096 it is unknown.
+- **Still, none of our five cells covers every function.** At least 20 functions hit only under `-oneatx` and F-0009 hits only under `-ot`. If the studio built the game code with one set, as KKND turned out to be built, that set is not one of none, `-ox`, `-os`, `-ot` and `-oneatx`. It would contain what `-oneatx` needs for the 20 and lack whatever breaks F-0009 (the letters `-oneatx` adds to `-ot` are `n`, `e`, `a` and `x`). It may also need letters our cells never vary.
+- **Version and CPU stay tied.** Wherever alternatives were recorded, the same `-o` set also hits under 10.5 (36 of 36) and, in 10 of them, under 11.0 (not every sweep ran 11.0 cells). 15 landings also hit at `-5r` with the same version and `-o` set. No landed rule separates 10.6 from 10.5. Only F-0072 asked for `-5r` (`-5r -oneatx`), and it failed its re-gate.
+
+What would settle it (none of this has run yet):
+
+1. **Ablate letters on F-0009 and on a few of the 20 `-oneatx`-only functions.** Try `-oneatx` minus one letter at a time (`-oeatx`, `-onatx`, `-onetx`, `-oneat`), and `-ot` plus one letter at a time, under `judge --cell`. The set that keeps all of them, if one exists, is the candidate global set. This is KKND's method: adopt a letter only when no earlier match is lost, and find the required letters by leaving each one out.
+2. **Re-judge every landed unit under the candidate set**, as KKND did before removing its 28 per-file overrides. Fold rules into the `*` default only under D-33 and by owner ruling.
+3. **Try letters and orders our cells never vary.** These are `-ol+`, `-oe=N` levels, `-oc`, `-ob`, `-oh` and `-ok`, and `-d1`/`-d2` placed *after* the `-o` set. Theme Hospital found that `-d2` turns optimisation off while keeping the `-o` time preference, and that only the order `-ot -d2` reproduced their register choice. Our sweep has never passed a `-d` flag, so we do not know whether the same holds for wcc386. The stage-2 sweep only swaps or adds single `-o` letters on the best cell, so it cannot find an order effect either.
+4. **Keep the version question separate.** No `-o` experiment above separates 10.6 from 10.5. That still needs a function whose 10.5 and 10.6 cells differ.
+
+Open flag questions besides `-o`, in the order we would look at them. They are still candidates in [Fallbacks and candidates](#fallbacks-and-candidates); none is proven:
+
+- **`-s` and the `__CHK` functions.** 40 (UFO2P) and 32 (TACP) functions carry stack checks in two address blocks, and none is matched yet. One per-glob rule without `-s` per block may cover them, or they may come from a separate build of those modules.
+- **`-zp*`.** KKND and NHL95PC use `-zp1`. KKND marks it a hypothesis with no code difference yet. Theme Hospital states 1-byte packing without saying how it was established.
+- **`-4` vs `-5`.** Theme Hospital separates them by loop alignment padding (`-4` inserts it). We have only the 5-dword struct copy and func_0008A100's `-ot`/`-oneatx` difference.
+- **`-j` and `-zm`.** No matched function has separated either. Theme Hospital uses `-zm` and turns it off per file for a function that falls into its neighbour; KKND uses it for the 16-byte zero fill between functions.
+
 ### Fallbacks and candidates
 
 The owner accepted Phase 4 under D-08/D-10 on 2026-10-22 (override in `04-VERIFICATION.md`): the version and flags below are a preference order and a candidate list, not a proof. A match proves or drops an entry; record what each match proves in the Flags table above.
@@ -262,11 +308,11 @@ Candidate flags. Each axis lists the default-rule value first; the alternatives 
 | Stack checks | `-s` | no `-s` (per function: the 40 UFO2P / 32 TACP `__CHK` functions) | a `push imm32; call __CHK` prologue in the original function |
 | FPU | `-fpi` | `-fpi87` (per module) | the object's default-library request (`emu387` vs `noemu387`); the code bytes are equal on the probe, and one `-fpi` object anywhere hides `-fpi87` neighbours (research A3) |
 | FP scheduling | none | `-fp3`, `-fp5` | `fxch` placement in matched x87 code |
-| Optimization | none | `-ox`; subsets `-ot`, `-os`, `-oneatx`; single letters `-od -of+ -or -oi -om -ol -on -op` (decomp.me's set); KKND used `-of+ -omiler`, Theme Hospital `-ot` | a function that matches under one `-o` set and not another. On the probe, `-ox` ties with no `-o` at `-4r`; `-os` at `-5r` emitted the `movzx` byte compare the game lacks (not probed at `-4r`); `-oneatx` removes both loop shapes |
+| Optimization | none | `-ox`; subsets `-ot`, `-os`, `-oneatx`; single letters `-od -of+ -or -oi -om -ol -on -op` (decomp.me's set); KKND used `-of+ -omiler`, now `-of+ -omilert`; Theme Hospital `-ot` before `-d2`; untried here: `-ol+`, `-oe=N`, `-oc`, `-ob`, `-oh`, `-ok` | a function that matches under one `-o` set and not another; the 54 per-unit rules so far are mostly ties with `-oneatx`, see [What the per-unit `-o` rules say](#what-the-per-unit--o-rules-say). On the probe, `-ox` ties with no `-o` at `-4r`; `-os` at `-5r` emitted the `movzx` byte compare the game lacks (not probed at `-4r`); `-oneatx` removes both loop shapes |
 | Structure packing | none (compiler default) | `-zp1`, `-zp2`, `-zp4`, `-zp8` (KKND and NHL95PC used `-zp1`) | field offsets of structs used by matched code |
 | One segment per function | off | `-zm` (KKND and Theme Hospital used it) | padding and order between functions in the code object |
 | Char signedness | none (unsigned `char`) | `-j` | sign- vs zero-extension of `char` loads in matched code |
-| Debug info | none | `-d1`, `-d2` (Theme Hospital used `-d2`) | untested whether either changes our code bytes |
+| Debug info | none | `-d1`, `-d2` (Theme Hospital used `-d2`, after `-ot`) | untested on our code. In Theme Hospital's `wpp386` 10.6, `-d2` turned optimisation off and kept dead loads, and an `-o` set placed before it still decided register choice, so flag order matters (see [What the per-unit `-o` rules say](#what-the-per-unit--o-rules-say)) |
 
 Ruled out by the Phase 4 scans, so not permuted unless new evidence appears: `-3` (no `movzx` byte compare), the stack calling convention `-3s`/`-4s`/`-5s` (0 3S-only runtime rows), `-fpc` (inline x87 via MATH387), and any memory model other than flat `-mf`.
 
