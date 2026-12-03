@@ -9,7 +9,6 @@
 
 INCLUDE_ASM(func_00048350);
 INCLUDE_ASM(func_00049A10);
-INCLUDE_ASM(func_00049B80);
 INCLUDE_ASM(func_00049C30);
 
 int func_00049B00(int a, int b, int c)
@@ -57,4 +56,36 @@ int func_00049B00(int a, int b, int c)
         }
     }
     return lo * 4 + (mid - lo) * 3 + (hi - mid) * 2;
+}
+
+extern s8 D_0010491F[];
+extern s8 D_000F471F[];
+u8 *func_0001EB80(int a, int b, int c);
+s16 func_00049E10(int a, int b, int c, int d);
+
+int func_00049B80(s16 a, s16 b, s16 c, s16 d)
+{
+    u8 *p;
+    int r;
+
+    p = func_0001EB80(a, b, c);
+    if (p[3] == 0) {
+        if (p[0] != 0) {
+            r = D_000F471F[p[0] * 0x56];
+        } else {
+            r = 4;
+        }
+    } else {
+        r = D_0010491F[p[3] * 0x56];
+        if (r <= 0 && p[0] != 0) {
+            r = D_000F471F[p[0] * 0x56];
+        }
+    }
+    if (r <= 0) {
+        r = 4;
+    }
+    if (d != -1) {
+        r += func_00049E10(a, b, c, d) / 2;
+    }
+    return r;
 }
