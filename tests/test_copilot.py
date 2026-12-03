@@ -773,6 +773,48 @@ def test_copilot_audit_passes_the_wrappers_help_forms_only():
         assert driver.copilot_command_strays([command]), command
 
 
+def test_copilotjson_spills_lists_the_sessions_announced_spills_only():
+    """The spill paths a result announced in the session's own form, for the shell-read shapes."""
+    elsewhere = "C:\\made-up\\" + SPILL.rsplit("\\", 1)[-1]
+    assert copilotjson.spills([_start(), *_spilled()]) == frozenset({SPILL})
+    assert copilotjson.spills([_start(), *_spilled(elsewhere)]) == frozenset()
+    assert copilotjson.spills([_start()]) == frozenset()
+
+
+def test_copilot_audit_passes_exact_read_only_shapes(tmp_path):
+    """Owner ruling 2026-12-03 (run 20261203-haiku-copilot stopped on Haiku's `Get-Date -Format
+    HH:mm:ss`, `Write-Output ok`, `Test-Path '<attempt dir>\\check-note.json'` and `Get-Content
+    -Raw "<its own spill>"`): these exact whole-part shapes are known. A path read must be one
+    quoted literal (no variable, subexpression, escape or wildcard), absolute, naming no `..`,
+    `orig` or `third_party` part, and inside the session's attempt dir or an announced spill of
+    its own. Anything else, a near miss of these shapes included, is still a stray."""
+    attempt = tmp_path / "attempt-1"
+    attempt.mkdir()
+    notes = attempt / "notes.md"
+    wrapper = session.COPILOT_WRAPPER
+    ok = ("Get-Date", "Get-Date -Format HH:mm:ss", "Get-Date -Format 'HH:mm:ss'",
+          "Write-Output ok", "Write-Output ready", f"Test-Path '{attempt / 'check-note.json'}'",
+          f'Test-Path "{attempt}"', f"Get-Content '{notes}'", f'Get-Content -Raw "{notes}"',
+          f'Get-Content -Raw "{SPILL}"', f"{wrapper} context; Get-Date")
+    for command in ok:
+        assert driver.copilot_command_strays([command], attempt_dir=attempt,
+                                             spills={SPILL}) == [], command  # fmt: skip
+    bad = ("Get-Date; Remove-Item x", "Get-Date -Format $(whoami)", "Get-Date -Date 1",
+           "Write-Output $env:USERPROFILE", "Write-Output (whoami)", "Write-Output a b",
+           "Write-Output", "Test-Path", f"Get-Content '{tmp_path / 'orig' / 'UFO2P.EXE'}'",
+           f"Get-Content '{attempt}/../other.txt'", f"Get-Content '{attempt / '*.md'}'",
+           f'Get-Content "{attempt}/$x"', f'Get-Content "{attempt}/`n"', "Get-Content notes.md",
+           "Get-Content 'notes.md'", f"Get-Content '{attempt / 'orig' / 'x'}'",
+           f"Get-Content -Path '{notes}'", f"Get-Content -Raw -Tail 5 '{notes}'",
+           f"Get-Content '{notes}' | Out-File x", f"Set-Content '{notes}' x",
+           f"Get-Content '{notes}\"", f"Test-Path '{attempt}' '{notes}'")
+    for command in bad:
+        assert driver.copilot_command_strays([command], attempt_dir=attempt,
+                                             spills={SPILL}), command  # fmt: skip
+    assert driver.copilot_command_strays([f'Get-Content -Raw "{SPILL}"'], attempt_dir=attempt)
+    assert driver.copilot_command_strays([f"Get-Content '{notes}'"])  # no attempt dir: unknown
+
+
 def test_copilotjson_a_file_tool_ignores_keys_no_cli_schema_has():
     """Nights 20261114-nearmiss7 and -lanesC3: create carried `file_path: "x"` and
     `description: "Create check-note.json"`, which the CLI drops; it wrote through `path`.

@@ -625,6 +625,15 @@ def _own_spill(path: str) -> bool:
             and _forward(folder) == _forward(str(SPILL_DIR)))  # fmt: skip
 
 
+def spills(events: Sequence[dict]) -> frozenset[str]:
+    """Every spill path a result of this session announced in the session's own form
+    (`_SPILLED`, `_own_spill`): the spills its shell-read shapes may name (owner ruling
+    2026-12-03)."""
+    return frozenset(m.group(1) for call in calls(events)
+                     for text in _texts(_mapping(call.complete).get("result"))
+                     for m in _SPILLED.finditer(text) if _own_spill(m.group(1)))  # fmt: skip
+
+
 def read_targets(events: Sequence[dict]) -> list[str]:
     """The path of every known view call that was not denied, in order, except a view of a
     spill an earlier result of this session announced (`_SPILLED`, `_own_spill`)."""

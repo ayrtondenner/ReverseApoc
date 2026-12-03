@@ -848,6 +848,14 @@ the owner has no other use for. This is the same scoped runtime exception as Cod
     result may be viewed at that exact path.
   - A powershell command may chain wrapper calls with `;` when every part is an exact wrapper
     form.
+  - Owner ruling 2026-12-03 (run 20261203-haiku-copilot stopped after 3 sessions on these): a
+    part may also be one of these exact read-only shapes: `Get-Date`, `Get-Date -Format <fmt>`
+    (letters, `:`, `.`, `_`, `-`, optionally quoted), `Write-Output <word>` (one plain word), and
+    `Test-Path`, `Get-Content` or `Get-Content -Raw` of one quoted literal path. That path has
+    no `$`, backtick, wildcard or shell separator, is absolute, names no `..`, `orig` or
+    `third_party` part, and resolves inside the session's attempt dir, or it is a spill an
+    earlier result of the session announced. Every other command, a near miss of these
+    included, is still a stray that stops the arm.
 
   The schema review of 2026-11-16 read every key of the five tools from 1.0.111's own package
   (the native `runtime.node` and `cli-main.js`). It added `forceReadLargeFiles`, a boolean that

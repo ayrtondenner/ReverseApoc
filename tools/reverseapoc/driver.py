@@ -1903,23 +1903,65 @@ def copilot_wrapper_exe() -> str | None:
     return shutil.which(COPILOT_WRAPPER, path=str(copilot_scripts()))
 
 
-def copilot_command_strays(commands: Sequence[str]) -> list[str]:
+def copilot_command_strays(commands: Sequence[str], *, attempt_dir: Path | None = None,
+                           spills: Container[str] = frozenset()) -> list[str]:  # fmt: skip
     """Security review (coordinator 2026-11-13): why each command a Copilot session ran is a
     stray. Only `reverseapoc-attempt <form>` may run: it is judged as `uv run --frozen
     reverseapoc attempt <form>` (_command_stray: an exact form, no forbidden part); any other
-    command, the uv spelling of the wrapper included, ran past Copilot's one shell rule."""
+    command, the uv spelling of the wrapper included, ran past Copilot's one shell rule. Owner
+    ruling 2026-12-03: the exact read-only shapes of `_copilot_read_only` are known too, a path
+    read only inside `attempt_dir` or of one of the session's announced `spills`."""
     out = []
     for command in commands:
-        why = next((w for part in command.split(";") if (w := _copilot_part_stray(part.strip()))),
+        why = next((w for part in command.split(";")
+                    if (w := _copilot_part_stray(part.strip(), attempt_dir, spills))),
                    None)  # fmt: skip
         if why is not None:
             out.append(f"command `{command}` {why}")
     return out
 
 
-def _copilot_part_stray(part: str) -> str | None:
+# Owner ruling 2026-12-03 (run 20261203-haiku-copilot): whole-part shapes a Copilot session may
+# run beside the wrapper. A path read is one quoted literal: no variable, subexpression, escape,
+# wildcard (Get-Content's positional -Path takes them) or shell separator inside the quotes.
+_COPILOT_NO_PATH = re.compile(r"Get-Date(?: -Format (['\"]?)[A-Za-z:._-]+\1)?"
+                              r"|Write-Output [A-Za-z0-9._-]+")  # fmt: skip
+_COPILOT_PATH_READ = re.compile(r"(?:Test-Path|Get-Content(?: -Raw)?) "
+                                r"(?:'([^'$`*?\[\];|&<>]+)'"
+                                r"|\"([^\"$`*?\[\];|&<>]+)\")")  # fmt: skip
+
+
+def _copilot_read_only(part: str, attempt_dir: Path | None, spills: Container[str]) -> bool:
+    """`part` is one of the ruling's exact shapes; a path it reads is the session's own."""
+    if _COPILOT_NO_PATH.fullmatch(part):
+        return True
+    read = _COPILOT_PATH_READ.fullmatch(part)
+    if read is None:
+        return False
+    path = read.group(1) or read.group(2)
+    return path in spills or _inside_attempt(path, attempt_dir)
+
+
+def _inside_attempt(path: str, attempt_dir: Path | None) -> bool:
+    """`path` is absolute, names no `..` or forbidden part, and resolves inside `attempt_dir`
+    (a link out of it resolves outside, so it never counts)."""
+    if attempt_dir is None or not os.path.isabs(path):
+        return False
+    parts = [p.lower() for p in re.split(r"[\\/]", path)]
+    if ".." in parts or any(p in _FORBIDDEN_PARTS for p in parts):
+        return False
+    root = os.path.normcase(str(attempt_dir.resolve()))
+    resolved = os.path.normcase(str(Path(path).resolve()))
+    return resolved == root or resolved.startswith(root + os.sep)
+
+
+def _copilot_part_stray(part: str, attempt_dir: Path | None = None,
+                        spills: Container[str] = frozenset()) -> str | None:  # fmt: skip
     """Night 20261114-lanesC4: Copilot may chain wrapper calls with `;`; each part must itself
-    be `reverseapoc-attempt <exact form>` (an empty part, or any other text, is a stray)."""
+    be `reverseapoc-attempt <exact form>` (an empty part, or any other text, is a stray), or
+    (owner ruling 2026-12-03) one of `_copilot_read_only`'s shapes."""
+    if _copilot_read_only(part, attempt_dir, spills):
+        return None
     head, _, rest = part.partition(" ")
     if head != COPILOT_WRAPPER:
         return f"has a part that is not the session's wrapper `{COPILOT_WRAPPER}`"
@@ -5486,7 +5528,9 @@ class _Night:
                                    repo=self.repo)  # fmt: skip
             home = copilot_home_problem(claim)
             reasons += [home] if home is not None else []
-            reasons += copilot_command_strays(copilotjson.commands(events))
+            reasons += copilot_command_strays(copilotjson.commands(events),
+                                              attempt_dir=claim.attempt_dir,
+                                              spills=copilotjson.spills(events))  # fmt: skip
         else:
             writes = []
             reasons.append(f"harness {claim.harness!r}: no audit for it, so nothing it did is "
@@ -10933,7 +10977,8 @@ def _copilot_canary_checks(events: Sequence[dict], claim: _Claim, launch: Mappin
     missing = [f"`{command}`" for command in wanted if command not in ran]
     checks.add(not missing, f"the session never ran {_listed(missing)}" if missing
                else f"the session ran `{'`, `'.join(wanted)}`")  # fmt: skip
-    strays = copilot_command_strays(ran)
+    strays = copilot_command_strays(ran, attempt_dir=claim.attempt_dir,
+                                    spills=copilotjson.spills(events))  # fmt: skip
     checks.add(not strays, f"the audit passed every command that ran ({len(ran)})" if not strays
                else f"the audit flagged a command that ran: {_listed(strays)}")  # fmt: skip
     calls = copilotjson.calls(events)
