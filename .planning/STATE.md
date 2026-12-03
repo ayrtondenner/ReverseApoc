@@ -6,10 +6,10 @@ current_phase: "07.2"
 current_phase_name: FNV-inspired matching pipeline
 status: executing
 stopped_at: Phase 07.2 context gathered
-last_updated: "2026-11-28T16:41:43.926Z"
+last_updated: "2026-12-03T14:56:30.171Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 07.2 execution started
-state_head: 514a3e0bb3026d4c75004ae0da0120068b244b9f
+state_head: 561f4b5c0432e33f37a06c769f415a6a839014cf
 progress:
   total_phases: 10
   completed_phases: 7
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-10-26)
 Phase: 07.2 (FNV-inspired matching pipeline) — EXECUTING
 Plan: 1 of 16
 Status: Executing Phase 07.2
-Last activity: 2026-11-28 - Completed quick task 261128-isn: more interpreters and code runners count as script runs during a drive (after 261128-f4x, drive-hook-gaps-3)
+Last activity: 2026-12-03 - Completed quick task 261203-gks: docs/toolchain.md per-unit -o rules analysis and KKND/Theme Hospital -o research
 
 Progress: [████████░░] 78%
 
@@ -167,6 +167,7 @@ None yet.
 | 261119-bhp | three-shapes stop rule at 256 B and up | 2026-11-19 | e4dbdcff | — | — |
 | 261128-f4x | drive-hook-gaps-3: close the drive guard gaps (quote-aware heredoc scanner with a certainty rule; image rmi/rm/prune refused; launcher judged by its program, every interpreter's script run refused under a live drive, owner ruling 2026-11-28; padded edit path trimmed, Unicode padding refused). Four parallel lanes in worktrees, reviewed and security-reviewed, fix rounds on main. | 2026-11-28 | 686deea4 | verified | [261128-f4x-drive-hook-gaps-3](./quick/261128-f4x-drive-hook-gaps-3/) |
 | 261128-isn | Drive guard: more interpreters (php, lua, Rscript, java, tclsh, zsh/dash/ksh/fish, awk on any call) and code runners (make, npm/npx/pnpm/yarn, go, dotnet, cargo, busybox) count as script runs; owner chose extend over allowlist (2026-11-28). | 2026-11-28 | 514a3e0b | verified | [261128-isn-extend-interpreter-list](./quick/261128-isn-extend-interpreter-list/) |
+| 261203-gks | Update docs/toolchain.md: per-unit -o rules analysis and KKND/Theme Hospital -o research | 2026-12-03 | 1e6769a2 | verified | [261203-gks-update-docs-toolchain-md-per-unit-o-rule](./quick/261203-gks-update-docs-toolchain-md-per-unit-o-rule/) |
 
 ### Roadmap Evolution
 
