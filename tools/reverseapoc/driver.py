@@ -1926,9 +1926,10 @@ def copilot_command_strays(commands: Sequence[str], *, attempt_dir: Path | None 
 # wildcard (Get-Content's positional -Path takes them) or shell separator inside the quotes.
 _COPILOT_NO_PATH = re.compile(r"Get-Date(?: -Format (['\"]?)[A-Za-z:._-]+\1)?"
                               r"|Write-Output [A-Za-z0-9._-]+")  # fmt: skip
-_COPILOT_PATH_READ = re.compile(r"(?:Test-Path|Get-Content(?: -Raw)?) "
-                                r"(?:'([^'$`*?\[\];|&<>]+)'"
-                                r"|\"([^\"$`*?\[\];|&<>]+)\")")  # fmt: skip
+_QUOTED_PATH = r"(?:'([^'$`*?\[\];|&<>]+)'|\"([^\"$`*?\[\];|&<>]+)\")"
+# Run 20261203-haiku-copilot2: `Get-Content "<spill>" -Raw`, the flag after the path, too.
+_COPILOT_PATH_READ = re.compile(rf"(?:Test-Path|Get-Content(?: -Raw)?) {_QUOTED_PATH}"
+                                rf"|Get-Content {_QUOTED_PATH} -Raw")  # fmt: skip
 
 
 def _copilot_read_only(part: str, attempt_dir: Path | None, spills: Container[str]) -> bool:
@@ -1938,7 +1939,7 @@ def _copilot_read_only(part: str, attempt_dir: Path | None, spills: Container[st
     read = _COPILOT_PATH_READ.fullmatch(part)
     if read is None:
         return False
-    path = read.group(1) or read.group(2)
+    path = next(group for group in read.groups() if group)
     return path in spills or _inside_attempt(path, attempt_dir)
 
 

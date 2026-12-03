@@ -851,7 +851,8 @@ the owner has no other use for. This is the same scoped runtime exception as Cod
   - Owner ruling 2026-12-03 (run 20261203-haiku-copilot stopped after 3 sessions on these): a
     part may also be one of these exact read-only shapes: `Get-Date`, `Get-Date -Format <fmt>`
     (letters, `:`, `.`, `_`, `-`, optionally quoted), `Write-Output <word>` (one plain word), and
-    `Test-Path`, `Get-Content` or `Get-Content -Raw` of one quoted literal path. That path has
+    `Test-Path`, `Get-Content` or `Get-Content -Raw` of one quoted literal path (`-Raw` may also
+    follow the path, as run 20261203-haiku-copilot2 showed). That path has
     no `$`, backtick, wildcard or shell separator, is absolute, names no `..`, `orig` or
     `third_party` part, and resolves inside the session's attempt dir, or it is a spill an
     earlier result of the session announced. Every other command, a near miss of these

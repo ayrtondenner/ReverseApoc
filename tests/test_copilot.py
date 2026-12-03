@@ -795,7 +795,8 @@ def test_copilot_audit_passes_exact_read_only_shapes(tmp_path):
     ok = ("Get-Date", "Get-Date -Format HH:mm:ss", "Get-Date -Format 'HH:mm:ss'",
           "Write-Output ok", "Write-Output ready", f"Test-Path '{attempt / 'check-note.json'}'",
           f'Test-Path "{attempt}"', f"Get-Content '{notes}'", f'Get-Content -Raw "{notes}"',
-          f'Get-Content -Raw "{SPILL}"', f"{wrapper} context; Get-Date")
+          f'Get-Content -Raw "{SPILL}"', f"{wrapper} context; Get-Date",
+          f'Get-Content "{SPILL}" -Raw', f"Get-Content '{notes}' -Raw")  # 20261203-haiku-copilot2
     for command in ok:
         assert driver.copilot_command_strays([command], attempt_dir=attempt,
                                              spills={SPILL}) == [], command  # fmt: skip
@@ -807,7 +808,9 @@ def test_copilot_audit_passes_exact_read_only_shapes(tmp_path):
            "Get-Content 'notes.md'", f"Get-Content '{attempt / 'orig' / 'x'}'",
            f"Get-Content -Path '{notes}'", f"Get-Content -Raw -Tail 5 '{notes}'",
            f"Get-Content '{notes}' | Out-File x", f"Set-Content '{notes}' x",
-           f"Get-Content '{notes}\"", f"Test-Path '{attempt}' '{notes}'")
+           f"Get-Content '{notes}\"", f"Test-Path '{attempt}' '{notes}'",
+           f"Get-Content -Raw '{notes}' -Raw", f"Test-Path '{notes}' -Raw",
+           f"Get-Content '{notes}' -Tail 5", f"Get-Content '{notes}'  -Raw")
     for command in bad:
         assert driver.copilot_command_strays([command], attempt_dir=attempt,
                                              spills={SPILL}), command  # fmt: skip
