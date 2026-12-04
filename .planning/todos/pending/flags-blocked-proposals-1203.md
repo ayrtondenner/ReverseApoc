@@ -68,3 +68,34 @@ The 15 sweep hits of the 2026-12-04 runs gave 9 new pieces of evidence, all on p
 in the queue. Their regate passed F-0074 and F-0109, which the owner approved and which landed
 (1dddb86f, d841007c); the other 7 regated stay blocked for the reasons above. Queue by status
 (`flags list`): 75 landed, 13 proposed, 40 failed.
+
+## Status (2026-12-04 evening): 28 landed, `flags adopt`, what is left
+
+Run 20261204-fable-opus's 50 sweep hits went through `flags propose` (8 new, F-0132 to F-0139)
+and container regates; the owner approved every proposal that regated. 28 landed in three
+rounds: 11 (F-0006, F-0099 to F-0110, F-0132, F-0133), 8 (F-0102, F-0105, F-0129, F-0130,
+F-0135, F-0137 to F-0139) and 9 repaired by hand (below). Queue after: 103 landed, 35 failed,
+1 proposed; UFO2P 186 and TACP 199 landed, SHA-1s unchanged.
+
+**Hand repairs.** New verb `flags adopt` (a0229384) pins a candidate merged by hand. Five agents
+merged 18 "does not compile / declare differently / cannot splice" candidates under
+build/flags/<id>/ (bodies verbatim from hits, declarations reconciled, compile-checked with
+`reverseapoc cc`); adopted and regated: F-0010, F-0020, F-0022, F-0027, F-0040, F-0042, F-0079,
+F-0107 and F-0112 landed; F-0021 and F-0098 regated to a broken committed sibling under
+`-oneatx` (debug_log_printf; func_0001F1F0) and move to the sibling group.
+
+**Left, by kind (owner rulings where marked):**
+- Already matched, nothing to land: F-0014, F-0019, F-0028, F-0030 (every function matched under
+  the base rule). Close them; the queue has no reject verb yet.
+- Needs a body rewrite and a new match: F-0034 (the committed C declares D_000F3DC6 an array, the
+  hit uses it as an s16), F-0114 (under `-ox` wcc386 merges the two functions' identical code,
+  which the original does not: likely a wrong unit boundary).
+- Owner call: F-0075 compiles only with a `#define` casting func_0004DAA0's argument, which
+  would land in committed source; or drop DAA0 from the proposal.
+- Lint: F-0134 (func_00030500) needs Watcom's `<stdlib.h>` for the abs() intrinsic under `-ox`;
+  the C89 lint runs clang `-nostdlibinc` and refuses it. Decide a compat declaration or a lint
+  allowance.
+- Batch proposal F-0047: `adopt` takes sweep proposals only.
+- The rule breaks a matched sibling (now 22, F-0021 and F-0098 included) or no rule fits the
+  unit (3): design pending, re-match the sibling under the new rule first, a unit split second.
+- F-0131 failed its first regate; F-0005's candidate changed (`flags propose` again).
