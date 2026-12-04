@@ -653,6 +653,84 @@ def test_rebuild_refusals(tmp_path, change, message):
     assert queue_of(repo).read_bytes() == before
 
 
+# `flags adopt` (owner ruling 2026-12-04): a candidate merged by hand, as the "merge them by
+# hand" failures ask, is pinned again and its re-gate reset; regate and approval still prove it.
+CONFLICT_A = (f'/* A */\n#include "apoc.h"\n\ntypedef int T_0008;\n\nint {F30}(int a)\n{{\n'
+              f"    return a + (int)sizeof(T_0008);\n}}\n\nINCLUDE_ASM({F50});\n")
+CONFLICT_B = (f'/* B */\n#include "apoc.h"\n\ntypedef short T_0008;\n\nINCLUDE_ASM({F30});\n\n'
+              f"int {F50}(int a)\n{{\n    return a + (int)sizeof(T_0008);\n}}\n")
+BY_HAND = (f'/* by hand */\n#include "apoc.h"\n\ntypedef int T_0008;\n\nint {F30}(int a)\n{{\n'
+           f"    return a + (int)sizeof(T_0008);\n}}\n\nint {F50}(int a)\n{{\n"
+           f"    return a + 2;\n}}\n")
+
+
+def _failed_by_conflict(repo: Path) -> flags.Proposal:
+    """F30 and F50 hit under cell 5 with T_0008 typedef'd two ways: the proposal fails."""
+    _decl_unit(repo, CONFLICT_A, CONFLICT_B)
+    flags.propose([RUN], repo=repo)
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.status, p.rule) == ("failed", "")
+    return p
+
+
+def test_adopt_pins_a_candidate_merged_by_hand(tmp_path):
+    """A proposal that failed on a name two hits declare differently gets its rule and
+    functions back from its evidence and the hand-merged candidate's sha256, status proposed and
+    no re-gate, so `flags regate` measures the C the owner's approval would land."""
+    repo = make_repo(tmp_path)
+    p = _failed_by_conflict(repo)
+    ref = make_repo(tmp_path / "ref")  # the same hits without the conflict: the rule to expect
+    _decl_unit(ref)
+    flags.propose([RUN], repo=ref)
+    (agreeing,) = flags.read_queue(queue_of(ref))
+    rule = agreeing.rule
+    (repo / p.candidate).write_text(BY_HAND, encoding="utf-8", newline="\n")
+    (q,) = flags.adopt(["F-0001"], repo=repo)
+    assert (q.status, q.rule, q.alternatives) == ("proposed", rule, agreeing.alternatives)
+    assert q.functions == (F30, F50) and q.evidence == p.evidence
+    assert q.candidate_sha256 == lf_sha256(BY_HAND)
+    assert (q.regate_exit, q.regate_variant, q.regate_log) == (flags.NOT_RUN, "empty", "")
+    assert "adopted by hand" in q.reason
+    assert flags.read_queue(queue_of(repo)) == [q]
+    assert (repo / p.candidate).read_text(encoding="utf-8") == BY_HAND
+
+
+def test_adopt_refuses_a_candidate_missing_a_function(tmp_path):
+    """Each function of the evidence must be defined in the candidate; a refusal writes nothing."""
+    repo = make_repo(tmp_path)
+    p = _failed_by_conflict(repo)
+    before = queue_of(repo).read_bytes()
+    with pytest.raises(flags.FlagsError, match=F50):
+        flags.adopt(["F-0001"], repo=repo)  # the candidate still marks F50 INCLUDE_ASM
+    assert queue_of(repo).read_bytes() == before and p.candidate
+
+
+@pytest.mark.parametrize(("change", "message"), [
+    (dict(status="landed"), "landed"),
+    (dict(source="owner"), "owner"),
+])  # fmt: skip
+def test_adopt_refusals(tmp_path, change, message):
+    """Only an open sweep proposal is adopted; an unknown id is refused; nothing is written."""
+    repo = make_repo(tmp_path)
+    p = _failed_by_conflict(repo)
+    (repo / p.candidate).write_text(BY_HAND, encoding="utf-8", newline="\n")
+    flags.write_queue(queue_of(repo), [dataclasses.replace(p, **change)])
+    before = queue_of(repo).read_bytes()
+    with pytest.raises(flags.FlagsError, match=message):
+        flags.adopt(["F-0001"], repo=repo)
+    with pytest.raises(flags.FlagsError, match="F-0002"):
+        flags.adopt(["F-0002"], repo=repo)
+    assert queue_of(repo).read_bytes() == before
+
+
+def test_cli_adopt(tmp_path, capsys):
+    repo = make_repo(tmp_path)
+    p = _failed_by_conflict(repo)
+    (repo / p.candidate).write_text(BY_HAND, encoding="utf-8", newline="\n")
+    assert cli_main(["flags", "adopt", "F-0001", "--repo", str(repo)]) == 0
+    assert "F-0001  proposed" in capsys.readouterr().out
+
+
 # Owner ruling 2026-11-24 (F-0013): a function's C is taken from its first hit whose
 # declarations agree with the committed unit's, else from its latest hit. F30 calls FA0, which
 # the committed unit defines as void(void); an old hit prototypes FA0 another way (E1062).

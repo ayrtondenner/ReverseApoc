@@ -831,6 +831,62 @@ def rebuild(ids: Sequence[str], *, repo: Path, queue: Path | None = None) -> tup
     return tuple(done)
 
 
+ADOPTED = "candidate adopted by hand (flags adopt)"
+
+
+def _adopted(repo: Path, ctx: _Context, p: Proposal, hits: Sequence[Hit]) -> Proposal:
+    """`p` with the hand-edited candidate pinned: functions and rules from its evidence (the
+    rules every hit shares, in the first hit's order), keeps and siblings read again, re-gate
+    reset. Refused when no rule is shared or the candidate lacks a function's definition."""
+    functions = tuple(dict.fromkeys(hit.function for hit in hits))
+    common = [spec for spec in hits[0].specs if all(spec in hit.specs for hit in hits)]
+    if not common:
+        raise FlagsError(f"{p.id}: no rule gives 100% for every function of its evidence")
+    path = repo / p.candidate
+    if not path.is_file():
+        raise FlagsError(f"{p.id}: the candidate {p.candidate} is missing")
+    text = path.read_bytes().decode("utf-8")
+    defined = contextpack.definitions(text)
+    missing = [name for name in functions if name not in defined]
+    if missing:
+        raise FlagsError(f"{p.id}: the candidate {p.candidate} does not define "
+                         f"{', '.join(missing)}")  # fmt: skip
+    return dataclasses.replace(
+        p, rule=common[0], alternatives=tuple(common[1:]), functions=functions,
+        base=ctx.base(p.exe, p.unit), keeps=ctx.keeps(p.exe, p.unit),
+        siblings=ctx.siblings(p.exe, p.unit, functions), candidate_sha256=lf_sha256(text),
+        status=PROPOSED, regate_exit=NOT_RUN, regate_variant=EMPTY, regate_cflags_sha256="",
+        regate_log="", reason=ADOPTED, variant_sha256="", reverted=(),
+    )  # fmt: skip
+
+
+def adopt(ids: Sequence[str], *, repo: Path, queue: Path | None = None) -> tuple[Proposal, ...]:
+    """Pin each named open sweep proposal's candidate as it is now, after a hand merge (the
+    "merge them by hand" failures; owner ruling 2026-12-04), in order. Every proposal is
+    checked before anything is written; `flags regate` then measures that C."""
+    repo = Path(repo)
+    queue = Path(queue) if queue is not None else repo / QUEUE
+    proposals = read_queue(queue)
+    by_id = {p.id: p for p in proposals}
+    if len(set(ids)) != len(ids) or not ids:
+        raise FlagsError(f"name each proposal once: {' '.join(ids) or '(none)'}")
+    ctx = _Context(repo)
+    adopted = []
+    for pid in ids:
+        p = by_id.get(pid)
+        if p is None:
+            raise FlagsError(f"{pid} is not in the queue")
+        if p.status not in OPEN_STATUSES or p.source not in (SWEEP, SWEEP2) or not p.evidence:
+            raise FlagsError(f"{pid} is a {p.status} {p.source} proposal; only an open "
+                             f"({', '.join(OPEN_STATUSES)}) sweep proposal is adopted")  # fmt: skip
+        hits = [_evidence_hit(ctx, p, path) for path in p.evidence]
+        adopted.append((p, _adopted(repo, ctx, p, hits)))
+    for p, new in adopted:
+        proposals[proposals.index(p)] = new
+    write_queue(queue, proposals)
+    return tuple(new for _, new in adopted)
+
+
 # ---- propose from a batch: `flags propose --from-batch` (07-48c) ----
 
 _ADDRESS = re.compile(r"0x[0-9A-F]{8}")  # batch.cell_record's address form
