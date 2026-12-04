@@ -88,19 +88,21 @@ matched = 10
 sessions = 415
 rate_source = "near-miss lane, runs 20261114-opus-sonnet to 20261115-claude-push2"
 
-# The four Codex arms share one figure, mixed-arm and not isolated (2026-11-23, todo
-# quota-calibration-1119). Terra's isolated figures of 2026-11-16 were five_hour_percent = 1.35
-# (74 sessions filled one 5-hour window, 2026-11-13), week_percent = 0.25 (the week 84% to 53%
-# left over 123 sessions of run 20261116-week) and credits = 2.3; at 256 B and up Terra took
-# about 0.41% of the week a session (2026-11-18/19). Only Terra's credits were measured, so
-# only Terra keeps them.
+# Luna, Sol and Astra share one figure, mixed-arm and not isolated (2026-11-23, todo
+# quota-calibration-1119: 78 points of the Codex week over 117 sessions of the four arms, about
+# 0.67 a session; one 5-hour window held about 28 sessions, about 3.6%). Terra has its own
+# figure since 2026-12-04, measured alone at 256 B and up (below). Terra's earlier isolated
+# figures, for rows mostly under 256 B: five_hour_percent = 1.35 (74 sessions filled one 5-hour
+# window, 2026-11-13) and week_percent = 0.25 (the week 84% to 53% left over 123 sessions of run
+# 20261116-week); at 256 B and up about 0.41% of the week (2026-11-18/19). Only Terra's credits
+# were measured, so only Terra keeps them.
 [arms."gpt-6.1-terra"]
 plan = "chatgpt-plus"
-five_hour_percent = 3.6
-week_percent = 0.67
+five_hour_percent = 3.3
+week_percent = 0.5
 credits = 2.3
-source = "owner's meter (S) and the records (T), mixed-arm, not isolated: the Codex week readings cover Terra, Luna, Sol and Astra sessions together. Week: 78 points over 117 sessions, about 0.67 a session (run 20261120-codex2 84% to 37% left over 68; run 20261121-mix 37% to 21% over 21; run 20261123-codex 84% to 69% over 28). 5-hour: one window held about 28 sessions of run 20261123-codex (12:36-13:33, 8 workers), about 3.6% a session (read 2026-11-23). Past the week, Codex credits (Terra alone): 2,120 over 910 timed sessions, 2026-11-14 to 2026-11-16 (docs/model-comparison.md \"Plan credits per session\")"
-read = 2026-11-23
+source = "owner's meter (S) and the records (T), Terra alone at 256 B and up (no other Codex use): run 20261201-terra-256 took the week 12% to 43% over 58-64 sessions (about 0.5) and filled 5-hour windows at about 30 sessions (about 3.3%); later readings against their own weeks (the Codex week reset early on 2026-12-02 and 2026-12-03): 0.44, 0.58, 0.55 and 0.47% of the week and 2.8, 3.7, 3.4 and 3.1% of the window a session (runs 20261202-terra-256b and 20261202-terra-nm256; todo quota-calibration-1119). Under 256 B Terra took less (0.25% of the week, 2026-11-16). Past the week, Codex credits (Terra alone): 2,120 over 910 timed sessions, 2026-11-14 to 2026-11-16 (docs/model-comparison.md \"Plan credits per session\")"
+read = 2026-12-03
 matched = 18
 sessions = 978
 rate_source = "runs 20261114-cascade to 20261115-terra-credits (tier queue)"

@@ -123,3 +123,12 @@ The 20261125-256h picks ran on gpt-6.1-terra (Codex, 5 workers) instead of Haiku
 - **Across the three Terra runs (278 sessions):** 1 exact at 256-1023 B, 8 sweep hits waiting on
   `flags propose` and the owner's `flags approve`, 0 at 1 KB and up (43 rows of 1 KB+ tried once).
   Spike 011's 2 of 5 at 256-1023 B is from fresh rows; these were rows earlier sessions failed.
+
+## Closed 2026-12-04 (owner ruling)
+
+The question this todo held, a measured result at 256 B and up, has its first answer: run
+20261202-terra-nm256 matched tacp func_00023AA0 (272 B, best 84.00 before, attempt 1, e276a718),
+1 exact over 278 Terra sessions at 256 B and up on rows earlier sessions had failed. 1 KB and up
+stays at 0 (43 rows tried once). The owner closed the todo on 2026-12-04; later nights at this
+size report in docs/model-comparison.md, and the open tooling at this size lives in
+structure-first-large-functions and attempt-check-full-diff.

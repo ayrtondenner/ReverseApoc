@@ -95,8 +95,8 @@ def test_the_committed_table_loads_with_its_plans_named_in_config():
     assert table[HAIKU].per_session == {quota.WEEK: Decimal("0.01")}
     assert (table[HAIKU].matched, table[HAIKU].sessions) == (22, 312)
     assert table["claude-opus-5-5"].per_session == {quota.WEEK: Decimal("0.04")}
-    assert table[TERRA].per_session == {quota.FIVE_HOUR: Decimal("3.6"),
-                                        quota.WEEK: Decimal("0.67"),
+    assert table[TERRA].per_session == {quota.FIVE_HOUR: Decimal("3.3"),
+                                        quota.WEEK: Decimal("0.5"),
                                         quota.CREDITS: Decimal("2.3")}  # fmt: skip
     assert (table[TERRA].matched, table[TERRA].sessions) == (18, 978)
     assert table[GEMINI].per_session == {quota.WEEK: Decimal("15.0")}
@@ -208,11 +208,11 @@ def test_max_sessions_bounds_the_budget_and_says_so():
 
 
 def test_terra_takes_either_window():
-    """The mixed-arm Codex figures of 2026-11-23: 3.6% of the 5-hour window and 0.67% of the
-    week a session."""
+    """Terra alone at 256 B and up, 2026-12-01 to 2026-12-03: 3.3% of the 5-hour window and
+    0.5% of the week a session."""
     table = load_quota()
-    assert size(TERRA, parse_budget("100%5h"), table, max_sessions=None).sessions == 27
-    assert size(TERRA, parse_budget("10%week"), table, max_sessions=None).sessions == 14
+    assert size(TERRA, parse_budget("100%5h"), table, max_sessions=None).sessions == 30
+    assert size(TERRA, parse_budget("10%week"), table, max_sessions=None).sessions == 20
     # past the week: Codex credits, 2.3 a session (2,120 over 910 sessions, 2026-11-14 to 16)
     assert size(TERRA, parse_budget("500credits"), table, max_sessions=None).sessions == 217
 
@@ -320,7 +320,7 @@ def test_spent_reads_each_records_figure_in_the_budgets_unit():
     week = quota.spent(table[HAIKU], quota.WEEK, [_rec(9.6), _rec(19.2)], "r1")
     assert week.amount == Decimal("3") and "cost_usd at $9.6 a point" in week.how
     terra = quota.spent(table[TERRA], quota.FIVE_HOUR, [_rec(), _rec()], "r1")
-    assert terra.amount == Decimal("7.2") and terra.how == "2 at 3.6%5h per session"
+    assert terra.amount == Decimal("6.6") and terra.how == "2 at 3.3%5h per session"
     assert quota.spent(table[DEEPSEEK], quota.USD, [_rec(0.25)], "r1").amount == Decimal("0.25")
     assert quota.spent(table[COPILOT], quota.CREDITS, [], "r1") is None
 

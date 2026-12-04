@@ -103,3 +103,9 @@ figure is one mixed-arm average.
   - 2026-12-03 10:57: week 31%, window 5 held 32 sessions for 15 points: 0.47%; 5-hour 3.1%.
   - Overall about **0.5% of the week and 3.3% of the 5-hour window a session** at 256 B and up
     (vs quota.toml's 0.67 and 3.6 mixed). Update quota.toml's Terra figures to these, by size.
+
+## Terra done (2026-12-04)
+
+quota.toml's Terra entry now reads 0.5% of the week and 3.3% of the 5-hour window a session, from
+the readings above (Terra alone at 256 B and up), with docs/model-routing.md "Quota per session".
+Luna, Sol and Astra keep the mixed figure. Left: Fable 5.1 and Opus/Sonnet from a measured run.

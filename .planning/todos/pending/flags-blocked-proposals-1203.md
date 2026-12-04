@@ -61,3 +61,10 @@ for every function; func_000510D0 is exact under `-4r -oneatx -s -fpi` and a 10.
 the functions need different C, or the unit split is wrong.
 
 **Done when.** Each proposal is approved and landed, or closed with its reason in the queue.
+
+## Status (2026-12-04, after 20acbb5e)
+
+The 15 sweep hits of the 2026-12-04 runs gave 9 new pieces of evidence, all on proposals already
+in the queue. Their regate passed F-0074 and F-0109, which the owner approved and which landed
+(1dddb86f, d841007c); the other 7 regated stay blocked for the reasons above. Queue by status
+(`flags list`): 75 landed, 13 proposed, 40 failed.
