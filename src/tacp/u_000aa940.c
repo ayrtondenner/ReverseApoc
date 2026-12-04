@@ -9,8 +9,22 @@
 
 INCLUDE_ASM(func_000AA940);
 INCLUDE_ASM(func_000AB060);
-INCLUDE_ASM(func_000AB600);
 INCLUDE_ASM(func_000AB650);
+
+struct unk_00C0 {
+    /* 0x00 */ u8 pad_00[0xAA];
+    /* 0xAA */ s16 x;
+    /* 0xAC */ s16 y;
+    /* 0xAE */ u8 pad_AE[0x10];
+    /* 0xBE */ s16 be;
+}; /* size: 0xC0 */
+
+s16 func_0004C1D0(int a, int b, int c);
+
+int func_000AB600(struct unk_00C0 *p, int n)
+{
+    return p->be - (func_0004C1D0(p->x, p->y, (s16)n) + n * 40);
+}
 
 /* Returns a pointer to a byte array (a map tile) for (x, y, z). */
 u8 *func_0001EB80(short x, short y, short z);

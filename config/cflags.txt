@@ -130,3 +130,4 @@ src/ufo2p/u_00077f30.c  wcc386@10.6 -4r -ox -s -fpi  # F-0137 approved ayrtonden
 src/ufo2p/u_000b5020.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0138 approved ayrtondenner 2026-12-04
 src/ufo2p/u_000b58d0.c  wcc386@10.6 -4r -ox -s -fpi  # F-0139 approved ayrtondenner 2026-12-04
 src/tacp/u_0005b360.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0010 approved ayrtondenner 2026-12-04
+src/tacp/u_000aa940.c  wcc386@10.6 -4r -ot -s -fpi  # F-0020 approved ayrtondenner 2026-12-04
