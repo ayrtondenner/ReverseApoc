@@ -9,7 +9,25 @@
 
 INCLUDE_ASM(func_00051D00);
 INCLUDE_ASM(func_00051D40);
-INCLUDE_ASM(func_00051D80);
+void func_0008A1E0(void);
+void func_0005EDF0(void);
+void func_00051DA0(void);
+extern int D_000E12F8;
+
+/*
+ * The original ends with no ret: the last statement calls func_00051DA0, defined right
+ * after it, so wcc386 drops the call and the code runs into that function (07-45 idiom).
+ * The original's `mov edx, 1` before the second call reads as the store's value hoisted
+ * across a call that preserves edx; whether func_0005EDF0 also takes it as an argument is
+ * not decided by these bytes.
+ */
+void func_00051D80(void)
+{
+    func_0008A1E0();
+    func_0005EDF0();
+    D_000E12F8 = 1;
+    func_00051DA0();
+}
 
 void func_00051DA0(void)
 {
