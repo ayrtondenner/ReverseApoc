@@ -8,7 +8,6 @@
 #include "common.h"
 
 INCLUDE_ASM(func_00040E30);
-INCLUDE_ASM(func_000410C0);
 
 struct unk_049C {
     /* 0x000 */ u8 pad_000[0xAA];
@@ -22,6 +21,9 @@ extern int D_001ED374;
 extern int D_001ED378;
 
 short func_0004F190(int a, int b, int c, int d);
+int func_00021FD0(int a);
+void func_000408A0(int a);
+void func_000412D0(struct unk_049C *rec);
 
 int func_00041070(short index)
 {
@@ -42,4 +44,24 @@ int func_00041070(short index)
     y = (short)y;
     w = (short)x;
     return func_0004F190(w, y, v, d);
+}
+
+void func_000410C0(struct unk_049C *record)
+{
+    int index;
+    int i;
+
+    index = record - tacrec_table;
+    i = 0;
+    func_000412D0(record);
+    do {
+        if (index != i && func_00021FD0((short)i) != -1) {
+            func_000408A0((short)i);
+            if (func_00021FD0((short)index) == -1)
+                func_000412D0(record);
+        }
+        i++;
+    } while (i < 60);
+    if (func_00021FD0((short)index) == -1)
+        func_000412D0(record);
 }
