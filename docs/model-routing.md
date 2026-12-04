@@ -1017,7 +1017,12 @@ need not take one night each. Give `--arm NAME=WORKERS` once per arm. NAME is an
   target), the signed-in audit quarantines exactly that file without stopping and says so on
   the console. Any other unseen file in `checks/` is still a stray, and so is a leftover
   `.context.md.<hex>.tmp` or one under `view/build/attempt-cache/`: the ledger has no entry
-  that shows either write in flight. A
+  that shows either write in flight. A check cut off between appending its line to
+  `checks.jsonl` and ledgering the file (run 20261204-haiku-terra: a Terra session hit its
+  usage limit mid-check) leaves a log the ledger does not hold. The audit takes it as the
+  wrapper's when it is the ledgered `checks.jsonl` (or none) plus whole lines, each naming a
+  `checks/NNNN.json` the ledger holds with its current bytes (`vouch_check_log_tail`); any
+  other change to the log is still a stray. A
   session that stops the night with a D-08 STOP has its transcript copied to
   `build/driver/<run>/stop/<exe>__<function>__attempt-<n>.jsonl`, and the STOPPED detail
   names that path, the arm, the attempt and the stream's signals (api_retry error and status,

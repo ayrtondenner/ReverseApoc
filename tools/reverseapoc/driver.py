@@ -2219,6 +2219,40 @@ def check_leftovers(attempt_dir: Path, ledger: Mapping[str, str], *, diffs: bool
     return out
 
 
+def vouch_check_log_tail(attempt_dir: Path, ledger: Mapping[str, str]) -> dict[str, str]:
+    """Run 20261204-haiku-terra: the wrapper appends a check's line to checks.jsonl and then
+    ledgers the file (attempt._record), so a session cut off between the two (a usage limit
+    mid-check) leaves a log the ledger does not hold. `ledger` with checks.jsonl's current hash
+    when the file is the ledgered checks.jsonl (none: empty) plus whole lines, each naming
+    (`n`) a checks/NNNN.json the ledger holds with its current bytes; else `ledger` as is."""
+    out = dict(ledger)
+    path = attempt_dir / attempt.CHECK_LOG
+    data = None if _is_link(path) or not path.is_file() else _read(path)
+    if data is None:
+        return out
+    lines = data.splitlines(keepends=True)
+    known = ledger.get(attempt.CHECK_LOG)
+    ledgered = (0 if known is None else
+                next((k for k in range(len(lines)) if _sha256(b"".join(lines[:k])) == known),
+                     None))  # fmt: skip
+    if ledgered is None or ledgered == len(lines):
+        return out
+    if all(_wrapper_log_line(attempt_dir, raw, ledger) for raw in lines[ledgered:]):
+        out[attempt.CHECK_LOG] = _sha256(data) or ""
+    return out
+
+
+def _wrapper_log_line(attempt_dir: Path, raw: bytes, ledger: Mapping[str, str]) -> bool:
+    """A whole checks.jsonl line naming (`n`) a checks/NNNN.json the ledger holds as it is now."""
+    entry = streamjson.parse_line(raw) if raw.endswith(b"\n") else None
+    n = None if entry is None else entry.get("n")
+    if type(n) is not int or n < 1:
+        return False
+    rel = f"{attempt.CHECKS_DIR}/{n:04d}.json"
+    saved = attempt_dir / rel
+    return rel in ledger and not _is_link(saved) and _sha256(_read(saved)) == ledger[rel]
+
+
 def read_wrapper_ledger(path: Path) -> dict[str, str]:
     """The wrapper's ledger: each path's last sha256. A line that is not a {"path", "sha256"}
     object vouches for nothing; no file, no entries."""
@@ -5539,7 +5573,7 @@ class _Night:
         reasons += codex_write_strays(writes, attempt_dir=claim.attempt_dir, repo=self.repo,
                                       allowed=allowed)  # fmt: skip
         files = []
-        ledger = read_wrapper_ledger(claim.wrapper_ledger)
+        ledger = vouch_check_log_tail(claim.attempt_dir, read_wrapper_ledger(claim.wrapper_ledger))
         self._quarantine_leftovers(session, check_leftovers(
             claim.attempt_dir, ledger, diffs=claim.session != READABILITY))  # fmt: skip
         found = codex_inventory_strays(attempt_inventory(claim.attempt_dir),

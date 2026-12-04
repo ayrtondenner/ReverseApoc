@@ -578,6 +578,54 @@ def test_a_check_killed_saving_its_diff_leaves_a_leftover_and_nothing_else(tmp_p
     assert driver.check_leftovers(root, ledger, diffs=False) == [CHECK_LEFTOVER]
 
 
+def _sha_bytes(data: bytes) -> str:
+    import hashlib
+
+    return hashlib.sha256(data).hexdigest()
+
+
+def test_a_check_cut_off_before_ledgering_its_log_line_is_the_wrappers(tmp_path):
+    """Run 20261204-haiku-terra: a Terra session hit its usage limit mid-check, and the wrapper
+    appended check 5's line to checks.jsonl but was cut off before ledgering the new file (the
+    ledger held checks/0005.c, .json and .note.json, and checks.jsonl as its first 4 lines). The
+    file is the wrapper's when it is the ledgered prefix plus whole lines, each naming (`n`) a
+    checks/NNNN.json the ledger holds with its current bytes. Anything else stays a stray."""
+    root = tmp_path / "attempt-1"
+    (root / "checks").mkdir(parents=True)
+    lines = [(json.dumps({"exit": 1, "n": n}) + "\n").encode() for n in (1, 2, 3)]
+    log = root / "checks.jsonl"
+    for n in (1, 2, 3):
+        (root / f"checks/000{n}.json").write_bytes(b"{%d}" % n)
+    saved = {f"checks/000{n}.json": _sha_bytes((root / f"checks/000{n}.json").read_bytes())
+             for n in (1, 2, 3)}  # fmt: skip
+
+    def vouched(data: bytes, ledger: dict) -> bool:
+        log.write_bytes(data)
+        out = driver.vouch_check_log_tail(root, ledger)
+        return out.get("checks.jsonl") == _sha_bytes(data)
+
+    ledger = {**saved, "checks.jsonl": _sha_bytes(b"".join(lines[:2]))}
+    log.write_bytes(b"".join(lines))
+    assert driver.vouch_check_log_tail(root, ledger)["checks.jsonl"] == _sha_bytes(b"".join(lines))
+    strays = driver.codex_inventory_strays(driver.attempt_inventory(root), launch={},
+                                           ledger=driver.vouch_check_log_tail(root, ledger))
+    assert strays == []
+    first = {**saved}  # the very first check cut off: no checks.jsonl entry yet
+    assert vouched(lines[0], first)
+    assert vouched(b"".join(lines[:2]), {**saved, "checks.jsonl": _sha_bytes(lines[0])})
+    assert not vouched(b"".join(lines), {k: v for k, v in ledger.items()
+                                          if k != "checks/0003.json"})  # fmt: skip
+    assert not vouched(b"".join(lines), {**ledger, "checks/0003.json": _sha_bytes(b"other")})
+    assert not vouched(b"".join([b'{"exit": 0, "n": 1}\n', *lines[1:]]), ledger)  # prefix changed
+    assert not vouched(b"".join(lines)[:-1], ledger)  # the last line cut short
+    assert not vouched(b"".join([*lines[:2], b'{"exit": 1}\n']), ledger)
+    assert not vouched(b"".join([*lines[:2], b'{"exit": 1, "n": true}\n']), ledger)
+    assert not vouched(b"".join([*lines[:2], b"not json\n"]), ledger)
+    assert not vouched(b"".join(lines), {**saved, "checks.jsonl": _sha_bytes(b"unrelated")})
+    log.write_bytes(b"".join(lines[:2]))  # nothing extra: the ledger already holds the file
+    assert driver.vouch_check_log_tail(root, ledger) == ledger
+
+
 def test_audit_flags_a_write_outside_the_allowlist(tmp_path):
     """Every file_change path, relative to the attempt dir (Codex's --cd) or absolute, must pass
     the session's write allowlist; a path outside the checkout, a wrapper-owned file and any
