@@ -18,9 +18,55 @@ INCLUDE_ASM(func_000911E0);
 INCLUDE_ASM(func_00091450);
 INCLUDE_ASM(func_000915E0);
 INCLUDE_ASM(func_00091730);
-INCLUDE_ASM(func_00091A00);
 INCLUDE_ASM(func_00091A90);
 INCLUDE_ASM(func_00091AF0);
+
+struct unk_0008 {
+    /* 0x00 */ s16 field_00;
+    /* 0x02 */ s16 field_02;
+    /* 0x04 */ s16 field_04;
+    /* 0x06 */ u8 field_06;
+    /* 0x07 */ u8 pad_07;
+}; /* size: 0x08 */
+
+extern struct unk_0008 D_00144118[];
+
+s16 func_00091A00(s16 a, s16 b, s16 c, s16 d)
+{
+    s16 i;
+    s16 found;
+    struct unk_0008 *p;
+
+    i = 0;
+    found = 0;
+    p = D_00144118;
+    do {
+        if (p->field_06 == d && p->field_00 == a && p->field_02 == b) {
+            p->field_04 += c;
+            found = 1;
+            break;
+        }
+        p++;
+        i++;
+    } while (i < 256);
+    if (!found) {
+        i = 0;
+        p = D_00144118;
+        do {
+            if (p->field_06 == 0) {
+                p->field_00 = a;
+                p->field_02 = b;
+                p->field_06 = d;
+                p->field_04 = c;
+                found = 1;
+                break;
+            }
+            p++;
+            i++;
+        } while (i < 256);
+    }
+    return found;
+}
 
 struct unk_0024 {
     /* 0x00 */ u8 pad_00[0x20];
