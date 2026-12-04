@@ -8,7 +8,6 @@
 #include "common.h"
 
 INCLUDE_ASM(func_00076240);
-INCLUDE_ASM(func_00076370);
 INCLUDE_ASM(func_000764C0);
 INCLUDE_ASM(func_000768D0);
 INCLUDE_ASM(func_00076EF0);
@@ -45,6 +44,38 @@ s16 func_000763E0(struct unk_010C *a)
         }
     }
     return r;
+}
+
+extern char D_00160FD8[];
+extern short D_000F3DC6;
+extern short D_000F3DCA;
+
+/*
+ * Stores in D_000F3DCA the index (0..15) of the D_000D942E record whose id equals the id of
+ * the 630-byte D_00160FD8 record at index D_000F3DC6, else -1. One s16 holds the -1 sentinel
+ * and the loop's loaded id, and p is assigned before the sentinel: that order puts the -1 in
+ * ebx (eax holds the key, edx holds p) as the original does.
+ */
+void func_00076370(void)
+{
+    struct unk_02BE *p;
+    struct unk_010C *rec;
+    s16 id;
+    s16 i;
+
+    rec = (struct unk_010C *)(D_00160FD8 + D_000F3DC6 * 630);
+    p = D_000D942E;
+    id = -1;
+    D_000F3DCA = id;
+    if (rec->id != -1) {
+        for (i = 0; i < 16; i++, p++) {
+            id = p->id;
+            if (id == rec->id) {
+                D_000F3DCA = i;
+                return;
+            }
+        }
+    }
 }
 
 extern char *D_00182DEC;
