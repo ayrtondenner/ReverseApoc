@@ -10,7 +10,6 @@
 INCLUDE_ASM(func_00027A00);
 INCLUDE_ASM(func_00027AA0);
 INCLUDE_ASM(func_00027B60);
-INCLUDE_ASM(func_00027D30);
 INCLUDE_ASM(func_00027DF0);
 INCLUDE_ASM(func_00027FB0);
 INCLUDE_ASM(func_00028100);
@@ -30,3 +29,34 @@ INCLUDE_ASM(func_00028320);
 INCLUDE_ASM(func_000286A0);
 INCLUDE_ASM(func_00028AC0);
 INCLUDE_ASM(func_00028E20);
+
+extern unsigned char D_000E69CD[];
+extern unsigned char *D_00170EB0;
+extern short D_001A1154;
+
+short func_00027D30(unsigned char c)
+{
+    short result = 0;
+    short i;
+    unsigned char *p;
+    unsigned char *q;
+
+    if (c == 0xe1) c = 0x9e;
+    if (c < 0x20 || c >= 0xac) c = 0x23;
+    p = D_00170EB0 + (c - 0x20) * 24;
+    q = D_000E69CD;
+    for (i = 0; i < 12; i++) {
+        if (*q - *p > result) result = *q - *p;
+        p++;
+        q++;
+    }
+    D_001A1154 = 0;
+    q = D_000E69CD;
+    for (i = 0; i < 12; i++) {
+        *q = *p;
+        if (*q > D_001A1154) D_001A1154 = *q;
+        p++;
+        q++;
+    }
+    return result;
+}
