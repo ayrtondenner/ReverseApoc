@@ -8,7 +8,6 @@
 #include "common.h"
 
 INCLUDE_ASM(func_0002F250);
-INCLUDE_ASM(func_0002F3C0);
 
 struct unk_002E {
     /* 0x00 */ u8 pad_00[0x0C];
@@ -34,4 +33,22 @@ void func_0002F220(int a)
             p[-1].field_0C = 0;
         } while (p < D_00170E9C);
     }
+}
+
+int func_0002F3C0(char *p)
+{
+    int result;
+    float f;
+
+    if ((int)p != D_00170EA8)
+        *(float *)(p + 0x2a) = (float)**(int **)(p + 0x0c);
+    f = *(short *)(p + 0x1e) * *(float *)(p + 0x2a);
+    f = f / (*(int *)(p + 0x14) - *(int *)(p + 0x10));
+    if (*(signed char *)(p + 0x1d) == 1) {
+        result = (int)(*(int *)(*(char **)(p + 4) + 0x14) - *(short *)(p + 0x22) + f);
+    } else {
+        result = (int)(*(int *)(*(char **)p + 0x0c) - f);
+        result += ((*(int *)(*(char **)p + 0x14) - *(int *)(*(char **)p + 0x0c)) - (*(short *)(p + 0x26) - *(short *)(p + 0x22))) / 2;
+    }
+    return result;
 }
