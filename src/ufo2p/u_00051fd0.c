@@ -7,8 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_00051FD0);
-
 extern int D_000E12F0;
 extern short D_00183A80;
 extern short hover_info_changed;
@@ -27,4 +25,29 @@ void button_group_select_0(void)
     D_000E12F0 = 0;
     D_00183A80 = 1;
     hover_info_changed = 1;
+}
+
+extern int D_000E12F8;
+extern char D_000D230C[];
+
+short func_00088720(char *, char *, char *, char *, int, int);
+char *func_00063800(int, int);
+signed char func_000B7800(char *);
+void func_000B76F0(int);
+void func_0005EDF0(void);
+void confirm_flag_set(void);
+
+/* func_00051FD0: show a two-button prompt of four table strings, then reset the dialog state */
+void func_00051FD0(void)
+{
+    register int one;
+
+    if (func_00088720(func_00063800(0x29, 4), func_00063800(0x16, 0x4c),
+            func_00063800(0x26, 0xb), func_00063800(0x26, 0xc), 0x140, 0xf0)) {
+        confirm_flag_set();
+    }
+    one = 1;
+    func_000B76F0((signed char)func_000B7800(D_000D230C));
+    func_0005EDF0();
+    D_000E12F8 = one;
 }

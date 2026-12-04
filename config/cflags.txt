@@ -95,3 +95,4 @@ src/ufo2p/u_0002f220.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0117 approved ayrto
 src/ufo2p/u_0002fa60.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0118 approved ayrtondenner 2026-12-04
 src/ufo2p/u_00049a80.c  wcc386@10.6 -4r -ox -s -fpi  # F-0120 approved ayrtondenner 2026-12-04
 src/ufo2p/u_00051150.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0122 approved ayrtondenner 2026-12-04
+src/ufo2p/u_00051fd0.c  wcc386@10.6 -4r -ox -s -fpi  # F-0123 approved ayrtondenner 2026-12-04
