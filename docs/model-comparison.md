@@ -716,6 +716,56 @@ High effort cost about twice the base's recorded dollars for the same best perce
 S): the Claude weekly bar read 73% at 08:08 on 2026-11-25, before the four counted runs. It was not
 read after them, so no bar figure is derived for these runs.
 
+## Fable 5.1 and Opus 5.5 on the near-miss lane, spending out the week (2026-12-04)
+
+Run `20261204-fable-opus`: the owner asked to spend the rest of the Claude week (70% used at
+11:50, reset 16:00). One drive, two `--near-miss-arm` lanes sharing the near-miss queue at 60%
+and up (464 rows, by bytes left, each row once): `claude-fable-5-1=10` and `claude-opus-5-5=10`,
+`--attempts-1k 1`, budgets 24%week and 6%week, `--max-sessions 320`. Launched 12:36, sessions
+from 12:50, stopped by the owner with a console Ctrl-C at 17:15 (`STOPPED interrupted`, 4 h 28 min
+wall). It was planned as Fable on 256 B and up beside Opus on the lane; that was refused (76 of
+the 78 fresh rows of 256 B and up had packs over the 24,576-byte cap, and the driver refuses a
+near-miss lane beside `--picks`), so both arms shared the lane on the owner's go.
+
+| Arm | Sessions (T) | Matched | Partial | Gave up | Sweep hits | Cost (T) | Per session | Median session |
+|---|---|---|---|---|---|---|---|---|
+| Fable 5.1 | 68 | 2 | 56 | 10 | 21 | $248.47 | $3.65 | 1,570 s |
+| Opus 5.5 | 72 | 0 | 57 | 15 | 29 | $63.46 | $0.88 | 1,229 s |
+| Both | 140 (85 functions) | 2 | 113 | 25 | 50 | $311.93 | $2.23 | - |
+
+- **Matches:** ufo2p `func_00076370` (112 B, best 99.59 before, attempt 2, 4d2634ea) and tacp
+  `func_0001E660` (336 B, best 94.95 before, attempt 2, 8fd0a652), both Fable. The second is the
+  project's second exact match at 256 B and up (the first, Terra's tacp `func_00023AA0`, 272 B,
+  came after 278 Terra sessions at that size). After the run `ninja verify` and `gate --all`
+  read UFO2P 175 and TACP 178 landed, SHA-1s unchanged.
+- **Rate:** Fable 2 of 68 (2.9%) against Opus 0 of 72 on the same queue, rows interleaved by
+  bytes left; not a held pair, so no test is run on it. The 50 sweep hits (C exact under other
+  flags) went to `flags propose`: 8 new proposals (F-0132 to F-0139), the rest merged into open
+  ones.
+- **Throughput:** 140 sessions in about 4.4 h of sessions at 20 workers, about 32 an hour,
+  where 20 busy workers at these session lengths would finish about 50 (derived); why the rest
+  waited is not yet told apart (todo drive-worker-throughput).
+- **Meters (S, owner pastes; T, records split at the reset by session end time):**
+
+| Time | Weekly bar | Weekly Fable bar |
+|---|---|---|
+| 11:50 | 70% | 0% |
+| 12:40 (launch 12:36) | 71% | 0% |
+| 13:17 | 75% | 8% |
+| 14:03 | 80% | 16% |
+| 15:01 | 86% | 26% |
+| 15:27 | 90% | 33% |
+| about 15:45 | 91% | 35% |
+| 17:15 (new week from 16:00) | 8% | 13% |
+
+  Before the reset, sessions that ended cost $210.58 (Fable $164.72 over 48, Opus $45.86 over
+  52); after it $101.35 (Fable $83.75 over 20, Opus $17.60 over 20). The weekly bar moved 20 + 8 =
+  28 points for $311.93, about **$11.1 a point** with the orchestrator's own use inside (derived);
+  the driver's meter uses $9.6. Fable sessions move both bars: the Fable bar moved 35 + 13 = 48
+  points for $248.47, about **$5.2 a point**. So a Fable session takes about 0.33% of the week
+  and 0.7% of the Fable week, an Opus session about 0.08% of the week (quota.toml, 2026-12-04;
+  the earlier 0.18 and 0.04 under-counted both arms).
+
 ## Adding the next comparison
 
 1. Freeze a pick list once (`reverseapoc drive --dry-run --stratify A,B,C --write-picks

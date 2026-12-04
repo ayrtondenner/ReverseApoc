@@ -170,3 +170,11 @@ rule 2 of the final review):
 
 Next step: the measured night (Haiku at 8 and 10 workers, about 25 sessions each, against the
 2026-11-24 ladder table), on the owner's go.
+
+## Data from run 20261204-fable-opus (2026-12-04, 20 workers, Fable 10 + Opus 10)
+
+140 sessions in about 4.4 h of sessions (12:50 to 17:15), about 32 an hour, median session 1,570 s
+(Fable) and 1,229 s (Opus). Twenty workers at those lengths would finish about 50 an hour if all
+were busy, so about a third of the slots sat idle or waited (landing lock, per-unit claims,
+machine load: not yet told apart; the records' audit_wait, land_wait and launch_wait can tell).
+The measured Haiku night at 8 and 10 workers this todo waits on is still to run.

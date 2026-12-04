@@ -72,12 +72,12 @@ rate_source = "all recorded sessions to 2026-11-14 (near-miss lane 4 of 71 on 20
 
 [arms."claude-opus-5-5"]
 plan = "claude-ultra"
-week_percent = 0.04
-source = "owner's meter (S) and the sessions' own seven_day readings: 296 Opus and 415 Sonnet sessions moved the weekly bar 8% to 28% (orchestrator use included, so an upper bound), at Opus = 2 x Sonnet per session"
-read = 2026-11-15
+week_percent = 0.08
+source = "owner's meter (S) and the records (T), run 20261204-fable-opus (Fable 5.1 and Opus 5.5 side by side, the orchestrator's own use included): the weekly bar moved 71% to 91% before the 16:00 reset and 0% to 8% after, 28 points for $311.93 of the records' cost_usd, about $11.1 a point; Opus's $0.88 a session is 0.08% of the week. The earlier 0.04 (296 Opus and 415 Sonnet sessions, 8% to 28%, 2026-11-15, at Opus = 2 x Sonnet) under-counted by about half"
+read = 2026-12-04
 matched = 9
-sessions = 296
-rate_source = "runs 20261114-opus-sonnet to 20261115-claude-push2 (near-miss lane 8 of 255, tier queue 1 of 41)"
+sessions = 368
+rate_source = "runs 20261114-opus-sonnet to 20261115-claude-push2 (near-miss lane 8 of 255, tier queue 1 of 41) and run 20261204-fable-opus (near-miss lane at 60% and up, 0 of 72)"
 
 [arms."claude-sonnet-5-5"]
 plan = "claude-ultra"
@@ -166,9 +166,9 @@ rate_source = "runs 20261116-copilot2 to -fable-ab (near-miss lane and the Fable
 
 [arms."claude-fable-5-1"]
 plan = "claude-ultra"
-week_percent = 0.18
-source = "token math, run 20261116-fable-ab: $3.10 a session (133 sessions, $411.70 API-equivalent) at $17.73 a point of the week (296 Opus + 415 Sonnet sessions, $354.59, moved the bar 20 points); the bar itself was shared with another project"
-read = 2026-11-16
-matched = 2
-sessions = 133
-rate_source = "run 20261116-fable-ab, held, near-miss picks (Opus 1 of 157 on the same picks)"
+week_percent = 0.33
+source = "owner's meter (S) and the records (T), run 20261204-fable-opus (Fable 5.1 and Opus 5.5 side by side, the orchestrator's own use included): 28 points of the weekly bar for $311.93 of cost_usd, about $11.1 a point; Fable's $3.65 a session is 0.33% of the week. Fable sessions also move the plan's separate Weekly Fable bar, which this table does not model: 0% to 35% before the reset and 0% to 13% after for $248.47, about $5.2 a point, so about 0.7% of the Fable week a session. The earlier 0.18 was token math at $17.73 a point (run 20261116-fable-ab)"
+read = 2026-12-04
+matched = 4
+sessions = 201
+rate_source = "run 20261116-fable-ab, held, near-miss picks, 2 of 133 (Opus 1 of 157 on the same picks), and run 20261204-fable-opus, near-miss lane at 60% and up, 2 of 68"

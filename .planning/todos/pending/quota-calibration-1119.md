@@ -109,3 +109,14 @@ figure is one mixed-arm average.
 quota.toml's Terra entry now reads 0.5% of the week and 3.3% of the 5-hour window a session, from
 the readings above (Terra alone at 256 B and up), with docs/model-routing.md "Quota per session".
 Luna, Sol and Astra keep the mixed figure. Left: Fable 5.1 and Opus/Sonnet from a measured run.
+
+## Fable and Opus measured (run 20261204-fable-opus, 2026-12-04)
+
+Two arms side by side (Fable 5.1 68 sessions, Opus 5.5 72), the orchestrator's use included;
+readings and the split at the 16:00 reset in docs/model-comparison.md "Fable 5.1 and Opus 5.5 on
+the near-miss lane". The weekly bar moved 28 points for $311.93 of cost_usd (about $11.1 a point,
+against the meter's $9.6); the separate Weekly Fable bar moved 48 points for Fable's $248.47
+(about $5.2 a point). quota.toml now reads Fable 0.33%week (was 0.18) and Opus 0.08%week (was
+0.04). Left: Sonnet (still 0.02, from 2026-11-15), and whether `usd_per_week_point` moves from
+$9.6 to about $11 after one more clean reading. The Fable bar is a second plan meter that
+quota.toml does not model yet: a Fable budget can run out on it before the weekly one.

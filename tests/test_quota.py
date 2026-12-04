@@ -62,15 +62,16 @@ def test_sonnet_has_a_measured_quota_entry():
 
 
 def test_fable_has_a_measured_week_entry():
-    """Owner's Fable A/B of 2026-11-16 (quick 261101-b5f's pending comparison): Fable 5.1 at
-    0.18% of the Claude week a session, by token math ($3.10 a session at $17.73 a point; the
-    bar itself was shared with another project), so 25%week buys 138 sessions."""
+    """Run 20261204-fable-opus (todo quota-calibration-1119): Fable 5.1 at 0.33% of the Claude
+    week a session ($3.65 a session at the run's $11.1 a point of the owner's bar), so 25%week
+    buys 75 sessions; its rate is 4 of 201 (the 2026-11-16 A/B's 2 of 133 and this run's 2 of
+    68)."""
     entry = load_quota()["claude-fable-5-1"]
     assert entry.plan.name == "Claude Code Ultra" and not entry.estimate
-    assert entry.per_session == {quota.WEEK: Decimal("0.18")}
-    assert (entry.matched, entry.sessions) == (2, 133)
+    assert entry.per_session == {quota.WEEK: Decimal("0.33")}
+    assert (entry.matched, entry.sessions) == (4, 201)
     sizing = size("claude-fable-5-1", parse_budget("25%week"), load_quota(), max_sessions=None)
-    assert sizing.sessions == 138
+    assert sizing.sessions == 75
 
 
 def test_copilot_sonnet_has_a_measured_credit_entry():
@@ -94,7 +95,7 @@ def test_the_committed_table_loads_with_its_plans_named_in_config():
     assert table[HAIKU].plan.name == "Claude Code Ultra"
     assert table[HAIKU].per_session == {quota.WEEK: Decimal("0.01")}
     assert (table[HAIKU].matched, table[HAIKU].sessions) == (22, 312)
-    assert table["claude-opus-5-5"].per_session == {quota.WEEK: Decimal("0.04")}
+    assert table["claude-opus-5-5"].per_session == {quota.WEEK: Decimal("0.08")}
     assert table[TERRA].per_session == {quota.FIVE_HOUR: Decimal("3.3"),
                                         quota.WEEK: Decimal("0.5"),
                                         quota.CREDITS: Decimal("2.3")}  # fmt: skip
@@ -355,8 +356,8 @@ def test_a_budget_the_run_already_spent_is_refused():
 
 def test_a_week_spend_is_shown_and_left_to_a_ten_thousandth():
     """$3.10 of Opus cost_usd is 0.32291...%week at $9.6 a point: the line shows 0.3229%week
-    spent and 4.677%week left (rounded down, so the night never holds more than is left), and
-    the night's budget carries no 28-digit figure."""
+    spent and 4.677%week left (rounded down, so the night never holds more than is left), 58
+    Opus sessions at 0.08%week, and the night's budget carries no 28-digit figure."""
     table = load_quota()
     spent = quota.spent(table["claude-opus-5-5"], quota.WEEK, [_rec(3.10)], "r1")
     sizing = size("claude-opus-5-5", parse_budget("5%week"), table, max_sessions=None,
@@ -364,4 +365,4 @@ def test_a_week_spend_is_shown_and_left_to_a_ten_thousandth():
     assert sizing.left == Budget(Decimal("4.6770"), quota.WEEK)
     assert str(sizing.left) == "4.677%week"
     assert "0.3229%week spent earlier" in sizing.line() and "4.677%week left" in sizing.line()
-    assert sizing.sessions == 116
+    assert sizing.sessions == 58
