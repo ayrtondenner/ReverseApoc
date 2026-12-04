@@ -8,10 +8,48 @@
 #include "common.h"
 
 INCLUDE_ASM(func_0008E770);
-INCLUDE_ASM(func_0008F2F0);
 INCLUDE_ASM(func_0008F3F0);
 INCLUDE_ASM(func_0008F7F0);
 INCLUDE_ASM(func_0008FB80);
+
+struct unk_02B9 {
+    /* 0x000 */ s16 field_000;
+    /* 0x002 */ u8 pad_002[0x1e];
+    /* 0x020 */ s16 field_020;
+    /* 0x022 */ u8 pad_022[0x10];
+    /* 0x032 */ s16 field_032;
+    /* 0x034 */ s16 field_034;
+    /* 0x036 */ u8 pad_036[0xca];
+    /* 0x100 */ s16 field_100;
+    /* 0x102 */ u8 pad_102[0x1b6];
+    /* 0x2b8 */ u8 field_2b8;
+}; /* size: at least 0x2B9 */
+
+s16 func_000614C0(int, struct unk_02B9 *);
+void func_0009BCA0(struct unk_02B9 *, int *, int *);
+
+int func_0008F2F0(struct unk_02B9 *a, int mode)
+{
+    int x, y, result;
+
+    result = 1;
+    if (a->field_100 == 0 && (mode == 101 || mode == 102 || mode == 103 || mode == 106 || mode == 107 || mode == 110 || mode == 111))
+        result = 0;
+    if (a->field_2b8 == 0 && (mode == 101 || mode == 106 || mode == 107))
+        result = 0;
+    if (func_000614C0(a->field_032, a) == 0 && func_000614C0(a->field_034, a) == 0 && (mode == 108 || mode == 109))
+        result = 0;
+    func_0009BCA0(a, &x, &y);
+    if (x == -1 && x == y && mode == 110)
+        result = 0;
+    if ((x == 26 || x == -1) && (y == 26 || y == -1) && mode == 110)
+        result = 0;
+    if (a->field_020 == 27 && mode != 111)
+        result = 0;
+    if (a->field_000 == 11 && mode == 110)
+        result = 0;
+    return result;
+}
 
 struct unk_02BD {
     /* 0x000 */ u8 pad_000[0x224];
