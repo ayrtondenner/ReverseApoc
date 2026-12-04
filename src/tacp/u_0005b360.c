@@ -12,17 +12,41 @@ INCLUDE_ASM(func_0005B3A0);
 INCLUDE_ASM(func_0005B6D0);
 INCLUDE_ASM(func_0005B6E0);
 INCLUDE_ASM(func_0005C640);
-INCLUDE_ASM(func_0005CA10);
 INCLUDE_ASM(func_0005CA80);
 INCLUDE_ASM(func_0005CD00);
 INCLUDE_ASM(func_0005CDD0);
 
 struct unk_015E {
     /* 0x000 */ s16 id;
-    /* 0x002 */ u8 data[0x15C];
+    /* 0x002 */ u8 data[0x132];
+    /* 0x134 */ s16 timer;
+    /* 0x136 */ u8 pad_136[2];
+    /* 0x138 */ s16 flag;
+    /* 0x13A */ u8 pad_13A[0x24];
 }; /* size: 0x15E */
 
 extern struct unk_015E D_0012241C[];
+
+void func_0005CDD0(struct unk_015E *p);
+void func_0005CA80(void);
+
+void func_0005CA10(void)
+{
+    struct unk_015E *p;
+    s16 i;
+
+    for (i = 0, p = D_0012241C; i < 50; i++, p++) {
+        if (p->flag)
+            p->id = -1;
+        if (p->id != -1) {
+            if (p->timer < 1)
+                p->timer++;
+            else
+                func_0005CDD0(p);
+        }
+    }
+    func_0005CA80();
+}
 
 struct unk_015E *func_0005C9E0(void)
 {
