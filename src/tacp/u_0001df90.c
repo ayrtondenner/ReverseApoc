@@ -8,7 +8,6 @@
 #include "common.h"
 
 INCLUDE_ASM(func_0001E000);
-INCLUDE_ASM(func_0001E660);
 
 struct unk_049C {
     /* 0x00 */ char pad_00[0x20];
@@ -116,6 +115,62 @@ typedef struct {
     /* 0xBC */ short y;
     /* 0xBE */ short z;
 } Obj0001E7B0; /* size: 0xC0 at least */
+
+/*
+ * Sets the dirty rectangle D_000E4D74/76/78/7A (left, top, right, bottom) from a map
+ * object's screen position. The right and bottom bounds are the globals themselves,
+ * which the compiler keeps in registers from entry to exit (-oa).
+ * The return value is not used by the listing.
+ */
+void func_0001E660(Obj0001E7B0 *p)
+{
+    int x;
+    int y;
+    int z;
+
+    x = p->x - p->y;
+    y = (p->x + p->y) / 2;
+    z = p->z;
+    switch (p->type) {
+    case 5:
+        x -= 36;
+        y -= 54;
+        break;
+    case 10:
+    case 11:
+        x -= 48;
+        y -= 104;
+        break;
+    case 12:
+        x -= 84;
+        y -= 84;
+        break;
+    }
+    y += D_000E4D6E * 40;
+    D_000E4D74 = x - D_000E6BF8;
+    D_000E4D76 = y - D_000E6BFC - z;
+    switch (p->type) {
+    case 5:
+        D_000E4D78 = D_000E4D74 + 72;
+        D_000E4D7A = D_000E4D76 + 64;
+        break;
+    case 10:
+    case 11:
+        D_000E4D78 = D_000E4D74 + 96;
+        D_000E4D7A = D_000E4D76 + 124;
+        break;
+    case 12:
+        D_000E4D78 = D_000E4D74 + 168;
+        D_000E4D7A = D_000E4D76 + 126;
+        break;
+    }
+    if (D_000E4D74 < 0) D_000E4D74 = 0;
+    if (D_000E4D76 < 0) D_000E4D76 = 0;
+    if (D_000E4D78 > 640) D_000E4D78 = 640;
+    if (D_000E4D7A > 352) D_000E4D7A = 352;
+    if (D_000E4D78 < D_000E4D74) D_000E4D78 = D_000E4D74;
+    if (D_000E4D7A < D_000E4D76) D_000E4D7A = D_000E4D76;
+}
 
 void func_0001E7B0(Obj0001E7B0 *p, int *sx, int *sy)
 {
