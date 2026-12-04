@@ -106,3 +106,4 @@ src/tacp/u_0009f5f0.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0080 approved ayrton
 src/tacp/u_000a3460.c  wcc386@10.6 -4r -ox -s -fpi  # F-0081 approved ayrtondenner 2026-12-04
 src/ufo2p/u_0002f750.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0082 approved ayrtondenner 2026-12-04
 src/ufo2p/u_0002f7a0.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0083 approved ayrtondenner 2026-12-04
+src/ufo2p/u_0004c9f0.c  wcc386@10.6 -4r -ox -s -fpi  # F-0084 approved ayrtondenner 2026-12-04
