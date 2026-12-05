@@ -731,6 +731,54 @@ def test_cli_adopt(tmp_path, capsys):
     assert "F-0001  proposed" in capsys.readouterr().out
 
 
+# `flags reject` (owner ruling 2026-12-04): F-0014, F-0019, F-0028 and F-0030 proposed only
+# functions matched since under the base rule, so the owner closes them with a reason.
+def test_reject_closes_an_open_proposal_with_the_owners_reason(tmp_path):
+    """The proposal is rejected, its reason names who, when and why, nothing else changes, and
+    a rejected proposal is no longer open (a later hit opens a new one)."""
+    repo = make_repo(tmp_path)
+    p = _failed_by_conflict(repo)
+    (q,) = flags.reject(["F-0001"], "owner", "every function matched since", repo=repo,
+                        today="2026-12-04")  # fmt: skip
+    why = "rejected by owner on 2026-12-04: every function matched since"
+    assert q == dataclasses.replace(p, status="rejected", reason=why)
+    assert flags.read_queue(queue_of(repo)) == [q]
+    assert q.status not in flags.OPEN_STATUSES
+
+
+@pytest.mark.parametrize(("ids", "message"), [
+    (["F-0002"], "F-0002"),
+    (["F-0001", "F-0001"], "once"),
+])  # fmt: skip
+def test_reject_refusals_write_nothing(tmp_path, ids, message):
+    repo = make_repo(tmp_path)
+    _failed_by_conflict(repo)
+    before = queue_of(repo).read_bytes()
+    with pytest.raises(flags.FlagsError, match=message):
+        flags.reject(ids, "owner", "why", repo=repo)
+    assert queue_of(repo).read_bytes() == before
+
+
+def test_reject_refuses_a_closed_proposal_and_an_empty_reason(tmp_path):
+    repo = make_repo(tmp_path)
+    p = _failed_by_conflict(repo)
+    flags.write_queue(queue_of(repo), [dataclasses.replace(p, status="landed")])
+    before = queue_of(repo).read_bytes()
+    with pytest.raises(flags.FlagsError, match="landed"):
+        flags.reject(["F-0001"], "owner", "why", repo=repo)
+    with pytest.raises(flags.FlagsError, match="reason"):
+        flags.reject(["F-0001"], "owner", "  ", repo=repo)
+    assert queue_of(repo).read_bytes() == before
+
+
+def test_cli_reject(tmp_path, capsys):
+    repo = make_repo(tmp_path)
+    _failed_by_conflict(repo)
+    assert cli_main(["flags", "reject", "F-0001", "--by", "owner", "--reason", "matched since",
+                     "--repo", str(repo)]) == 0  # fmt: skip
+    assert "F-0001  rejected" in capsys.readouterr().out
+
+
 # Owner ruling 2026-11-24 (F-0013): a function's C is taken from its first hit whose
 # declarations agree with the committed unit's, else from its latest hit. F30 calls FA0, which
 # the committed unit defines as void(void); an old hit prototypes FA0 another way (E1062).

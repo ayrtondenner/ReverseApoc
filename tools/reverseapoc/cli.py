@@ -3041,6 +3041,12 @@ def _flags_approve(args: argparse.Namespace) -> int:
     return report.exit_code
 
 
+def _flags_reject(args: argparse.Namespace) -> int:
+    proposals = flags.reject(args.ids, args.by, args.reason, repo=args.repo)
+    print("\n".join(p.line() for p in proposals))
+    return 0
+
+
 def _flags_default(args: argparse.Namespace) -> int:
     report = flags.default(args.rule, args.by, repo=args.repo, evidence_only=args.evidence)
     print(report.format())
@@ -3071,7 +3077,16 @@ def _add_flags_owner_verbs(verbs: argparse._SubParsersAction) -> tuple:
     df.add_argument("--evidence", action="store_true",
                     help="print the D-33 bar's inputs and verdict; change nothing")
     df.set_defaults(flags_func=_flags_default)
-    return (ap, df)
+    rj = verbs.add_parser(
+        "reject",
+        help="OWNER ONLY: close open proposals with a reason (status rejected; the reason names "
+        "who, when and why); a later sweep hit opens a new proposal (host)",
+    )
+    rj.add_argument("ids", nargs="+", metavar="ID", help="e.g. F-0001")
+    rj.add_argument("--by", required=True, metavar="NAME", help="the rejecting owner's name")
+    rj.add_argument("--reason", required=True, help="why the proposals are closed")
+    rj.set_defaults(flags_func=_flags_reject)
+    return (ap, df, rj)
 
 
 # ---- stats: the research numbers from committed data (DEC-07, D-09, D-18; plan 07-37) ----

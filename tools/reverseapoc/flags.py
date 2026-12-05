@@ -887,6 +887,36 @@ def adopt(ids: Sequence[str], *, repo: Path, queue: Path | None = None) -> tuple
     return tuple(new for _, new in adopted)
 
 
+def reject(ids: Sequence[str], by: str, reason: str, *, repo: Path, today: str | None = None,
+           queue: Path | None = None) -> tuple[Proposal, ...]:  # fmt: skip
+    """The owner closes each named open proposal (owner ruling 2026-12-04): status rejected, the
+    reason naming who, when and why. Every proposal is checked before anything is written."""
+    repo = Path(repo)
+    queue = Path(queue) if queue is not None else repo / QUEUE
+    why = reason.strip()
+    if not why:
+        raise FlagsError("give a reason for the rejection")
+    proposals = read_queue(queue)
+    by_id = {p.id: p for p in proposals}
+    if len(set(ids)) != len(ids) or not ids:
+        raise FlagsError(f"name each proposal once: {' '.join(ids) or '(none)'}")
+    for pid in ids:
+        p = by_id.get(pid)
+        if p is None:
+            raise FlagsError(f"{pid} is not in the queue")
+        if p.status not in OPEN_STATUSES:
+            raise FlagsError(f"{pid} is {p.status}; only an open ({', '.join(OPEN_STATUSES)}) "
+                             "proposal is rejected")  # fmt: skip
+    stamp = f"rejected by {by} on {today or date.today().isoformat()}: {why}"
+    rejected = []
+    for pid in ids:
+        new = dataclasses.replace(by_id[pid], status=REJECTED, reason=stamp)
+        proposals[proposals.index(by_id[pid])] = new
+        rejected.append(new)
+    write_queue(queue, proposals)
+    return tuple(rejected)
+
+
 # ---- propose from a batch: `flags propose --from-batch` (07-48c) ----
 
 _ADDRESS = re.compile(r"0x[0-9A-F]{8}")  # batch.cell_record's address form
