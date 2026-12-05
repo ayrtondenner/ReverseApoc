@@ -86,7 +86,7 @@ F-0107 and F-0112 landed; F-0021 and F-0098 regated to a broken committed siblin
 
 **Left, by kind (owner rulings where marked):**
 - Already matched, nothing to land: F-0014, F-0019, F-0028, F-0030 (every function matched under
-  the base rule). Close them; the queue has no reject verb yet.
+  the base rule). Closed by the owner with the new `flags reject` (2026-12-04).
 - Needs a body rewrite and a new match: F-0034 (the committed C declares D_000F3DC6 an array, the
   hit uses it as an s16), F-0114 (under `-ox` wcc386 merges the two functions' identical code,
   which the original does not: likely a wrong unit boundary).
