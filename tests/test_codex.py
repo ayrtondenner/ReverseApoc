@@ -578,6 +578,29 @@ def test_a_check_killed_saving_its_diff_leaves_a_leftover_and_nothing_else(tmp_p
     assert driver.check_leftovers(root, ledger, diffs=False) == [CHECK_LEFTOVER]
 
 
+def test_a_context_or_cache_temp_file_stays_a_stray(tmp_path):
+    """Owner ruling 2026-11-24 (todo wrapper-temp-files-other): no ledger line precedes
+    cmd_context's or write_pack's write of context.md or cmd_asm's cache store, and context's
+    cache store follows a context.md line that a cache hit leaves too, so the ledger cannot
+    show any of these writes in flight. Their temp files are never leftovers, even with
+    context.md ledgered and no cache entry in the ledger: the inventory judges them strays."""
+    root = tmp_path / "attempt-1"
+    launch = _attempt_tree(root)
+    hex16 = "0123456789abcdef"
+    temps = (f".context.md.{hex16}.tmp", f"view/build/attempt-cache/.context.json.{hex16}.tmp",
+             f"view/build/attempt-cache/.asm.json.{hex16}.tmp",
+             f"view/build/attempt-cache/.asm.func_00001000.json.{hex16}.tmp")  # fmt: skip
+    (root / "context.md").write_text("pack\n", encoding="utf-8")
+    for rel in temps:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text("{", encoding="utf-8")
+    ledger = {"checks/0001.c": "x", "context.md": _sha(root / "context.md")}
+    assert driver.check_leftovers(root, ledger, diffs=True) == []
+    strays = dict(driver.codex_inventory_strays(driver.attempt_inventory(root), launch=launch,
+                                                ledger=ledger))  # fmt: skip
+    assert set(temps) <= set(strays)
+
+
 def _sha_bytes(data: bytes) -> str:
     import hashlib
 
