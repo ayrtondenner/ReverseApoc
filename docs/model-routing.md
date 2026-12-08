@@ -1302,6 +1302,15 @@ The Claude rows' per-session figures were not re-read on 2026-11-23: run 2026112
 and Opus together with the orchestrator, so it isolates neither. They need a single-arm run with
 no agents, read before and after.
 
+Fable 5.1 draws on two Claude bars: the weekly bar (`<p>%week`, 0.33 a session) and the plan's
+separate Weekly Fable bar (`<p>%fableweek`, 0.7 a session; quota.toml's `fable_week_percent`,
+since 2026-12-08). Give `drive --arm-budget` once per bar, for example
+`--arm-budget claude-fable-5-1=24%week --arm-budget claude-fable-5-1=40%fableweek`: the arm's cap
+is the fewer sessions (72 and 57, so 57), and the night's cost_usd meter holds the tighter budget.
+It reads `%week` at $9.6 a point, so a `%fableweek` budget is held converted at the plan's
+`usd_per_fable_week_point` ($5.2 a point): 40%fableweek is $208 of cost_usd, 21.6666%week. The
+arm stops at whichever bar is spent first. One budget per unit; the same unit twice is refused.
+
 Past the Codex limits, Codex keeps running on the account's credits (about 2.3 credits per
 Terra session, chatgpt.com/settings/usage; [model-comparison.md](model-comparison.md#plan-credits-per-session-codex-and-copilot-2026-11-14-to-2026-11-16)),
 and a full reset restores both the week and the window.

@@ -366,3 +366,83 @@ def test_a_week_spend_is_shown_and_left_to_a_ten_thousandth():
     assert str(sizing.left) == "4.677%week"
     assert "0.3229%week spent earlier" in sizing.line() and "4.677%week left" in sizing.line()
     assert sizing.sessions == 58
+
+
+# ---- the plan's Weekly Fable bar (todo quota-calibration-1119, 2026-12-08) ----
+
+FABLE = "claude-fable-5-1"
+
+
+@pytest.mark.parametrize(("text", "amount"), [("40%fableweek", "40"), ("0.7%fableweek", "0.7")])
+def test_parse_a_fable_week_budget(text, amount):
+    budget = parse_budget(text)
+    assert budget == Budget(Decimal(amount), quota.FABLE_WEEK)
+    assert str(budget) == text
+
+
+@pytest.mark.parametrize("text", ["0%fableweek", "101%fableweek", "5%fable"])
+def test_parse_a_fable_week_budget_refuses(text):
+    with pytest.raises(QuotaError) as exc:
+        parse_budget(text)
+    assert "%fableweek" in str(exc.value)
+
+
+def test_fable_has_a_fable_bar_figure_and_its_plan_a_fable_point():
+    """Run 20261204-fable-opus: Fable's $248.47 moved the separate Weekly Fable bar 48 points,
+    about $5.2 a point, so its $3.65 a session is about 0.7% of the Fable week: 40%fableweek
+    buys 57 sessions. Its %week figure is unchanged."""
+    table = load_quota()
+    entry = table[FABLE]
+    assert entry.fable_week == Decimal("0.7")
+    assert entry.plan.usd_per_fable_week_point == Decimal("5.2")
+    assert "$248.47" in entry.plan.fable_point_source
+    assert size(FABLE, parse_budget("40%fableweek"), table, max_sessions=None).sessions == 57
+    with pytest.raises(QuotaError, match="%fableweek"):
+        size(HAIKU, parse_budget("1%fableweek"), table, max_sessions=None)
+
+
+def test_spent_reads_the_fable_week_from_cost():
+    week = quota.spent(load_quota()[FABLE], quota.FABLE_WEEK, [_rec(5.2), _rec(10.4)], "r1")
+    assert week.amount == Decimal("3") and "cost_usd at $5.2 a point" in week.how
+
+
+def test_a_fable_week_budget_is_held_in_the_meters_week():
+    """The plan's cost_usd meter reads %week ($9.6 a point); 35%fableweek is $182 of cost_usd
+    ($5.2 a point), so the night holds it as 18.9583%week (rounded down), and the line says
+    so. A %week budget is held as given."""
+    table = load_quota()
+    sizing = size(FABLE, parse_budget("35%fableweek"), table, max_sessions=None)
+    assert sizing.held == Budget(Decimal("18.9583"), quota.WEEK)
+    line = sizing.line()
+    assert "35%fableweek as 18.9583%week" in line and "$5.2 a point" in line, line
+    assert "cap alone" not in line
+    week = size(FABLE, parse_budget("24%week"), table, max_sessions=None)
+    assert week.held == parse_budget("24%week")
+
+
+def test_an_arm_budgeted_on_both_bars_stops_at_the_first_spent():
+    """24%week (72 sessions) and 40%fableweek (57; held as 21.6666%week) on Fable: the cap is
+    the smaller, and the night's one budget for the arm is the tighter in the meter's unit;
+    other arms keep their one budget and cap."""
+    table = load_quota()
+    sizings = [size(FABLE, parse_budget("24%week"), table, max_sessions=None),
+               size(FABLE, parse_budget("40%fableweek"), table, max_sessions=None),
+               size(HAIKU, parse_budget("5%week"), table, max_sessions=None)]
+    assert quota.arm_caps(sizings) == ((FABLE, 57), (HAIKU, 500))
+    assert quota.night_budgets(sizings) == (
+        (FABLE, Budget(Decimal("21.6666"), quota.WEEK)), (HAIKU, parse_budget("5%week")))
+    looser = [size(FABLE, parse_budget("10%week"), table, max_sessions=None), sizings[1]]
+    assert quota.night_budgets(looser) == ((FABLE, parse_budget("10%week")),)
+
+
+@pytest.mark.parametrize(("text", "words"), [
+    (_GOOD.replace('no_meter = "made up"', 'no_meter = "x"\nusd_per_fable_week_point = 2'),
+     "fable_point_source"),
+    (_GOOD.replace("usd = 0.5", "usd = 0.5\nfable_week_percent = 0"), "fable_week_percent"),
+], ids=["fable-point-no-source", "fable-zero"])  # fmt: skip
+def test_a_malformed_fable_figure_names_the_problem(tmp_path, text, words):
+    path = tmp_path / "quota.toml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(QuotaError) as exc:
+        load_quota(path)
+    assert str(path) in str(exc.value) and words in str(exc.value), exc.value

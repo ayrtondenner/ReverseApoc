@@ -3038,3 +3038,25 @@ def test_a_cascade_budget_joins_the_arm_caps(tmp_path, capsys, monkeypatch):
     assert seen[0].arm_caps == ((HAIKU, 5), (DEEPSEEK, 10))
     cascade = next(line for line in err.splitlines() if "cascade: " in line)
     assert f"{HAIKU}=5" in cascade and f"{DEEPSEEK}=10" in cascade
+
+
+def test_an_arm_budgeted_on_both_claude_bars_takes_the_tighter(tmp_path, capsys, monkeypatch):
+    """Todo quota-calibration-1119 (2026-12-08): Fable given 24%week (72 sessions) and
+    40%fableweek (57, the plan's Weekly Fable bar): the night's cap is 57 and its meter holds
+    the tighter budget, 40%fableweek as 21.6666%week of the cost_usd meter; both lines print."""
+    fable = "claude-fable-5-1"
+    seen = []
+
+    def fake_drive(config, deps, *, lock=None):
+        seen.append(config)
+        return driver.DriveReport(driver.ENDED, driver.NOTHING_TO_DO, 0, 0)
+
+    monkeypatch.setattr(driver, "drive", fake_drive)
+    rig = Rig(tmp_path)
+    budgets = _budgets((fable, "24%week"), (fable, "40%fableweek"))
+    code, _, err = rig.drive(capsys, night_model=fable, arm_budgets=budgets)
+    assert code == 0, err
+    assert seen[0].arm_caps == ((fable, 57),)
+    assert seen[0].budgets == _budgets((fable, "21.6666%week"))
+    lines = [line for line in err.splitlines() if f"budget {fable}:" in line]
+    assert len(lines) == 2 and "40%fableweek as 21.6666%week" in lines[1], lines

@@ -120,3 +120,12 @@ against the meter's $9.6); the separate Weekly Fable bar moved 48 points for Fab
 0.04). Left: Sonnet (still 0.02, from 2026-11-15), and whether `usd_per_week_point` moves from
 $9.6 to about $11 after one more clean reading. The Fable bar is a second plan meter that
 quota.toml does not model yet: a Fable budget can run out on it before the weekly one.
+
+## The Weekly Fable bar is a budget unit (2026-12-08)
+
+quota.toml now models the Fable bar: the unit `<p>%fableweek`, Fable's `fable_week_percent = 0.7`
+and the Claude plan's `usd_per_fable_week_point = 5.2` (run 20261204-fable-opus: $248.47 for 48
+points). An arm may take one `--arm-budget` per unit, so a Fable night can be given
+`24%week` and `40%fableweek`: the cap is the smaller (57), and the cost_usd meter holds the tighter
+budget, a `%fableweek` one converted into `%week` ($5.2 over $9.6 a point). Left: re-read the
+Fable point (and the week point) from a Fable-only run with the bars read before and after.

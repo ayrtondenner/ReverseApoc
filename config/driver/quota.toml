@@ -13,6 +13,9 @@
 #   meter = "credits"     the arm's records' `credits` (each Copilot session's usage file)
 #   meter = "cost_usd"    the arm's records' API-equivalent `cost_usd` over `usd_per_week_point`
 #                         (dollars per point of the weekly meter, from `point_source`), in `%week`
+# A plan with a second weekly bar for one model (Claude's Weekly Fable) also gives
+# `usd_per_fable_week_point` and `fable_point_source`: a `<p>%fableweek` budget is then held by
+# the same cost_usd meter, converted into `%week` (p x fable point / week point, rounded down).
 # A budget in another unit than its plan's meter, or on a plan with no meter, is held by its
 # session cap alone, and the budget line says so. A resumed `--hold --run` (todo
 # resumed-held-run-budgets) sizes each budget less what that arm's records under the run spent,
@@ -23,6 +26,10 @@
 #   five_hour_percent  percent of the plan's 5-hour window one session moves (`<p>%5h`)
 #   usd                dollars one session spends (`$<usd>`)
 #   credits            plan credits one session spends (`<n>credits`)
+#   fable_week_percent percent of the plan's Weekly Fable bar one session moves (`<p>%fableweek`)
+# An arm may take one --arm-budget per unit (say `24%week` and `40%fableweek` for Fable): its cap
+# is the fewest sessions any of them buys, and the night's meter holds the tightest, so the arm
+# stops at whichever bar is spent first.
 # `source` and `read` (a date) say where and when the figure was read; `estimate = true` marks
 # a placeholder nobody measured yet. `matched` of `sessions` is the arm's measured match rate,
 # from `rate_source`; without it the dry run says "unmeasured".
@@ -40,6 +47,8 @@ name = "Claude Code Ultra"
 meter = "cost_usd"
 usd_per_week_point = 9.6
 point_source = "run 20261121-mix (59 Fable 5.1 and 46 Opus 5.5 sessions, 2026-11-21): $277.46 of the records' cost_usd moved the owner's weekly bar 6% to 35%, 29 points (read 2026-11-23). The orchestrator session's own use falls in the same window, so the true dollars per point are higher: 9.6 is a lower bound, and a meter at 9.6 stops a budget early, never late. Re-calibrate from a before and after reading of a run that had the bar to itself"
+usd_per_fable_week_point = 5.2
+fable_point_source = "owner's meter (S) and the records (T), run 20261204-fable-opus: Fable 5.1's $248.47 of the records' cost_usd moved the separate Weekly Fable bar 48 points (0% to 35% before the 16:00 reset, 0% to 13% after), about $5.18 a point; only Fable sessions move it"
 
 [plans."chatgpt-plus"]
 name = "ChatGPT Plus (Codex CLI)"
@@ -167,7 +176,8 @@ rate_source = "runs 20261116-copilot2 to -fable-ab (near-miss lane and the Fable
 [arms."claude-fable-5-1"]
 plan = "claude-ultra"
 week_percent = 0.33
-source = "owner's meter (S) and the records (T), run 20261204-fable-opus (Fable 5.1 and Opus 5.5 side by side, the orchestrator's own use included): 28 points of the weekly bar for $311.93 of cost_usd, about $11.1 a point; Fable's $3.65 a session is 0.33% of the week. Fable sessions also move the plan's separate Weekly Fable bar, which this table does not model: 0% to 35% before the reset and 0% to 13% after for $248.47, about $5.2 a point, so about 0.7% of the Fable week a session. The earlier 0.18 was token math at $17.73 a point (run 20261116-fable-ab)"
+fable_week_percent = 0.7
+source = "owner's meter (S) and the records (T), run 20261204-fable-opus (Fable 5.1 and Opus 5.5 side by side, the orchestrator's own use included): 28 points of the weekly bar for $311.93 of cost_usd, about $11.1 a point; Fable's $3.65 a session is 0.33% of the week. Fable sessions also move the plan's separate Weekly Fable bar (fable_week_percent, `%fableweek`): 0% to 35% before the reset and 0% to 13% after for $248.47, about $5.2 a point, so about 0.7% of the Fable week a session. The earlier 0.18 was token math at $17.73 a point (run 20261116-fable-ab)"
 read = 2026-12-04
 matched = 4
 sessions = 201

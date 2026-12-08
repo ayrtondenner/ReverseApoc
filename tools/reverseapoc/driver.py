@@ -9868,7 +9868,7 @@ def refuse_budgets(options: DriveOptions,
     """Todo budget-runs-and-contributors: each `--arm-budget ARM=BUDGET` sized from
     config/driver/quota.toml (quota.size: floor(BUDGET / its quota per session), at most the
     arm's backends.toml max_sessions), before any command. Refused for an arm that is no arm of
-    the night (`night_arms`, or the cascade's), an arm budgeted twice or also given an
+    the night (`night_arms`, or the cascade's), an arm budgeted twice in one unit or given an
     --arm-cap, an arm with no quota entry, a unit its entry has no figure for, a budget that
     buys no session, and an unusable quota.toml. Todo resumed-held-run-budgets: on a hold run,
     less what the arm's records under its run id (`<run>-<arm>` with several arms) in the
@@ -9878,7 +9878,7 @@ def refuse_budgets(options: DriveOptions,
         return ()
     night = [name for name, _ in night_arms(options)] or list(
         backends.routing_arms(options.routing))  # fmt: skip
-    names = [name for name, _ in options.arm_budgets]
+    given = [(name, budget.unit) for name, budget in options.arm_budgets]
     capped = dict(options.arm_caps)
     try:
         records = list(_log_records(options.repo / ATTEMPT_LOG)) if options.hold else []
@@ -9888,9 +9888,9 @@ def refuse_budgets(options: DriveOptions,
         table = quota.load_quota()
         sized = []
         for name, budget in options.arm_budgets:
-            if names.count(name) > 1 or name in capped:
-                raise quota.QuotaError(f"{name} is budgeted twice or also given an --arm-cap; "
-                                       "give each arm one cap")  # fmt: skip
+            if given.count((name, budget.unit)) > 1 or name in capped:
+                raise quota.QuotaError(f"{name} is budgeted twice in one unit or also given an "
+                                       "--arm-cap; give each arm one cap")  # fmt: skip
             if name not in night:
                 raise quota.QuotaError(f"{name} names no arm of this run "
                                        f"({', '.join(night) or 'no --arm or --cascade'})")
@@ -9908,7 +9908,7 @@ def _budget_lines(options: DriveOptions, sizings: Sequence[quota.Sizing]) -> lis
     """Each budget's line (quota.Sizing.line) and, when the budgets buy more sessions than the
     night's --max-sessions, BUDGET_NIGHT_CAP_LINE."""
     lines = [sizing.line() for sizing in sizings]
-    total = sum(sizing.sessions for sizing in sizings)
+    total = sum(cap for _, cap in quota.arm_caps(sizings))
     if total > options.max_sessions:
         lines.append(BUDGET_NIGHT_CAP_LINE.format(total=total, cap=options.max_sessions))
     return lines
@@ -9938,8 +9938,8 @@ def _run_drive_locked(options: DriveOptions, seams: Seams, lock: ProcessLock) ->
         sizings = refuse_budgets(options, arms)  # todo budget-runs-and-contributors
         # each budget is its arm's cap tonight, beside --arm-cap's (the cli refuses both on one
         # arm), so the cascade preview, the cascade line and the night all read it
-        options = replace(options, arm_caps=options.arm_caps + tuple(
-            (sizing.arm, sizing.sessions) for sizing in sizings))  # fmt: skip
+        # (an arm budgeted in two units takes the smaller, quota.arm_caps)
+        options = replace(options, arm_caps=options.arm_caps + quota.arm_caps(sizings))
         with _phase("preflight"):  # 07.2-06: --land-held launches no claude either
             preflight(options, seams, check_cli=not (options.dry_run or options.land_held),
                       log=log)  # fmt: skip
@@ -10012,8 +10012,9 @@ def _run_drive_locked(options: DriveOptions, seams: Seams, lock: ProcessLock) ->
                          land_held=options.land_held, arm_table=arms,
                          arms=lanes, routing=options.routing,
                          arm_caps=options.arm_caps,
-                         # todo resumed-held-run-budgets: what is left of each budget
-                         budgets=tuple((sizing.arm, sizing.left) for sizing in sizings),
+                         # todo resumed-held-run-budgets: what is left of each budget; todo
+                         # quota-calibration-1119: one per arm, in its meter's unit
+                         budgets=quota.night_budgets(sizings),
                          near_miss=tuple(name for name, _ in options.near_miss_arms),
                          environment=env_doc, controls=controls,
                          pack_variants=options.pack_variants)  # fmt: skip

@@ -1771,3 +1771,14 @@ def test_order_similarity_refusals(argv, capsys, monkeypatch):
     err = capsys.readouterr().err
     assert "--order similarity" in err, err
     assert seen == []
+
+
+def test_arm_budget_flag_takes_one_budget_per_unit(monkeypatch):
+    """Todo quota-calibration-1119 (2026-12-08): an arm may take a budget on each of its plan's
+    bars (`%week` and `%fableweek`); the same unit twice is still refused."""
+    fable = "claude-fable-5-1"
+    seen = _recorded_drive(monkeypatch)
+    argv = ["--night-model", fable, "--arm-budget", f"{fable}=24%week", "--arm-budget",
+            f"{fable}=40%fableweek"]  # fmt: skip
+    assert main(["drive", *argv]) == 0
+    assert seen[-1].arm_budgets == ((fable, _budget("24%week")), (fable, _budget("40%fableweek")))

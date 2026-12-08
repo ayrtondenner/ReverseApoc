@@ -2077,9 +2077,9 @@ def _arm_cap_conflict(args: argparse.Namespace) -> str | None:
 
 def _arm_budget_conflict(args: argparse.Namespace) -> str | None:
     """Todo budget-runs-and-contributors: an `--arm-budget` on a canary or a --land-held run
-    (which launch no night), an arm budgeted twice, one that is no arm of this run (an --arm,
-    the --night-model arm, or an arm of the --cascade rows), or one also given an --arm-cap
-    (each is that arm's cap), or None."""
+    (which launch no night), an arm budgeted twice in one unit, one that is no arm of this run
+    (an --arm, the --night-model arm, or an arm of the --cascade rows), or one also given an
+    --arm-cap (each is that arm's cap), or None."""
     names = [name for name, _ in args.arm_budget or ()]
     if not names:
         return None
@@ -2087,9 +2087,11 @@ def _arm_budget_conflict(args: argparse.Namespace) -> str | None:
              if getattr(args, name)]  # fmt: skip
     if clash:
         return f"--arm-budget cannot be used with {', '.join(clash)}"
-    twice = sorted({name for name in names if names.count(name) > 1})
+    given = [(name, budget.unit) for name, budget in args.arm_budget]
+    twice = sorted({pair for pair in given if given.count(pair) > 1})
     if twice:
-        return f"--arm-budget {twice[0]} is given twice; budget each arm once"
+        return (f"--arm-budget {twice[0][0]} is given twice in {twice[0][1]}; budget each arm "
+                "once per unit")  # fmt: skip
     night = _night_names(args)
     stray = [name for name in names if name not in night]
     if stray:
@@ -2278,11 +2280,13 @@ def _add_harness_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument("--arm-budget", type=_arm_budget, action="append", default=None,
                    metavar="NAME=BUDGET",
                    help="repeatable, with --arm, --night-model or --cascade: spend at most "
-                   "BUDGET of arm NAME's plan tonight, as <p>%%week, <p>%%5h, $<usd> or "
-                   "<n>credits (quote a $); its session cap becomes floor(BUDGET / its quota "
+                   "BUDGET of arm NAME's plan tonight, as <p>%%week, <p>%%5h, $<usd>, "
+                   "<n>credits (quote a $) or <p>%%fableweek (the Claude plan's Weekly Fable "
+                   "bar); its session cap becomes floor(BUDGET / its quota "
                    "per session in config/driver/quota.toml), at most its backends.toml "
                    "max_sessions, and the arm stops early once a wired meter reads the budget "
-                   "spent; --dry-run prints each budget's sessions and expected matches; "
+                   "spent; one budget per unit, so an arm given two stops at the first spent; "
+                   "--dry-run prints each budget's sessions and expected matches; "
                    "refused for an arm with no quota entry and beside its own "
                    "--arm-cap")  # fmt: skip
     p.add_argument("--near-miss", type=_near_miss_percent, nargs="?", const=picker.NEAR_MISS_MIN,
