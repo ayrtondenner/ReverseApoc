@@ -21,3 +21,11 @@ already closed: `reserved_sets` refuses the drive on a name with no file (checke
 why that is unnecessary), then filter in `readability_source`.
 
 **Done when.** The test passes, or the todo is closed with the reason it cannot happen.
+
+## Done (2026-12-08)
+
+`readability_entries` (driver.py), which `readability_source` and the readability dry run both
+read, drops each unit holding a reserved row: new `_reserved_units` maps `reserved_keys` (HEAD's
+config) to units through functions.csv. The units stay in the queue's graph, so their callers
+still wait bottom-up. Test: `test_a_readability_night_leaves_out_a_unit_holding_a_reserved_row`
+(tests/test_readability.py), which failed before the fix (the unit was queued).

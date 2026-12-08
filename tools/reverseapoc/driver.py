@@ -9027,7 +9027,22 @@ def readability_entries(repo: Path, callees: Callees | None = None) -> list[Read
     passing = {key for key, n in counts.items() if n == 0}  # unchecked (None) is not passing
     queue = readability_queue(picks, _tier_units(config_root),
                               _unit_callees(config_root, picks, callees or {}), passing)
-    return [ReadabilityEntry(pick, counts[(pick.exe, pick.unit)] or 0) for pick in queue]
+    reserved = _reserved_units(config_root)
+    return [ReadabilityEntry(pick, counts[(pick.exe, pick.unit)] or 0) for pick in queue
+            if (pick.exe, pick.unit) not in reserved]  # fmt: skip
+
+
+def _reserved_units(config_root: Path) -> frozenset[tuple[str, str]]:
+    """Todo readability-queue-reserved-rows: the units holding a reserved row (`reserved_keys`,
+    units from functions.csv), which no readability night queues: its session would change the
+    C a held session sees. They stay in the queue's graph, so their callers still wait."""
+    keys = reserved_keys(config_root)
+    out: set[tuple[str, str]] = set()
+    for exe in {exe for exe, _ in keys}:
+        path = config_root / exe / "functions.csv"
+        rows = read_functions_csv(path) if path.is_file() else []
+        out.update((exe, row.unit) for row in rows if (exe, row.start) in keys and row.unit)
+    return frozenset(out)
 
 
 def head_readability_entries(repo: Path, callees: Callees | None = None, *,

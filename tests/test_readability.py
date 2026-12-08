@@ -439,6 +439,21 @@ def test_readability_source_runs_the_failing_unit(tmp_path):
     assert len(night.launched) == 1  # once it passes, the unit is no longer queued
 
 
+def test_a_readability_night_leaves_out_a_unit_holding_a_reserved_row(tmp_path):
+    """Todo readability-queue-reserved-rows: a unit holding a reserved row (its still
+    INCLUDE_ASM stub, in a set config/benchmarks/reserved.txt names) is never queued, so a
+    readability session cannot change the C a held session sees; the dry run's entries agree."""
+    night = RdNight(tmp_path, stub=True, sessions=[Sess(unit_text=READABLE)], gate_exits=[0])
+    _write(night.repo / "config/benchmarks/held.txt", f"{EXE} 0x{STUB_START:08X}\n")
+    _write(night.repo / "config/benchmarks/reserved.txt", "held.txt\n")
+    _git(night.repo, night.env, "add", "--", "config/benchmarks")
+    _git(night.repo, night.env, "commit", "-q", "-m", "reserve the stub")
+    assert driver.readability_entries(night.repo) == []
+    report = night.readability(queue=driver.readability_source(night.repo, git=night._git))
+    assert (report.event, report.reason) == (driver.ENDED, driver.NOTHING_TO_DO)
+    assert night.launched == [] and night.refactors() == []
+
+
 def _readability_rig(tmp_path):
     rig = Rig(tmp_path)
     rows = [FunctionRow(START, START + 0x10, FUNC, "game", UNIT, "call")]
