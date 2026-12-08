@@ -400,7 +400,8 @@ def test_table_gap_lands_the_head_only():
     original's filler before the head keep the original bytes, so the image equals the original."""
     rows = [TABLE_ROW, SWITCH_ROW]
     orig = table_original()
-    exe = SimpleNamespace(flat=orig.flat, fixups=tuple(orig.fixups), symbols=table(*rows))
+    exe = SimpleNamespace(rows=tuple(rows), flat=orig.flat, fixups=tuple(orig.fixups),
+                          symbols=table(*rows))  # fmt: skip
     ((d, reloc),) = checked_functions(table_module(filler=b""), rows, exe)
     assert d.row == SWITCH_ROW and reloc.ok, reloc.problems
     fn = LandedFunction(d.row, bytes(d.segment.data[d.off : d.off + d.size]), reloc)

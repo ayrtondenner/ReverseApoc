@@ -449,16 +449,24 @@ def own_publics(
     return tuple(found)
 
 
+def _next_start(exe: ExeInputs, row: FunctionRow) -> int | None:
+    """The start of the functions.csv row after `row` in the whole EXE (any unit, any kind),
+    the bound of our filler past the row under rule 1b; None for the last row."""
+    return min((r.start for r in exe.rows if r.start > row.start), default=None)
+
+
 def _reloc(
     d: Defined, exe: ExeInputs, publics: Sequence[OwnPublic], *, table: bool = False
 ) -> RelocResult:
     """The relocation check of `d`; a RelocError (a public or row it cannot compare) is a
     failed check naming the function, not a crash of the whole report. `table` is passed on to
-    check_function: only `_head_reloc`'s check of a leading table's span sets it (07-48b)."""
+    check_function: only `_head_reloc`'s check of a leading table's span sets it (07-48b). A
+    function's check gets the next row's start, for rule 1b."""
+    next_start = None if table else _next_start(exe, d.row)
     try:
         return check_function(
             d.segment, off=d.off, size=d.size, row=d.row, flat=exe.flat, fixups=exe.fixups,
-            symbols=exe.symbols, own_publics=publics, table=table,
+            symbols=exe.symbols, own_publics=publics, table=table, next_start=next_start,
         )  # fmt: skip
     except RelocError as exc:
         return RelocResult(False, (f"{_hex(d.row.start)}: {exc}",), frozenset(), frozenset())
@@ -782,9 +790,12 @@ def compare_bytes(ours: bytes, row: FunctionRow, flat: bytes, reloc: RelocResult
     """Our bytes against the row, ignoring every relocated field of either side (as land.py's
     patch builder keeps the original there). The verdict's kept filler (`reloc.filler`) is the
     original's trailing Watcom filler, judged by relocs (07-48): land keeps those bytes, so they
-    count as ours; any other length difference counts as differing bytes."""
+    count as ours. The verdict's surplus (`reloc.surplus`, rule 1b) is our own filler past the
+    row, proven equal to the original's bytes there, so it is not a difference; any other
+    length difference counts as differing bytes."""
     masked = _masked(reloc)
     length = row.end - row.start
+    ours = ours[: len(ours) - reloc.surplus]
     common = min(len(ours), length)
     diffs = [row.start + i for i in range(common)
              if row.start + i not in masked and ours[i] != flat[row.start + i]]  # fmt: skip
@@ -967,6 +978,11 @@ class FunctionCheck:
         return self.objdiff_percent == PERFECT and self.reloc.ok and self.bytes_ok
 
     @property
+    def surplus(self) -> int:
+        """Our own alignment filler past the row the verdict accepted (rule 1b)."""
+        return self.reloc.surplus
+
+    @property
     def filler(self) -> int:
         """The original trailing filler kept after our bytes: the verdict's own count, the one
         land reads too (07-48)."""
@@ -991,6 +1007,8 @@ class FunctionCheck:
     def _bytes_line(self) -> str:
         if not self.bytes_ok:
             return f"bytes {self.differing} differ from {_hex(self.first_va or self.va)}"
+        if self.surplus:
+            return f"bytes ok, {self.surplus} bytes of our filler past the row equal the original"
         if not self.filler:
             return "bytes ok"
         # Only a passing verdict lands, so only then is the original's filler kept (07-48).
@@ -1151,9 +1169,13 @@ def _target_rows(
 ) -> list[FunctionRow]:
     """`rows` with each row whose verdict passed with kept trailing filler cut at our length
     (start + reloc.length, 07-48): objdiff then compares only what relocs proved, never the
-    original's filler as instructions we lack. Every other row stays whole."""
+    original's filler as instructions we lack. A row whose verdict passed with our own filler
+    past it (rule 1b) runs to our end instead, over original bytes relocs proved equal to ours,
+    never past the next row. Every other row stays whole."""
     cut = {d.row.start: dataclasses.replace(d.row, end=d.row.start + reloc.length)
            for d, reloc in checked if reloc.ok and reloc.filler and reloc.length}  # fmt: skip
+    cut |= {d.row.start: dataclasses.replace(d.row, end=d.row.end + reloc.surplus)
+            for d, reloc in checked if reloc.ok and reloc.surplus}  # fmt: skip
     return [cut.get(row.start, row) for row in rows]
 
 
@@ -1337,6 +1359,12 @@ def _sibling_object(
     return obj.read_bytes()
 
 
+def landed_function(d: Defined, reloc: RelocResult) -> LandedFunction:
+    """What land patches for `d`: our bytes up to the row's end. Our own filler past the row
+    (rule 1b, `reloc.surplus`) is never landed: it equals the original's bytes there."""
+    return LandedFunction(d.row, d.ours[: len(d.ours) - reloc.surplus], reloc)
+
+
 def _land_exe(
     exe: ExeInputs,
     *,
@@ -1377,7 +1405,7 @@ def _land_exe(
         refused += [Refused(p.name, p.va, (p.reason,)) for p in account.problems]
         for d, reloc in with_relocs(module, account.defined, rows, exe):
             if reloc.ok:
-                landed.append(LandedFunction(d.row, d.ours, reloc))
+                landed.append(landed_function(d, reloc))
             else:
                 refused.append(Refused(d.row.name, d.row.start, reloc.problems))
     result = land(exe.le, landed, expected_sha1=exe.target.sha1, flat=exe.flat)

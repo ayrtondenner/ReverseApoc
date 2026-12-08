@@ -101,7 +101,8 @@ def test_target_and_base_name_the_renamed_function_alike():
 
 def exe_inputs(orig) -> SimpleNamespace:
     """The part of check.ExeInputs checked_functions reads."""
-    return SimpleNamespace(flat=orig.flat, fixups=tuple(orig.fixups), symbols=renamed_table())
+    return SimpleNamespace(rows=tuple(ROWS), flat=orig.flat, fixups=tuple(orig.fixups),
+                           symbols=renamed_table())  # fmt: skip
 
 
 def test_check_pairs_renamed_public():

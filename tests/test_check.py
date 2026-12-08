@@ -30,6 +30,7 @@ from omfimage import (
 from relocpair import (
     CALL_FIELD,
     CODE_BASE,
+    FILLER_BODY,
     FILLER_TAIL,
     FLAT_LNAME,
     GOOD_FILLER_TAIL,
@@ -40,6 +41,7 @@ from relocpair import (
     absolute,
     call,
     filler_pair,
+    game_row,
     le_off32,
     original,
     our_module,
@@ -60,6 +62,7 @@ from reverseapoc.functions import (
     write_symbols_csv,
     write_units_csv,
 )
+from reverseapoc.land import build_patch
 from reverseapoc.le import LE
 from reverseapoc.symbols import SymbolTable
 from reverseapoc.target import RawField, TargetResult, build_target
@@ -1450,7 +1453,7 @@ def table_original(cases: tuple[int, ...] = CASES, prefix: bytes = b""):
 
 
 def table_check(module_, orig, rows):
-    exe = SimpleNamespace(flat=orig.flat, fixups=tuple(orig.fixups),
+    exe = SimpleNamespace(rows=tuple(rows), flat=orig.flat, fixups=tuple(orig.fixups),
                           symbols=symbol_table(*rows))  # fmt: skip
     return {d.row.name: reloc for d, reloc in check.checked_functions(module_, rows, exe)}
 
@@ -2761,3 +2764,55 @@ def test_check_json_reports_compile_land_diff(env):
     doc = run_check(env).to_json()
     assert set(doc["timings"]) == {"compile", "land", "diff"}
     assert all(isinstance(v, float) and v >= 0 for v in doc["timings"].values())
+
+
+# ---- rule 1b (owner ruling 2026-12-08): our own alignment filler past the row ----------------
+#
+# Ours is FILLER_BODY + FILLER_TAIL; the original row is FILLER_BODY alone, followed by the same 9
+# bytes up to the next row at the 16-aligned SURPLUS_NEXT. The next row may be another unit's, so
+# check takes it from every row of the EXE (`exe.rows`), not the unit's.
+
+SURPLUS_NEXT = CODE_BASE + 0x40
+SURPLUS_ROW = game_row(SURPLUS_NEXT - len(FILLER_BODY) - len(FILLER_TAIL),
+                       SURPLUS_NEXT - len(FILLER_TAIL))  # fmt: skip
+OTHER_UNIT_ROW = replace(game_row(SURPLUS_NEXT, SURPLUS_NEXT + 8), unit="other")
+
+
+def _surplus_check(all_rows):
+    orig = original({SURPLUS_ROW.start: FILLER_BODY + FILLER_TAIL})
+    module_ = our_module(FILLER_BODY + FILLER_TAIL,
+                         publics=[(f"{SURPLUS_ROW.name}_", 0)])  # fmt: skip
+    exe = SimpleNamespace(rows=tuple(all_rows), flat=orig.flat, fixups=tuple(orig.fixups),
+                          symbols=symbol_table(*all_rows))  # fmt: skip
+    ((d, reloc),) = check.checked_functions(module_, [SURPLUS_ROW], exe)
+    return d, reloc, orig
+
+
+def test_surplus_passes_check_against_the_next_row_of_another_unit():
+    d, reloc, orig = _surplus_check([SURPLUS_ROW, OTHER_UNIT_ROW])
+    assert reloc.ok, reloc.problems
+    assert reloc.surplus == len(FILLER_TAIL) and reloc.filler == 0
+    assert len(d.ours) == len(FILLER_BODY) + len(FILLER_TAIL)
+    assert check.compare_bytes(d.ours, SURPLUS_ROW, orig.flat, reloc).ok
+
+
+def test_surplus_is_refused_when_no_row_follows():
+    _, reloc, _ = _surplus_check([SURPLUS_ROW])
+    assert not reloc.ok
+    assert any("ours is longer than the row" in p for p in reloc.problems), reloc.problems
+
+
+def test_surplus_objdiff_target_runs_to_our_end():
+    """objdiff compares our whole symbol, filler included, with the original's identical bytes:
+    the target row runs to our end (never past the next row, rule 1b (c))."""
+    d, reloc, _ = _surplus_check([SURPLUS_ROW, OTHER_UNIT_ROW])
+    (target,) = check._target_rows([SURPLUS_ROW], [(d, reloc)])
+    assert target.end == SURPLUS_ROW.end + len(FILLER_TAIL) == SURPLUS_NEXT
+
+
+def test_surplus_lands_the_row_only():
+    """land patches the row's bytes; the surplus keeps the original's, proven equal (rule 1b)."""
+    d, reloc, orig = _surplus_check([SURPLUS_ROW, OTHER_UNIT_ROW])
+    fn = check.landed_function(d, reloc)
+    assert fn.ours == FILLER_BODY
+    assert build_patch(fn, orig.flat) == FILLER_BODY

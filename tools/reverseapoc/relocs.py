@@ -31,6 +31,16 @@ independent of objdiff and fails that case:
    the surplus decodes exactly to its end, every instruction `x86.is_alignment_filler`. Rules
    2-5 then run over the row's length; the surplus is never compared and never landed. Check.py
    refuses it first when the original's span holds filler after its table (`_padded_table`).
+   Rule 1b (owner ruling 2026-12-08, spike 014 E1): a function of ours (not a table span) may be
+   longer than its row by its own alignment filler, which wcc386 emits before the next function
+   under -ot/-oneatx. `_row_surplus` accepts the surplus when all of these hold, in this order:
+   `next_start` (the next functions.csv row) is known; surplus <= `_MAX_FILLER`; `next_start` is
+   a multiple of `_ALIGN`; our end is at or before it; no fixup of ours and no LE fixup field
+   lies in it; our bytes decode exactly to the row's length, end in a terminal instruction and
+   hold no direct branch to the row end or past it (so the surplus is unreachable, not code);
+   the surplus decodes exactly to alignment filler; and it equals the original's bytes at the
+   same addresses. Rules 2-5 then run over the row's length, the verdict records `surplus`, and
+   land patches the row alone (check.py `landed_function`): the original keeps its equal bytes.
 2. Fields: `ours` are the VAs our OMF fixups cover (segment offset mapped to start + offset - off);
    `theirs` are the LE fixup fields inside the row.
 3. Bytes: every byte outside the fields of both sides is equal (`_bytes`).
@@ -113,6 +123,16 @@ REASON_PAD_LONG = f"ours is more than {_MAX_FILLER} bytes longer, more than alig
 REASON_PAD_UNALIGNED = f"our head is not on a {_ALIGN}-byte boundary"
 REASON_PAD_FIXUP = "a fixup of ours lies in our bytes after the table"
 REASON_PAD_NOT_FILLER = "our bytes after the table are not alignment filler"
+# Rule 1b: a function of ours longer than its row by our own alignment filler (owner ruling
+# 2026-12-08, spike 014 E1). REASON_PAD_LONG names its 15-byte bound too.
+REASON_NEXT_UNALIGNED = f"the next row does not start on a {_ALIGN}-byte boundary"
+REASON_SURPLUS_PAST_NEXT = "our filler past the row runs past the next row"
+REASON_SURPLUS_FIXUP = "a fixup of ours lies past the row"
+REASON_SURPLUS_LE_FIXUP = "an LE fixup field lies in the original's bytes past the row"
+REASON_SURPLUS_OPEN = "ours does not decode to a terminal instruction at the row end"
+REASON_SURPLUS_BRANCH = "a branch of ours lands past the row"
+REASON_SURPLUS_NOT_FILLER = "our bytes past the row are not alignment filler"
+REASON_SURPLUS_DIFFERS = "our filler past the row differs from the original's bytes there"
 
 
 class RelocError(ValueError):
@@ -141,7 +161,11 @@ class RelocResult:
     (05-REVIEW row 10b). A verdict built elsewhere for a RelocError leaves them None.
 
     `filler` is the bytes of original trailing filler the verdict accepted after our bytes
-    (rule 1, 07-48): land requires `length + filler` to equal the row's length."""
+    (rule 1, 07-48): land requires `length + filler` to equal the row's length.
+
+    `surplus` is the bytes of our own alignment filler past the row the verdict accepted (rule
+    1b, or Q2-B for a table span): `length` is then the row's length, and only those bytes
+    land; the surplus equals the original's bytes there (rule 1b), so the EXE keeps them."""
 
     ok: bool
     problems: tuple[str, ...]
@@ -151,6 +175,7 @@ class RelocResult:
     length: int | None = None
     sha1: str | None = None
     filler: int = 0
+    surplus: int = 0
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -159,6 +184,7 @@ class RelocResult:
             "ours": sorted(self.ours),
             "theirs": sorted(self.theirs),
             "filler": self.filler,
+            "surplus": self.surplus,
         }
 
 
@@ -322,17 +348,76 @@ def _table_surplus(pair: _Pair) -> str | None:
     return _alignment_reason(pair.row) or _surplus_reason(pair)
 
 
-def _trailing_filler(pair: _Pair, *, table: bool) -> int | str:
+def _surplus_code_reason(pair: _Pair, length: int) -> str | None:
+    """Rule 1b (d), our code ends at the row end: our row bytes decode exactly to the row's
+    length (an instruction start at one of our fixup fields ends the decode as inline data),
+    the last instruction is terminal, and no direct branch of ours lands past the row (a branch
+    whose rel32 field is one of our fixups targets another symbol, not a VA of ours)."""
+    sites = frozenset(pair.va(fx.offset) for fx in _our_fixups(pair))
+    code = bytes(pair.segment.data[pair.off : pair.off + length])
+    insns = list(decode(code, pair.row.start, data_sites=sites))
+    if sum(insn.size for insn in insns) != length or not insns[-1].is_terminal:
+        return REASON_SURPLUS_OPEN
+    for insn in insns:
+        if insn.branch_target is None or insn.rel32_field in sites:
+            continue
+        if insn.branch_target >= pair.row.end:
+            return REASON_SURPLUS_BRANCH
+    return None
+
+
+def _surplus_filler_reason(pair: _Pair, length: int) -> str | None:
+    """Rule 1b (d) and (b): our bytes past the row decode exactly to alignment filler, and
+    equal the original's bytes at the same addresses. Mnemonic and VA only, never bytes."""
+    surplus = bytes(pair.segment.data[pair.off + length : pair.off + pair.size])
+    insns = list(decode(surplus, pair.row.end))
+    if sum(insn.size for insn in insns) != len(surplus):
+        return REASON_SURPLUS_NOT_FILLER
+    other = next((insn for insn in insns if not insn.is_alignment_filler), None)
+    if other is not None:
+        return f"{REASON_SURPLUS_NOT_FILLER} ({other.mnemonic} at {_va(other.va)})"
+    if surplus != pair.flat[pair.row.end : pair.row.end + len(surplus)]:
+        return REASON_SURPLUS_DIFFERS
+    return None
+
+
+def _row_surplus(pair: _Pair, fixups: Sequence[Fixup], next_start: int | None) -> str | None:
+    """Rule 1b (owner ruling 2026-12-08): ours longer than its row only by our own alignment
+    filler, the conditions in the module docstring's order. None when accepted, else the first
+    failing condition's reason."""
+    length = pair.row.end - pair.row.start
+    surplus, end = pair.size - length, pair.row.start + pair.size
+    lo, hi = pair.off + length, pair.off + pair.size
+    if next_start is None:
+        return REASON_LONGER
+    if surplus > _MAX_FILLER:
+        return REASON_PAD_LONG
+    if next_start % _ALIGN:
+        return REASON_NEXT_UNALIGNED
+    if end > next_start:
+        return REASON_SURPLUS_PAST_NEXT
+    if any(fx.offset < hi and fx.offset + fx.size > lo for fx in pair.segment.fixups):
+        return REASON_SURPLUS_FIXUP
+    if any(_le_fields(fixups, pair.row.end, end)):
+        return REASON_SURPLUS_LE_FIXUP
+    return _surplus_code_reason(pair, length) or _surplus_filler_reason(pair, length)
+
+
+def _trailing_filler(
+    pair: _Pair, *, table: bool, fixups: Sequence[Fixup] = (), next_start: int | None = None
+) -> int | str:
     """Rule 1: 0 for equal lengths; the shortfall when it is the original's trailing Watcom
     filler (the five conditions, in the module docstring's order); else the first failing
     condition's reason. With `table` (the span of a leading jump table, 07-48b) condition 4 is
     skipped: a table is data, so it has no terminal instruction; and a negative shortfall is
-    accepted when it is our alignment filler before our 16-aligned head (Q2-B)."""
+    accepted when it is our alignment filler before our 16-aligned head (Q2-B). Without
+    `table` a negative shortfall is accepted under rule 1b (`_row_surplus`): `fixups` are the
+    LE fixups sorted by src_va, `next_start` the start of the row after this one."""
     shortfall = pair.row.end - pair.row.start - pair.size
     if shortfall == 0:
         return 0
-    if shortfall < 0 and table:
-        reason = _table_surplus(pair)
+    if shortfall < 0:
+        reason = _table_surplus(pair) if table else _row_surplus(pair, fixups, next_start)
         return shortfall if reason is None else reason
     reason = (
         _shortfall_reason(shortfall)
@@ -494,6 +579,7 @@ def check_function(
     symbols: SymbolTable,
     own_publics: Sequence[OwnPublic] = (),
     table: bool = False,
+    next_start: int | None = None,
 ) -> RelocResult:
     """Check our public [off, off + size) of `segment` against `row` of the original. `flat` is
     le.load_flat(relocate=False) and `fixups` le.fixups() (any order). `own_publics` maps our
@@ -502,7 +588,10 @@ def check_function(
     only (check.py `_head_reloc`, 07-48b): a table is data with no terminal instruction, so rule
     1 skips condition 4 for it, and accepts a span of ours longer by our own alignment filler
     before our 16-aligned head (Q2-B), checking only the row's length; the table is never
-    landed. Every function check keeps the default. Raises RelocError for a zero-size public, a
+    landed. Every function check keeps the default. `next_start` is the start VA of the
+    functions.csv row after `row` (any unit, any kind): with it, ours may run past the row by
+    our own alignment filler under rule 1b; None refuses any public longer than its row.
+    Raises RelocError for a zero-size public, a
     zero-length row, or a public, own public or row outside its data."""
     _check_inputs(segment, off, size, row, flat)
     _check_own_publics(own_publics, segment)
@@ -510,9 +599,10 @@ def check_function(
     theirs = {fx.src_va: fx for fx in _le_fields(ordered, row.start, row.end)}
     publics = tuple(sorted(own_publics, key=lambda public: public.offset))
     pair = _Pair(segment, off, size, row, flat, symbols, theirs, publics)
-    filler = _trailing_filler(pair, table=table)
-    if not isinstance(filler, str) and filler < 0:  # Q2-B: our filler past the row, uncompared
-        pair, filler = replace(pair, size=row.end - row.start), 0
+    filler = _trailing_filler(pair, table=table, fixups=ordered, next_start=next_start)
+    surplus = 0
+    if not isinstance(filler, str) and filler < 0:  # 1b or Q2-B: our filler past the row
+        pair, filler, surplus = replace(pair, size=row.end - row.start), 0, -filler
     ours = list(_our_fixups(pair))
     fields = {pair.va(fx.offset) for fx in ours}
     if isinstance(filler, str):  # the rest compares [start, start + size) with the row's bytes
@@ -522,7 +612,7 @@ def check_function(
         *(problem for fx in ours for problem in _fixup(pair, fx)),
         *_reverse_coverage(pair, fields),
     ]
-    return _verdict(pair, problems, fields, filler)
+    return _verdict(pair, problems, fields, filler, surplus)
 
 
 def bytes_sha1(data: bytes) -> str:
@@ -531,12 +621,13 @@ def bytes_sha1(data: bytes) -> str:
 
 
 def _verdict(
-    pair: _Pair, problems: Sequence[str], fields: set[int], filler: int = 0
+    pair: _Pair, problems: Sequence[str], fields: set[int], filler: int = 0, surplus: int = 0
 ) -> RelocResult:
-    """The result for `pair`, naming the row start, the length and SHA-1 of our bytes, and the
-    original trailing filler accepted after them."""
+    """The result for `pair`, naming the row start, the length and SHA-1 of our bytes, the
+    original trailing filler accepted after them, and our own filler accepted past the row."""
     ours = pair.segment.data[pair.off : pair.off + pair.size]
     return RelocResult(
         not problems, tuple(sorted(problems)), frozenset(fields), frozenset(pair.theirs),
         start=pair.row.start, length=pair.size, sha1=bytes_sha1(bytes(ours)), filler=filler,
+        surplus=surplus,
     )  # fmt: skip

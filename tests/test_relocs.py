@@ -14,6 +14,7 @@ from relocpair import (
     CODE_BASE,
     CONST_INDEX,
     FILLER_BODY,
+    FILLER_END,
     FILLER_TAIL,
     GOOD_FILLER_ROW,
     GOOD_ORIGINAL,
@@ -82,6 +83,7 @@ def test_good_pair_passes():
         "ours": [CALL_FIELD, LOAD_FIELD],
         "theirs": [LOAD_FIELD],
         "filler": 0,
+        "surplus": 0,
     }
 
 
@@ -544,3 +546,141 @@ def test_check_function_without_table_keeps_condition_4():
     )  # fmt: skip
     assert result.ok, result.problems
     assert result.filler == len(FILLER_TAIL)
+
+
+# ---- rule 1b (owner ruling 2026-12-08): ours longer than the row by our own alignment filler ----
+#
+# Under -ot/-oneatx wcc386 pads before the next function, so our public runs past a row that
+# stops at its `ret` (spike 014 E1). The original row is FILLER_BODY; the original's bytes after
+# it, up to the next row at the 16-aligned FILLER_END, are `gap`; ours is FILLER_BODY + `tail`.
+# Each negative asserts its own reason, after the length prefix.
+
+SURPLUS_PREFIX = re.compile(r"length differs: ours \d+ bytes, original \d+ bytes; ")
+
+
+def surplus_pair(
+    tail: bytes = FILLER_TAIL,
+    *,
+    gap: bytes = FILLER_TAIL,
+    body: bytes = FILLER_BODY,
+    after: bytes = b"",
+    gap_fixup_at: int | None = None,
+    fixups=(),
+    externs=(),
+) -> FillerPair:
+    """The original holds `body` (the row), `gap` up to FILLER_END, then `after` (the next
+    row's first bytes); ours is `body` + `tail`."""
+    start = FILLER_END - len(body) - len(gap)
+    page1 = b"" if gap_fixup_at is None else le_off32(start + len(body) + gap_fixup_at, 0x4)
+    orig = original({start: body + gap + after}, page1=page1)
+    ours = body + tail
+    segment = our_segment(ours, list(fixups), list(externs))
+    return FillerPair(segment, ours, game_row(start, start + len(body)), orig)
+
+
+def check_surplus(pair, *, next_start=FILLER_END):
+    return check_function(
+        pair.segment, off=0, size=len(pair.ours), row=pair.row, flat=pair.orig.flat,
+        fixups=pair.orig.fixups, symbols=table(pair.row), next_start=next_start,
+    )  # fmt: skip
+
+
+def surplus_refusal(pair, *, next_start=FILLER_END) -> str:
+    (problem,) = problems_of(check_surplus(pair, next_start=next_start))
+    assert SURPLUS_PREFIX.search(problem), problem
+    return problem
+
+
+def test_surplus_accepts_our_filler_equal_to_the_original_up_to_the_next_row():
+    """The tracer (tacp func_000B9F40's shape: 11 bytes of row, 5 of our filler): the verdict
+    judges the row's bytes only and records the surplus; nothing is kept from the original."""
+    pair = surplus_pair()
+    result = check_surplus(pair)
+    assert result.ok, result.problems
+    assert result.surplus == len(FILLER_TAIL) == 9
+    assert result.length == len(FILLER_BODY)
+    assert result.filler == 0
+    assert result.to_json()["surplus"] == 9
+
+
+def test_surplus_may_end_before_the_next_row():
+    """Ours stops 4 bytes short of the next row: those original bytes are not ours to judge."""
+    pair = surplus_pair(FILLER_TAIL[:5], gap=FILLER_TAIL[:5] + bytes.fromhex("8d7600" "90"))
+    result = check_surplus(pair)
+    assert result.ok, result.problems
+    assert result.surplus == 5
+
+
+def test_surplus_refuses_a_byte_that_differs_from_the_original():
+    tail = bytes.fromhex("8d7600" "89f6" "8d4900" "90")  # mov esi, esi where the original has edi
+    assert len(tail) == len(FILLER_TAIL)
+    problem = surplus_refusal(surplus_pair(tail))
+    assert "our filler past the row differs from the original's bytes there" in problem
+
+
+def test_surplus_refuses_filler_past_the_next_row():
+    """Ours is 12 bytes past the row, the next row starts 9 bytes after it; the original's
+    bytes there are the same filler, so only the next row's start refuses it."""
+    more = bytes.fromhex("8d7600")
+    pair = surplus_pair(FILLER_TAIL + more, after=more)
+    assert "our filler past the row runs past the next row" in surplus_refusal(pair)
+
+
+def test_surplus_refuses_an_unaligned_next_row():
+    pair = surplus_pair(FILLER_TAIL[:5], gap=FILLER_TAIL[:5] + bytes.fromhex("8d7600" "90"))
+    problem = surplus_refusal(pair, next_start=FILLER_END - 1)
+    assert "the next row does not start on a 16-byte boundary" in problem
+
+
+def test_surplus_refuses_without_a_next_row():
+    assert "ours is longer than the row" in surplus_refusal(surplus_pair(), next_start=None)
+
+
+def test_surplus_refuses_more_than_15_bytes():
+    tail = bytes.fromhex("8d7600" * 4 + "89ff" "89ff")  # 16 bytes
+    pair = surplus_pair(tail, gap=tail)
+    assert "more than 15 bytes longer" in surplus_refusal(pair, next_start=FILLER_END)
+
+
+@pytest.mark.parametrize(
+    ("body", "tail", "reason"),
+    [
+        (FILLER_BODY, bytes.fromhex("40" "8d7600" "89ff" "8d4900"),  # inc eax: code
+         "our bytes past the row are not alignment filler"),
+        (FILLER_BODY, bytes.fromhex("cc" "8d7600" "89ff" "8d4900"),  # int3
+         "our bytes past the row are not alignment filler"),
+        (bytes.fromhex("b801000000" "40" "40"), FILLER_TAIL,  # no terminal: falls into it
+         "ours does not decode to a terminal instruction at the row end"),
+        (bytes.fromhex("85c0" "7401" "c3"), FILLER_TAIL,  # je to the row end, into the surplus
+         "a branch of ours lands past the row"),
+    ],
+    ids=["inc", "int3", "falls-through", "branch-into"],
+)  # fmt: skip
+def test_surplus_refuses_code_of_ours(body, tail, reason):
+    """The surplus is identical to the original in every case, so only its being code refuses
+    it."""
+    pair = surplus_pair(tail, gap=tail, body=body)
+    assert reason in surplus_refusal(pair)
+
+
+def test_surplus_refuses_a_fixup_of_ours_past_the_row():
+    """lea esi, [esi + 0] in disp32 form is filler-shaped, but our fixup makes it an address."""
+    tail = bytes.fromhex("8db600000000" "8d7600")  # lea esi, [esi + 0] (disp32), lea (disp8)
+    pair = surplus_pair(tail, gap=tail, fixups=[absolute(len(FILLER_BODY) + 2, 1)],
+                        externs=["_D_00020004"])  # fmt: skip
+    assert "a fixup of ours lies past the row" in surplus_refusal(pair)
+
+
+def test_surplus_refuses_an_le_fixup_in_the_original_there():
+    pair = surplus_pair(gap_fixup_at=2)
+    assert "an LE fixup field lies in the original's bytes past the row" in surplus_refusal(pair)
+
+
+def test_surplus_still_compares_the_row():
+    changed = bytes.fromhex("b802000000" "40" "c3")  # mov eax, 2 where the original has 1
+    pair = surplus_pair()
+    ours = changed + FILLER_TAIL
+    bad = FillerPair(our_segment(ours), ours, pair.row, pair.orig)
+    problems = problems_of(check_surplus(bad))
+    assert any("differing bytes" in p for p in problems), problems
+    assert not any("length differs" in p for p in problems), problems
