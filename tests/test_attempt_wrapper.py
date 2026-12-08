@@ -1143,8 +1143,10 @@ def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> attempt.Roots:
     _write(driver / "run0" / "ufo2p" / "func_00010010" / "attempt-2" / "notes.md", "note two\n")
     _write(driver / "run0" / "ufo2p" / "func_00010010" / "attempt-1" / "notes.md", "note one\n")
     _write(driver / "manual" / "ufo2p" / "func_00010010" / "notes.md", "manual note\n")
-    _write(driver / "run0" / "ufo2p" / "func_00010020" / "attempt-1" / "notes.md", "OTHER\n")
-    _write(driver / "run0" / "tacp" / "func_00010010" / "attempt-1" / "notes.md", "TACP\n")
+    _write(driver / "run0" / "ufo2p" / "func_00010020" / "attempt-1" / "notes.md",
+           "NOTE-OF-ANOTHER-FUNCTION\n")  # fmt: skip
+    _write(driver / "run0" / "tacp" / "func_00010010" / "attempt-1" / "notes.md",
+           "NOTE-OF-THE-OTHER-EXE\n")  # fmt: skip
     _write(repo / "progress" / "attempts.jsonl", "\n".join([
         json.dumps({"kind": "attempt", "exe": "ufo2p", "function": "func_00010010",
                     "outcome": "PARTIAL", "run": "run0", "attempt": 1}),
@@ -1200,7 +1202,7 @@ def test_context_verb_collects_earlier_notes(tree: attempt.Roots, capsys):
     manual, one, two = text.index("manual note"), text.index("note one"), text.index("note two")
     assert manual < one < two
     assert "run0/ufo2p/func_00010010/attempt-1/notes.md" in text
-    assert "OTHER" not in text and "TACP" not in text
+    assert "NOTE-OF-ANOTHER-FUNCTION" not in text and "NOTE-OF-THE-OTHER-EXE" not in text
     assert '"outcome": "PARTIAL"' in text and "GAVE_UP" not in text
 
 
