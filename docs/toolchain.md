@@ -385,6 +385,20 @@ shared name would let a drive's cleanup remove a clone's containers, and every c
 one uv-venv. Never touch the checkout's own project (its network, volumes or containers) while a
 drive runs.
 
+### One build per checkout at a time
+
+`ninja verify`, `gate --all` and `reverseapoc check` on the committed tree all write the same
+`build/<exe>/obj|base|target` paths, and `cc` deletes an object before it recompiles it. Two of
+them running at once in one checkout (two sessions, or a session and a drive's end-of-run checks)
+delete each other's objects, and the other one's next step fails with "No such file or
+directory". Parallel ninja on its own is safe: every unit has its own `.obj`, `.err` and
+`.prov.json`, and `write_atomic` gives each writer its own temporary name. On 2026-12-03 three
+`ninja verify` runs failed this way (OMF2ELF on `u_00089060.obj`, then `u_000c3777.obj`) while
+another session ran `ninja -t clean && ninja verify` and `gate --all` in the same checkout from
+14:52 to 14:56 UTC; the `ninja -j1 verify` that "fixed" it started after that session finished.
+Six from-clean parallel `ninja verify` runs in a clone on 2026-12-08, with a drive running on the
+same machine, all passed. `-j` is not capped. Run a second build in a clone, or wait for the first.
+
 ## Getting the Watcom compilers
 
 The original compilers are not distributed here. Three opt-in commands fetch, install and check them on your machine. They are never run by the Dockerfile or CI.
