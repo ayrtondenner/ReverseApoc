@@ -95,3 +95,65 @@ Only option 2 (an intent line before each write) would meet the standard; the ow
 `tests/test_codex.py::test_a_context_or_cache_temp_file_stays_a_stray` (both shapes are never
 `check_leftovers` and stay inventory strays, even with `context.md` ledgered and no cache entry;
 it fails when the inventory excuses `*.tmp`). Left pending: revisit when a run leaves one.
+
+## Incident 2026-12-08: run 20261208-terra-nm stopped on an attempt-cache temp file
+
+The case the 2026-11-24 ruling waited for. Run 20261208-terra-nm (Codex Terra arm, 5 workers)
+stopped at 18:43:02: `STOPPED guardrail ... stray paths: build/driver/20261208-terra-nm/tacp/
+func_0004B770/attempt-1/view/build/attempt-cache/.context.json.d765b357f47c5159.tmp: a
+wrapper-owned file the wrapper's ledger never saw (codex audit)`.
+
+Hypothesis tested and refuted: "the audit of another session that ended (func_0007A0A0, 18:42:40)
+scanned func_0004B770's live attempt dir and caught its wrapper mid write_atomic". The audit
+never looks outside the ending session's own dir: `_audit` -> `_audited` ->
+`_signed_in_strays(session)` runs `check_leftovers`, `attempt_inventory` and
+`codex_inventory_strays` on `session.claim.attempt_dir` only (driver.py, `_signed_in_strays`),
+and the git-status part (`_unexplained`) never names an ignored build/ path. So the stray was
+found by func_0004B770's own audit, and its session had ended, 3 minutes earlier.
+
+What happened (files read on disk, nothing written):
+
+- `transcript.jsonl` (mtime 18:39:42.28): Codex ran `uv run --frozen reverseapoc attempt context`
+  (item_1, in_progress), then `error`/`turn.failed`: the ChatGPT usage limit. The session ended.
+- Ledger `build/driver/20261208-terra-nm/ledger/tacp__func_0004B770__attempt-1.jsonl` (mtime
+  18:39:47.142971100) holds one line, `context.md`: the brokered wrapper (cmd_context, cache
+  miss) rebuilt the pack, wrote `context.md` (18:39:47.113) and ledgered it.
+- `view/build/` mtime 18:39:47.142971100, the same tick as the ledger append: `_cache_store`'s
+  `mkdir` of `attempt-cache/`, then `write_atomic` opened `.context.json.<hex>.tmp` (`open("xb")`).
+- `broker/3915f2d354acf21e.response.json` (18:39:47.204, 60 ms later): exit 2, stderr
+  `wrote .../context.md; notes: ...` (printed just before `_cache_store`) then `the session ended
+  before the broker could answer`. `Broker.stop` saw the session end and `kill_tree`d the
+  running wrapper between the temp file's open and its write.
+- The quarantined copy is 0 bytes (`_quarantine` copies, so its mtime 18:42:43.835 is the audit's
+  time, not the file's): an `open("xb")` with nothing written, as the kill window says.
+- The audit ran at 18:42:43, 3 s after func_0007A0A0's record (18:42:40): it waited on the gate
+  lock under which audits run (inferred from the order; not traced further). The delay plays
+  no part: the file had sat there since 18:39:47.
+
+Root cause: not a race between sessions. The driver's own broker killed its own wrapper
+mid-`_cache_store` when the Codex session died on its usage limit, and the audit, as the
+2026-11-24 ruling fixed, takes the half-written cache temp file for a stray. Second instance of
+the U1 shape (a killed wrapper's write_atomic), on a target the ledger cannot vouch for.
+
+Proposed fix (needs the owner: it reverses the 2026-11-24 ruling for this shape), option 2 of
+above, made exact by a fact only the driver holds:
+
+1. The wrapper ledgers an intent before each unvouched write: `{"path": <target>, "writing":
+   true}` before `write_pack`/`write_atomic` of `context.md` and before `_cache_store`'s write
+   (read_wrapper_ledger ignores lines without a sha256, so older readers are unaffected).
+2. A new ordered reader of the ledger: a target is in flight when its last line is the intent.
+3. `Broker` records that it killed a running wrapper (`stop()` with `_proc` alive), which no
+   session can forge.
+4. `check_leftovers` (or a sibling) quarantines `.context.md.<16 hex>.tmp` and
+   `view/build/attempt-cache/.<entry>.json.<16 hex>.tmp` only when (2) and (3) both hold, the file
+   is regular, and nothing else in the ledger follows the intent; a Claude or Copilot session
+   (no broker) gets (2) alone, as U1 has. Everything else stays a stray.
+5. Tests first: the 20261208-terra-nm shape (ledger `context.md` + intent, empty
+   `.context.json.<hex>.tmp`, broker killed a wrapper) quarantines without a stop; the same
+   file with no intent, with the intent followed by the entry's own line, or with no broker kill,
+   stays a stray (`test_a_context_or_cache_temp_file_stays_a_stray` keeps the no-intent case).
+
+A cheaper alternative, also the owner's call: `Broker.stop` lets a running wrapper finish (bounded
+by RUN_TIMEOUT_S) before answering `_ENDED`, so a session cut off by a limit never leaves a
+half-written file; costs up to a check's length per dying session, and a wrapper killed by its
+own timeout still leaves the shape.
