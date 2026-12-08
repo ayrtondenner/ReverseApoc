@@ -65,3 +65,18 @@ says nothing about the match rate.
 `held-context-ablations`, then 2 x 120 picks of 64-255 B on one cheap arm (Haiku 5.5 or Terra),
 judged by the held-v1 decision rule (exact McNemar p < 0.05). Nothing is built until the owner
 rules.
+
+## Status (2026-12-08)
+
+Re-dispatched as new work and found already done at d45a03d5: `attempt diff` (attempt.py
+`diff_lines`, every run of checks/NNNN.diff.json with its class, cut at DIFF_LINES = 200 lines
+with a "... N more lines not shown; <path> holds every run" line), the class line in check's
+own summary (`_class_lines`), and the skill text (SKILL.md wrapper table row, class line,
+window paragraph). `uv run pytest -q tests/test_classify.py tests/test_attempt_wrapper.py -k
+"diff or class"` gives 92 passed, including `test_attempt_diff_prints_every_run_with_its_class`
+(the two-run done test) and `test_attempt_diff_bounds_its_output`. Nothing was rebuilt.
+
+Still open: the held A/B. Option (a) of the owner question has half its mechanism now:
+`drive --pack-variant` (8b96682f, todo held-context-ablations) exists with no-lookalikes,
+no-carry and effort-LEVEL, but no `no-full-diff` variant, so there is still no control arm.
+Adding one is the owner's call (with the skill-text question for writing-skills).
