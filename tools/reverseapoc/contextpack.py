@@ -652,6 +652,77 @@ def splice_definition(unit: str, function: str, source: str,
     return unit[:start] + block + rest
 
 
+def _line_after(text: str, i: int, limit: int) -> int:
+    """Where the line after the one holding `i` starts, but no further than `limit`."""
+    stop = text.find("\n", i, limit)
+    return limit if stop < 0 else stop + 1
+
+
+def _lead(text: str, items: Sequence[_Item], k: int) -> int:
+    """Where item `k` starts with the comments above it: the first non-blank character on the
+    lines after the previous item's line (a comment on that item's own line stays with it)."""
+    first = items[k].span[0]
+    after = _line_after(text, items[k - 1].span[1], first) if k else 0
+    return after + len(text[after:first]) - len(text[after:first].lstrip())
+
+
+def _placed(items: Sequence[_Item], start_of: Callable[[str], int | None]
+            ) -> list[tuple[int, str, int]]:  # fmt: skip
+    """(index, name, start) of each definition and INCLUDE_ASM marker whose name `start_of`
+    knows, in file order."""
+    placed = []
+    for k, item in enumerate(items):
+        if item.kind == MARKER:
+            found = unitdefs.MARKER_ANY.fullmatch(item.text)
+        elif item.kind == DEF:
+            found = unitdefs.DEFINITION_ANY.search(item.source)
+        else:
+            continue
+        start = start_of(found.group(1)) if found else None
+        if start is not None:
+            placed.append((k, found.group(1), start))
+    return placed
+
+
+def _out_of_order(placed: Sequence[tuple[int, str, int]], items: Sequence[_Item]
+                  ) -> tuple[int, str, int] | None:  # fmt: skip
+    """(index of the first definition placed after a row of a later address, its name, the
+    index of the first such row), or None."""
+    for n, (k, name, start) in enumerate(placed):
+        later = next((j for j, _, other in placed[:n] if other > start), None)
+        if later is not None and items[k].kind == DEF:
+            return k, name, later
+    return None
+
+
+def in_address_order(unit: str, start_of: Callable[[str], int | None]) -> str:
+    """`unit` with each function definition placed after a definition or INCLUDE_ASM marker of a
+    later row moved before the first of those, with the comments above it and the
+    declarations it needs (splice_definition), so the unit compiles its functions in the
+    original's address order (spike 014 E2: F-0021's hit appended after its sibling made
+    -oneatx pad the sibling). `start_of` gives a C name's row start, None for a helper."""
+    while True:
+        items = _items(unit)
+        found = _out_of_order(_placed(items, start_of), items)
+        if found is None:
+            return unit
+        k, name, target = found
+        lead, (first, end) = _lead(unit, items, k), items[k].span
+        comment = unit[lead:first]
+        cut = _line_after(unit, items[k - 1].span[1], lead)
+        line = _REST_OF_LINE.match(unit, end)
+        rest = unit[: cut] + unit[line.end() if line else end :]
+        at = _lead(unit, items, target)
+        gap = "" if not at or rest[:at].endswith("\n\n") else "\n"
+        marked = f"{rest[:at]}{gap}INCLUDE_ASM({name});\n\n{rest[at:]}"
+        spliced = splice_definition(marked, name, unit, unitdefs.DEFINITION_ANY)
+        if spliced is None:
+            raise ContextPackError(f"{name}: its definition cannot be moved to its address")
+        source = unit[first:end]
+        spliced = spliced.replace(source, comment + source, 1)
+        unit = spliced.rstrip("\n") + "\n" if spliced.endswith("\n") else spliced
+
+
 def definitions(text: str, pattern: re.Pattern[str] | None = None) -> dict[str, Definition]:
     """Each func_ placeholder the unit file defines at file scope (as configure.code_text reads
     it) with its head and source, sliced from `text` itself; with `pattern` (a definition

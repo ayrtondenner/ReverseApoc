@@ -302,11 +302,12 @@ def test_propose_uses_the_hitting_snapshot(tmp_path):
     report = flags.propose([RUN], repo=repo)
     assert report.added == ("F-0001",)
     (p,) = flags.read_queue(queue_of(repo))
-    hitting = (attempt_dir / "checks" / "0005.c").read_bytes()
-    assert (repo / p.candidate).read_bytes() == hitting
+    hitting = (attempt_dir / "checks" / "0005.c").read_text(encoding="utf-8")
+    ordered = contextpack.in_address_order(hitting, STARTS.get)  # spike 014 E2
+    assert (repo / p.candidate).read_text(encoding="utf-8") == ordered != hitting
     assert (repo / p.candidate).read_bytes() != (attempt_dir / "best" / f"{UNIT}.c").read_bytes()
     assert p.candidate == f"build/flags/F-0001/{UNIT}.c"
-    assert p.candidate_sha256 == lf_sha256(hitting.decode("utf-8"))
+    assert p.candidate_sha256 == lf_sha256(ordered)
     assert (p.exe, p.unit, p.glob, p.functions) == ("ufo2p", UNIT, f"src/ufo2p/{UNIT}.c", (F30,))
     assert p.base == BASE and p.rule == spec(4) and p.alternatives == (spec(5), spec(14), spec(15))
     assert p.source == "sweep" and p.status == "proposed" and p.regate_exit == -1
@@ -1037,7 +1038,8 @@ def test_regate_no_reduced_retry_when_the_target_misses(tmp_path):
     fake = FakeCheck({F30: 90.0, F50: 46.45})
     flags.regate(["F-0001"], repo=repo, check_fn=fake)
     (p,) = flags.read_queue(queue_of(repo))
-    assert len(fake.calls) == 1 and (p.status, p.regate_variant) == ("failed", "as-written")
+    # one as-written check per rule tried (the rule, then its one alternative), none reduced
+    assert len(fake.calls) == 2 and (p.status, p.regate_variant) == ("failed", "as-written")
 
 
 def test_reduced_swaps_the_neighbour_for_include_asm():
@@ -1154,6 +1156,124 @@ def test_regate_refusals(tmp_path):
     flags.write_queue(queue_of(repo), [dataclasses.replace(p, status="landed")])
     with pytest.raises(flags.FlagsError, match="landed"):
         flags.regate(["F-0001"], repo=repo, check_fn=FakeCheck())
+
+
+RULE, ALT1, ALT2 = ("wcc386@10.6 -4r -ot -s -fpi", "wcc386@10.6 -4r -oneatx -s -fpi",
+                    "wcc386@10.5 -4r -oneatx -s -fpi")  # fmt: skip
+
+
+class RuleCheck(FakeCheck):
+    """F30 scores 100 only under the rules in `passing` (read from the temporary cflags)."""
+
+    def __init__(self, passing: tuple[str, ...]):
+        super().__init__()
+        self.passing = passing
+
+    def __call__(self, exe, unit, **kw):
+        line = Path(kw["cflags"]).read_text(encoding="utf-8").splitlines()[-1]
+        self.scores = {} if any(f"  {rule}  #" in line for rule in self.passing) else {F30: 87.5}
+        return super().__call__(exe, unit, **kw)
+
+
+def _alternatives_repo(tmp_path: Path) -> Path:
+    repo = regate_repo(tmp_path)
+    (p,) = flags.read_queue(queue_of(repo))
+    flags.write_queue(queue_of(repo), [dataclasses.replace(p, alternatives=(ALT1, ALT2))])
+    return repo
+
+
+def test_regate_tries_the_alternatives_in_order(tmp_path):
+    """Spike 014 E3 (F-0085, owner ruling 2026-12-08): when the rule fails, the alternatives are
+    tried in order; the first that passes becomes the rule and the others stay alternatives,
+    and the report and the log name every rule tried with its result."""
+    repo = _alternatives_repo(tmp_path)
+    fake = RuleCheck((ALT1, ALT2))
+    report = flags.regate(["F-0001"], repo=repo, check_fn=fake)
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.status, p.regate_exit, p.rule, p.alternatives) == ("regated", 0, ALT1,
+                                                                 (RULE, ALT2))  # fmt: skip
+    assert len(fake.calls) == 2 and p.reason == "" and report.exit_code == 0
+    work = repo / "build" / "flags" / "F-0001"
+    assert f"  {ALT1}  #" in (work / "cflags.txt").read_text(encoding="utf-8")
+    assert [(v.rule, v.exit) for v in report.variants[0]] == [(RULE, 1), (ALT1, 0)]
+    out = report.format()
+    assert f"as-written under {RULE}: exit 1" in out and f"as-written under {ALT1}: exit 0" in out
+    log = json.loads((repo / p.regate_log).read_text(encoding="utf-8"))
+    assert log["rule"] == ALT1
+    assert [(v["rule"], v["exit"]) for v in log["variants"]] == [(RULE, 1), (ALT1, 0)]
+
+
+def test_regate_fails_with_the_first_rules_reason_when_no_alternative_passes(tmp_path):
+    repo = _alternatives_repo(tmp_path)
+    fake = RuleCheck(())
+    report = flags.regate(["F-0001"], repo=repo, check_fn=fake)
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.status, p.regate_exit, p.rule, p.alternatives) == ("failed", 1, RULE, (ALT1, ALT2))
+    assert len(fake.calls) == 3 and F30 in p.reason
+    work = repo / "build" / "flags" / "F-0001"
+    assert f"  {RULE}  #" in (work / "cflags.txt").read_text(encoding="utf-8")
+    assert [v.rule for v in report.variants[0]] == [RULE, ALT1, ALT2]
+    log = json.loads((repo / p.regate_log).read_text(encoding="utf-8"))
+    assert log["rule"] == RULE and len(log["variants"]) == 3
+
+
+def test_regate_tries_no_alternative_when_the_rule_passes(tmp_path):
+    repo = _alternatives_repo(tmp_path)
+    fake = RuleCheck((RULE, ALT1))
+    flags.regate(["F-0001"], repo=repo, check_fn=fake)
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.status, p.rule, p.alternatives) == ("regated", RULE, (ALT1, ALT2))
+    assert len(fake.calls) == 1
+
+
+# Spike 014 E2 (F-0021, owner ruling 2026-12-08): a session that appends its function after a
+# later row makes the unit compile out of the original's order, so a candidate keeps every
+# function at its address position (its INCLUDE_ASM marker's place).
+APPENDED = c_text(FA0, F30, marked=(F50,), tag="appended")  # F30 after F50's marker and FA0
+
+
+def _in_order(text: str, *needles: str) -> bool:
+    places = [text.index(needle) for needle in needles]
+    return places == sorted(places)
+
+
+ORDER = (f"int {F30}(int a)", f"INCLUDE_ASM({F50});", f"int {FA0}(int a)")
+
+
+def test_propose_puts_the_hit_at_its_address(tmp_path):
+    repo = make_repo(tmp_path)
+    make_attempt(repo, F30, checks=[(1, True, sweep_doc(F30, hits={5}), APPENDED)])
+    flags.propose([RUN], repo=repo)
+    (p,) = flags.read_queue(queue_of(repo))
+    text = (repo / p.candidate).read_text(encoding="utf-8")
+    assert _in_order(text, *ORDER) and p.candidate_sha256 == lf_sha256(text)
+    assert contextpack.definitions(text)[F30].source == (
+        contextpack.definitions(APPENDED)[F30].source)
+
+
+def test_regate_checks_and_pins_the_candidate_in_address_order(tmp_path):
+    """A candidate queued out of order (F-0021's) is checked in address order, and the queue
+    pins that text for approve."""
+    repo = regate_repo(tmp_path, candidate=APPENDED)
+    fake = FakeCheck()
+    flags.regate(["F-0001"], repo=repo, check_fn=fake)
+    (p,) = flags.read_queue(queue_of(repo))
+    (call,) = fake.calls
+    assert _in_order(call["text"], *ORDER) and p.status == "regated"
+    assert (repo / p.candidate).read_text(encoding="utf-8") == call["text"]
+    assert p.candidate_sha256 == lf_sha256(call["text"])
+
+
+def test_adopt_pins_the_candidate_in_address_order(tmp_path):
+    repo = make_repo(tmp_path)
+    p = _failed_by_conflict(repo)
+    by_hand = BY_HAND.replace(f"\nint {F30}(int a)\n{{\n    return a + (int)sizeof(T_0008);\n}}\n",
+                              "") + f"\nint {F30}(int a)\n{{\n    return a + 1;\n}}\n"
+    assert not _in_order(by_hand, f"int {F30}(", f"int {F50}(")
+    (repo / p.candidate).write_text(by_hand, encoding="utf-8", newline="\n")
+    (q,) = flags.adopt(["F-0001"], repo=repo)
+    text = (repo / p.candidate).read_text(encoding="utf-8")
+    assert _in_order(text, f"int {F30}(", f"int {F50}(") and q.candidate_sha256 == lf_sha256(text)
 
 
 def test_cli_regate(tmp_path, monkeypatch, capsys):

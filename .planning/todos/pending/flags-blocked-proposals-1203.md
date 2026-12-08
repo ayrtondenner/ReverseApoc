@@ -99,3 +99,4 @@ F-0107 and F-0112 landed; F-0021 and F-0098 regated to a broken committed siblin
 - The rule breaks a matched sibling (now 22, F-0021 and F-0098 included) or no rule fits the
   unit (3): design pending, re-match the sibling under the new rule first, a unit split second.
 - F-0131 failed its first regate; F-0005's candidate changed (`flags propose` again).
+- 2026-12-08: spike 014's two tooling fixes are in (owner ruling 2026-12-08): `flags regate` tries a proposal's alternatives in order when its rule fails and keeps the one that passes as the rule (F-0085), and propose, rebuild, adopt and the regate keep a candidate's functions in address order (F-0021's sibling). Re-gate F-0085 and F-0021 next; the gate rule 1b and the sibling re-match lane stay open.

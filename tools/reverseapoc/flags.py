@@ -485,6 +485,15 @@ class _Context:
             return int(found.group(1), _HEX)
         return next((row.start for row in self.rows(exe) if row.name == function), None)
 
+    def c_start(self, exe: str, name: str) -> int | None:
+        """The row start of a C name in a unit file: a placeholder's own address, else the row
+        symbols.csv names `name_` (a renamed function); None for a helper."""
+        found = _FUNC.fullmatch(name)
+        if found:
+            return int(found.group(1), _HEX)
+        linker = name + unitdefs.FUNC_LINK_SUFFIX
+        return next((row.start for row in self.rows(exe) if row.name == linker), None)
+
     def matched(self, exe: str, start: int, function: str) -> bool:
         return any(row.status == MATCHED and (row.start == start or row.name == function)
                    for row in self.status[exe])  # fmt: skip
@@ -599,21 +608,23 @@ def _next_id(proposals: Iterable[Proposal]) -> str:
     return f"F-{max(numbers, default=0) + 1:04d}"
 
 
-def _candidate(repo: Path, pid: str, hit: Hit) -> tuple[str, str]:
-    """Copy the C that hit to build/flags/<id>/<unit>.c: (its path, its LF sha256)."""
+def _candidate(ctx: _Context, pid: str, hit: Hit) -> tuple[str, str]:
+    """Copy the C that hit to build/flags/<id>/<unit>.c, its functions in address order
+    (_ordered): (its path, its LF sha256)."""
     data = hit.snapshot.read_bytes()
     try:
-        sha = lf_sha256(data.decode("utf-8"))
+        text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise FlagsError(f"{hit.snapshot}: not UTF-8 ({exc})") from None
+    ordered = _ordered(ctx, hit.exe, text)
     rel = FLAGS_DIR / pid / f"{hit.unit}.c"
-    (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-    write_atomic(repo / rel, data)
-    return rel.as_posix(), sha
+    (ctx.repo / rel).parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(ctx.repo / rel, data if ordered == text else ordered.encode("utf-8"))
+    return rel.as_posix(), lf_sha256(ordered)
 
 
 def _new_proposal(repo: Path, ctx: _Context, pid: str, hit: Hit) -> Proposal:
-    candidate, sha = _candidate(repo, pid, hit)
+    candidate, sha = _candidate(ctx, pid, hit)
     rule, *alternatives = hit.specs
     return Proposal(
         id=pid, exe=hit.exe, unit=hit.unit, glob=unit_rule_path(hit.exe, hit.unit), rule=rule,
@@ -625,6 +636,12 @@ def _new_proposal(repo: Path, ctx: _Context, pid: str, hit: Hit) -> Proposal:
         regate_log="", approved_by="", approved_date="", reason="", variant_sha256="",
         reverted=(),
     )  # fmt: skip
+
+
+def _ordered(ctx: _Context, exe: str, text: str) -> str:
+    """`text` with every function defined at its address position (spike 014 E2, owner ruling
+    2026-12-08: F-0021's hit, appended after its sibling, made -oneatx pad the sibling)."""
+    return contextpack.in_address_order(text, lambda name: ctx.c_start(exe, name))
 
 
 _MARKER = contextpack.INCLUDE_ASM_MARKER
@@ -834,10 +851,12 @@ def rebuild(ids: Sequence[str], *, repo: Path, queue: Path | None = None) -> tup
 ADOPTED = "candidate adopted by hand (flags adopt)"
 
 
-def _adopted(repo: Path, ctx: _Context, p: Proposal, hits: Sequence[Hit]) -> Proposal:
-    """`p` with the hand-edited candidate pinned: functions and rules from its evidence (the
-    rules every hit shares, in the first hit's order), keeps and siblings read again, re-gate
-    reset. Refused when no rule is shared or the candidate lacks a function's definition."""
+def _adopted(repo: Path, ctx: _Context, p: Proposal, hits: Sequence[Hit]
+             ) -> tuple[Proposal, str]:  # fmt: skip
+    """`p` with the hand-edited candidate pinned in address order (_ordered), and that text:
+    functions and rules from its evidence (the rules every hit shares, in the first hit's
+    order), keeps and siblings read again, re-gate reset. Refused when no rule is shared or the
+    candidate lacks a function's definition."""
     functions = tuple(dict.fromkeys(hit.function for hit in hits))
     common = [spec for spec in hits[0].specs if all(spec in hit.specs for hit in hits)]
     if not common:
@@ -851,13 +870,14 @@ def _adopted(repo: Path, ctx: _Context, p: Proposal, hits: Sequence[Hit]) -> Pro
     if missing:
         raise FlagsError(f"{p.id}: the candidate {p.candidate} does not define "
                          f"{', '.join(missing)}")  # fmt: skip
+    text = _ordered(ctx, p.exe, text)
     return dataclasses.replace(
         p, rule=common[0], alternatives=tuple(common[1:]), functions=functions,
         base=ctx.base(p.exe, p.unit), keeps=ctx.keeps(p.exe, p.unit),
         siblings=ctx.siblings(p.exe, p.unit, functions), candidate_sha256=lf_sha256(text),
         status=PROPOSED, regate_exit=NOT_RUN, regate_variant=EMPTY, regate_cflags_sha256="",
         regate_log="", reason=ADOPTED, variant_sha256="", reverted=(),
-    )  # fmt: skip
+    ), text  # fmt: skip
 
 
 def adopt(ids: Sequence[str], *, repo: Path, queue: Path | None = None) -> tuple[Proposal, ...]:
@@ -881,10 +901,13 @@ def adopt(ids: Sequence[str], *, repo: Path, queue: Path | None = None) -> tuple
                              f"({', '.join(OPEN_STATUSES)}) sweep proposal is adopted")  # fmt: skip
         hits = [_evidence_hit(ctx, p, path) for path in p.evidence]
         adopted.append((p, _adopted(repo, ctx, p, hits)))
-    for p, new in adopted:
+    for p, (new, text) in adopted:
+        path = repo / new.candidate
+        if path.read_bytes().decode("utf-8") != text:
+            write_atomic(path, text.encode("utf-8"))
         proposals[proposals.index(p)] = new
     write_queue(queue, proposals)
-    return tuple(new for _, new in adopted)
+    return tuple(new for _, (new, _) in adopted)
 
 
 def reject(ids: Sequence[str], by: str, reason: str, *, repo: Path, today: str | None = None,
@@ -1277,10 +1300,11 @@ class Variant:
     exit: int
     problems: tuple[str, ...]
     check: Mapping[str, Any] | None = None  # check's JSON; None when it raised
+    rule: str = ""  # the rule the check ran under (the proposal's, or an alternative tried)
 
     def to_json(self) -> dict[str, Any]:
-        return {"variant": self.name, "exit": self.exit, "problems": list(self.problems),
-                "check": self.check}  # fmt: skip
+        return {"variant": self.name, "rule": self.rule, "exit": self.exit,
+                "problems": list(self.problems), "check": self.check}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -1303,7 +1327,7 @@ class RegateReport:
             lines.append(f"{p.id}  {p.exe}/{p.unit} under {p.rule}: {p.status} (exit "
                          f"{p.regate_exit}, {p.regate_variant}); log {p.regate_log}")  # fmt: skip
             for run in runs:
-                lines.append(f"  {run.name}: exit {run.exit}")
+                lines.append(f"  {run.name} under {run.rule}: exit {run.exit}")
                 lines += [f"    {problem}" for problem in run.problems]
         lines.append("a re-gate is evidence for the owner's approval; it never edits "
                      "config/cflags.txt or src/")  # fmt: skip
@@ -1439,46 +1463,81 @@ def _with_matched(repo: Path, p: Proposal, text: str) -> tuple[str, tuple[str, .
     return text, tuple(spliced)
 
 
-def _regate_one(env: _Regate, p: Proposal) -> tuple[Proposal, tuple[Variant, ...]]:
-    committed = env.config / "cflags.txt"
-    sha = cflags_sha256(committed)
+def _under_rule(env: _Regate, ctx: _Context, p: Proposal, text: str, refused: Variant | None
+                ) -> tuple[Proposal, list[Variant]]:  # fmt: skip
+    """The checks of `text` under `p.rule` (build/flags/<id>/cflags.txt): as written, then the
+    reduced variant when only co-defined neighbours miss (D-28); `p` with the variant pinned,
+    refreshed on a pass, its status, exit and reason set. `refused` is the R2 splice's
+    failure, which no rule changes."""
     work = env.work(p)
-    cflags = work / TEMP_CFLAGS
-    temp_cflags(cflags, committed, p, versions=_versions(env.config))
-    text = (env.repo / p.candidate).read_bytes().decode("utf-8")
-    try:
-        text, spliced = _with_matched(env.repo, p, text)
-    except FlagsError as exc:
-        first, result, spliced = Variant(AS_WRITTEN, EXIT_MISMATCH, (_ascii(str(exc)),)), None, ()
+    temp_cflags(work / TEMP_CFLAGS, env.config / "cflags.txt", p, versions=_versions(env.config))
+    if refused is not None:
+        first, result = refused, None
     else:
-        if spliced:  # R2: approve lands this text, pinned by the queue's candidate_sha256
-            write_atomic(env.repo / p.candidate, text.encode("utf-8"))
-            p = dataclasses.replace(p, candidate_sha256=lf_sha256(text))
-        first, result = _variant(env, p, AS_WRITTEN, text, cflags)
+        first, result = _variant(env, p, AS_WRITTEN, text, work / TEMP_CFLAGS)
     runs = [first]
     neighbours = _neighbours(p, result) if result is not None and first.exit else []
     reduced = _reduce_all(text, neighbours) if neighbours else None
     if reduced is not None:
-        variant, result = _variant(env, p, REDUCED, reduced, cflags)
+        variant, result = _variant(env, p, REDUCED, reduced, work / TEMP_CFLAGS)
         runs.append(variant)
     final = runs[-1]
     pinned = _pin_variant(env, p, final, reduced, neighbours)
     if final.exit == EXIT_OK and result is not None:
-        pinned = _refreshed(_Context(env.repo), pinned, result)
-    log = work / REGATE_LOG
-    record = {"id": p.id, "exe": p.exe, "unit": p.unit, "rule": p.rule,
-              "cflags": _relative(env.repo, cflags), "cflags_sha256": sha,
-              "candidate_sha256": p.candidate_sha256, "variant_sha256": pinned.variant_sha256,
-              "reverted": list(pinned.reverted), "spliced": list(spliced),
-              "variants": [run.to_json() for run in runs]}  # fmt: skip
-    write_atomic(log, (json.dumps(record, indent=2) + "\n").encode("ascii"))
+        pinned = _refreshed(ctx, pinned, result)
     reason = "" if final.exit == EXIT_OK else _ascii(
         f"re-gate exit {final.exit} ({final.name}): {'; '.join(final.problems)}")[:_REASON_CAP]
     return dataclasses.replace(
         pinned, status=REGATED if final.exit == EXIT_OK else FAILED, regate_exit=final.exit,
-        regate_variant=final.name, regate_cflags_sha256=sha,
-        regate_log=_relative(env.repo, log), reason=reason,
-    ), tuple(runs)  # fmt: skip
+        regate_variant=final.name, reason=reason,
+    ), [dataclasses.replace(run, rule=p.rule) for run in runs]  # fmt: skip
+
+
+def _regate_one(env: _Regate, p: Proposal) -> tuple[Proposal, tuple[Variant, ...]]:
+    """The candidate with the committed C of the unit's matched functions (R2) and in address
+    order (spike 014 E2), then checked under the proposal's rule and, while it fails, under
+    each alternative in order (spike 014 E3, owner ruling 2026-12-08). The first rule that
+    passes becomes the rule, every other one an alternative; when none passes the proposal
+    keeps its rule and the first rule's failure. The log names every rule tried."""
+    committed = env.config / "cflags.txt"
+    sha = cflags_sha256(committed)
+    work = env.work(p)
+    ctx = _Context(env.repo)
+    queued = (env.repo / p.candidate).read_bytes().decode("utf-8")
+    refused, spliced, text = None, (), queued
+    try:
+        text, spliced = _with_matched(env.repo, p, queued)
+    except FlagsError as exc:
+        refused = Variant(AS_WRITTEN, EXIT_MISMATCH, (_ascii(str(exc)),))
+    else:
+        text = _ordered(ctx, p.exe, text)
+        if text != queued:  # approve lands this text, pinned by the queue's candidate_sha256
+            write_atomic(env.repo / p.candidate, text.encode("utf-8"))
+            p = dataclasses.replace(p, candidate_sha256=lf_sha256(text))
+    rules = (p.rule, *p.alternatives)
+    tried: list[Proposal] = []
+    runs: list[Variant] = []
+    for rule in rules:
+        others = tuple(other for other in rules if other != rule)
+        done, variants = _under_rule(env, ctx, dataclasses.replace(p, rule=rule,
+                                                                   alternatives=others),
+                                     text, refused)  # fmt: skip
+        tried.append(done)
+        runs += variants
+        if done.status == REGATED or refused is not None:
+            break
+    chosen = tried[-1] if tried[-1].status == REGATED else tried[0]
+    if chosen is not tried[-1]:  # the temporary cflags file holds the queue's rule
+        temp_cflags(work / TEMP_CFLAGS, committed, chosen, versions=_versions(env.config))
+    log = work / REGATE_LOG
+    record = {"id": p.id, "exe": p.exe, "unit": p.unit, "rule": chosen.rule,
+              "cflags": _relative(env.repo, work / TEMP_CFLAGS), "cflags_sha256": sha,
+              "candidate_sha256": p.candidate_sha256, "variant_sha256": chosen.variant_sha256,
+              "reverted": list(chosen.reverted), "spliced": list(spliced),
+              "variants": [run.to_json() for run in runs]}  # fmt: skip
+    write_atomic(log, (json.dumps(record, indent=2) + "\n").encode("ascii"))
+    return dataclasses.replace(chosen, regate_cflags_sha256=sha,
+                               regate_log=_relative(env.repo, log)), tuple(runs)  # fmt: skip
 
 
 def _refreshed(ctx: _Context, p: Proposal, result: check.CheckResult) -> Proposal:
@@ -1560,9 +1619,10 @@ def regate(
     src/ with the candidate in place (build/flags/<id>/src) under the committed cflags plus the
     proposal's one rule line (build/flags/<id>/cflags.txt), then gate's cross-check. When only
     co-defined neighbours miss, the reduced variant retries with them as INCLUDE_ASM (D-28).
-    Writes regate_exit, regate_variant, regate_cflags_sha256, regate_log and the status to the
-    queue after each proposal, and on a pass functions, keeps and siblings (_refreshed); never
-    writes src/ or config/cflags.txt."""
+    When the rule fails, each alternative is tried in order and the first that passes becomes
+    the rule (_regate_one, spike 014). Writes regate_exit, regate_variant,
+    regate_cflags_sha256, regate_log and the status to the queue after each proposal, and on a
+    pass functions, keeps and siblings (_refreshed); never writes src/ or config/cflags.txt."""
     repo = Path(repo)
     queue = Path(queue) if queue is not None else repo / QUEUE
     proposals = read_queue(queue)

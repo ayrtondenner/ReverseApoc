@@ -899,3 +899,41 @@ def test_a_cut_cross_exe_lookalike_names_its_exe():
     pad = PACK_CAP - _size(**_big_inputs(lookalikes=looks)) + 2  # one byte over
     pack = build_pack(**_big_inputs(pad, lookalikes=looks))
     assert pack.truncated == ("look-alike func_00011000 (tacp)",)
+
+
+# ---- address order: a definition goes where its row sits (spike 014 E2, F-0021) ----
+
+APPENDED = ('/* made up */\n#include "common.h"\n\nINCLUDE_ASM(func_00010000);\n'
+            "INCLUDE_ASM(func_00010040);\n\n/* named: a renamed row after both */\n"
+            "void named_last(void)\n{\n}\n\nstruct unk_0004 {\n    short id;\n};\n\n"
+            "extern struct unk_0004 table_0004[];\n\n/* void: EAX is not set */\n"
+            "void func_00010010(void)\n{\n    table_0004[0].id = -1;\n}\n")  # fmt: skip
+ORDER_STARTS = {"func_00010000": 0x10000, "func_00010010": 0x10010, "func_00010040": 0x10040,
+                "named_last": 0x10080}  # fmt: skip
+
+
+def _positions(text: str, *needles: str) -> list[int]:
+    return [text.index(needle) for needle in needles]
+
+
+def test_in_address_order_moves_an_appended_definition_to_its_place():
+    """A definition after a row of a later address moves before the first such row, with its
+    leading comment and the declarations it needs; the rest of the file keeps its order."""
+    text = contextpack.in_address_order(APPENDED, ORDER_STARTS.get)
+    first, moved, comment, table, later, last = _positions(
+        text, "INCLUDE_ASM(func_00010000);", "void func_00010010(void)", "/* void: EAX",
+        "extern struct unk_0004 table_0004[];", "INCLUDE_ASM(func_00010040);",
+        "void named_last(void)")  # fmt: skip
+    assert first < table < comment < moved < later < last
+    assert text.count("struct unk_0004 {") == 1 and text.count("table_0004[];") == 1
+    assert text.count("/* void: EAX is not set */") == 1
+    assert contextpack.definitions(text)["func_00010010"].source == (
+        contextpack.definitions(APPENDED)["func_00010010"].source)
+    assert contextpack.in_address_order(text, ORDER_STARTS.get) == text
+
+
+def test_in_address_order_leaves_an_ordered_unit_and_unknown_names_alone():
+    ordered = ('#include "common.h"\n\nINCLUDE_ASM(func_00010000);\n\n'
+               "static int helper(void)\n{\n    return 1;\n}\n\n"
+               "int func_00010010(void)\n{\n    return helper();\n}\n")  # fmt: skip
+    assert contextpack.in_address_order(ordered, ORDER_STARTS.get) == ordered
