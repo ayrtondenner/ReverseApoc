@@ -1,0 +1,3 @@
+# F-0073's proposed rule, for the sibling candidate's path.
+*  wcc386@10.6  -4r -s -fpi
+.planning/spikes/014-flag-neighbours/siblings/F-0073/u_000414d0.c  wcc386@10.6 -4r -ot -s -fpi

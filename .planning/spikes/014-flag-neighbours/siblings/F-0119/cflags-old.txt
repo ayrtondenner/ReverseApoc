@@ -1,0 +1,2 @@
+# Unit's committed rule (the * default), for the sibling candidate's path.
+*  wcc386@10.6  -4r -s -fpi

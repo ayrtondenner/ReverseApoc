@@ -9,6 +9,8 @@ paths:
   no `//`, no mixed declarations and code, no VLAs, no `inline`, no C99 or C++ features.
 - A matched function is byte-identical to the original. Never restructure, simplify, reorder
   declarations, or "modernize" a function that already matches: any shape change alters codegen.
+  One exception (owner ruling 2026-12-08): a sibling's C in a `flags approve` landing, under the
+  four conditions in docs/matching.md "Sibling C in a flags landing".
 - The YAGNI section in `.claude/rules/tools.md` does not apply here, nor to any C or header file
   elsewhere: the original binary alone dictates the shape, and no edit simplifies, de-duplicates
   or reuses code.

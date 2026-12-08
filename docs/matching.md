@@ -116,6 +116,17 @@ Phase 4 recorded the compiler and the default flags per EXE (whole-binary scans,
 
 Both rows are the `*` default of `config/cflags.txt`, a whole-binary result per EXE (D-09). 10.5 gives the same objects as 10.6 on the probe, and 11.0 ties with 10.6 at `-4r` on the decisive idioms (still tied after the two Phase 5 leaf matches, which separate no candidate; Phase 6 records the evidence of each pilot match). The 40 (UFO2P) and 32 (TACP) functions that call `__CHK` were built without `-s`; they get their own rows once a match reaches one (neither Phase 5 match calls `__CHK`). The first two hand matches (UFO2P func_000A3980 in `src/ufo2p/u_000a34f0.c`, TACP func_00055080 in `src/tacp/u_00054f20.c`) both matched under the `*` default, so no per-glob rule exists yet ([toolchain.md "Phase 5 match evidence"](toolchain.md#phase-5-match-evidence)). The flags table with the evidence for each flag is [toolchain.md "Flags"](toolchain.md#flags).
 
+### Sibling C in a flags landing (owner ruling 2026-12-08)
+
+Matched C keeps its shape ([ceremonies.md](ceremonies.md#the-one-rule-matched-c-keeps-its-shape)), with one narrow exception for a per-unit rule change. A flags landing may change the C of an already-matched sibling in the proposal's unit only when all four hold:
+
+1. the sibling's new C is exact under both the unit's old rule and the proposal's new rule;
+2. it lands in the same `flags approve` commit as the rule, so the gate proves the whole unit under the new rule;
+3. that commit names the sibling whose C changed and why;
+4. the change keeps the function's meaning: C89, the project's style, no inline assembly or `#pragma`.
+
+No other matched function changes C this way, and a sibling that no meaning-preserving C makes exact under both rules blocks the proposal. Found by spike 014 ([README](../.planning/spikes/014-flag-neighbours/README.md), E4 and E5): F-0073 swaps the declarations `int i; int j;` in tacp func_00041720, F-0119 reads `p->f_66` into a local first in ufo2p func_00038510.
+
 ## Known idioms
 
 C shapes and the code Watcom emits for them (switches, loops, byte compares, struct copies, division by constants, register allocation order).
