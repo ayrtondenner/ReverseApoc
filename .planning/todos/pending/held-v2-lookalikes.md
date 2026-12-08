@@ -2,7 +2,7 @@
 title: held-v2, a held set with power, and the look-alike test on it
 created: 2026-11-25
 area: evaluation
-files: config/benchmarks/held-v2.txt, config/benchmarks/reserved.txt, docs/benchmarks/held-v2-lookalikes.md, tests/test_stats.py
+files: config/benchmarks/held-v2.txt, config/benchmarks/held-v2b.txt, config/benchmarks/reserved.txt, docs/benchmarks/held-v2-lookalikes.md, tests/test_stats.py
 source: held-v1c ablations (docs/model-comparison.md, 2026-11-25): 0 exact in all four conditions, 0 discordant, p = 1.0
 ---
 
@@ -40,3 +40,11 @@ Design: docs/superpowers/specs/2026-11-25-held-v2-design.md.
 
 - 2026-11-25: designed, rulings taken; reservation tooling, freeze and pre-registration in this
   batch. Runs not launched (waiting for the reset and the owner's go).
+- 2026-12-08: the dry run refused held-v2.txt (tacp 0x0003A760, ufo2p 0x000B76D0, 0x000B76F0
+  matched on 2026-11-28 by the F-0093 flags landing and two twins landings). Per the
+  pre-registration both runs now use config/benchmarks/held-v2b.txt (271 picks: 31 / 118 / 122),
+  frozen at d45a03d5 and reserved; ids and list path unchanged (owner ruling 2026-12-08);
+  amendment in docs/benchmarks/held-v2-lookalikes.md. Run commands:
+  `uv run reverseapoc drive --hold --picks config/benchmarks/held-v2b.txt --arm claude-haiku-5-5=8 --arm-budget claude-haiku-5-5=2.8%week --attempts 1 --max-sessions 274 --run 20261127-v2-base`
+  and the same with `--pack-variant no-lookalikes --run 20261127-v2-lookalike-off`. Landing gap:
+  todo reserved-rows-in-landings.

@@ -2011,6 +2011,72 @@ def test_held_v2_is_reserved():
     assert driver.read_picks(HELD_V2) <= driver.reserved_keys(REPO_ROOT / "config")
 
 
+# held-v2b (2026-12-08, the pre-registration's "Ineligible picks" rule): held-v2 without the
+# picks matched since its freeze, frozen at _HELD_V2B_BASE; the 2026-12-08 dry run refused
+# held-v2 on them (twin and flag landings of 2026-11-28 matched them; reserved.txt does not
+# reach those landings).
+
+HELD_V2B = REPO_ROOT / "config" / "benchmarks" / "held-v2b.txt"
+_HELD_V2B_BASE = "d45a03d5"  # the commit whose status.csv decided which picks were dropped
+_HELD_V2B_DROPPED = ("tacp 0x0003A760", "ufo2p 0x000B76D0", "ufo2p 0x000B76F0")
+_HELD_V2B_GROUPS = (31, 118, 122)  # under 64 B, 64 to 127 B, 128 to 255 B
+
+
+def test_held_v2b_is_held_v2_without_the_dropped_picks():
+    """Same order as held-v2, the dropped picks left out; the header names the date, the
+    source set, the base commit and every dropped pick."""
+    from reverseapoc import driver
+
+    kept = [line for line in _listed(HELD_V2) if line not in _HELD_V2B_DROPPED]
+    assert _listed(HELD_V2B) == kept
+    assert len(driver.read_picks(HELD_V2B)) == _HELD_V2_COUNT - len(_HELD_V2B_DROPPED) == 271
+    header = HELD_V2B.read_text(encoding="utf-8")
+    assert "2026-12-08" in header and "held-v2.txt" in header and _HELD_V2B_BASE in header
+    assert all(pick in header for pick in _HELD_V2B_DROPPED)
+
+
+def test_held_v2b_dropped_exactly_the_matched_picks(tmp_path):
+    """At the base commit every dropped pick is matched and every kept one is not; a clone
+    without that commit (a shallow CI checkout) skips."""
+    from reverseapoc.status import read_status
+
+    if reverseapoc.stats.is_shallow(REPO_ROOT):
+        pytest.skip("shallow clone: the base commit may be missing")
+    matched = set()
+    for exe in ("ufo2p", "tacp"):
+        (tmp_path / f"{exe}.csv").write_bytes(_show(_HELD_V2B_BASE, f"config/{exe}/status.csv"))
+        matched |= {f"{exe} 0x{row.start:08X}" for row in read_status(tmp_path / f"{exe}.csv")
+                    if row.status == "matched"}  # fmt: skip
+    assert {line for line in _listed(HELD_V2) if line in matched} == set(_HELD_V2B_DROPPED)
+
+
+def test_held_v2b_size_groups():
+    """All three dropped picks were under 64 B: 31, 118 and 122 picks remain."""
+    from reverseapoc import driver
+
+    sizes = reverseapoc.stats.read_sizes(REPO_ROOT / "config")
+    groups = [0, 0, 0]
+    for key in driver.read_picks(HELD_V2B):
+        groups[0 if sizes[key] < 64 else 1 if sizes[key] < 128 else 2] += 1
+    assert tuple(groups) == _HELD_V2B_GROUPS and max(sizes[k] for k in
+                                                     driver.read_picks(HELD_V2B)) < 256
+
+
+def test_no_held_v2b_pick_is_on_the_hand_off_board():
+    import csv
+
+    with (REPO_ROOT / "config" / "handoff.csv").open(encoding="utf-8") as handle:
+        board = {f"{r['exe']} 0x{int(r['address'], 16):08X}" for r in csv.DictReader(handle)}
+    assert set(_listed(HELD_V2B)) & board == set()
+
+
+def test_held_v2b_is_reserved():
+    from reverseapoc import driver
+
+    assert "held-v2b.txt" in driver.reserved_sets(REPO_ROOT / "config")
+    assert driver.read_picks(HELD_V2B) <= driver.reserved_keys(REPO_ROOT / "config")
+
+
 # ---- todo drive-worker-throughput: the driver's steps per attempt (`stats --run`) ----
 
 

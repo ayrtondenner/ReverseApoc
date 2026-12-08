@@ -161,3 +161,38 @@ comparison". It gives:
 - every run that doesn't count.
 
 The stats files go under `build/gate/20261127-v2/`.
+
+## Amendment of 2026-12-08: held-v2b (before any run)
+
+The pre-registered dry run of 2026-12-08 refused held-v2.txt: "already matched: tacp 0x0003A760,
+ufo2p 0x000B76D0, ufo2p 0x000B76F0". No run of the pair had started. Under "Ineligible picks"
+above, both runs now use [config/benchmarks/held-v2b.txt](../../config/benchmarks/held-v2b.txt),
+held-v2 without those three picks, in held-v2's order, frozen at commit `d45a03d5` with
+held-v1b's tests (tests/test_stats.py) and reserved in config/benchmarks/reserved.txt. The sample
+is not redrawn.
+
+- **Dropped picks.** All three are under 64 B, and all three were matched on 2026-11-28:
+  - tacp 0x0003A760 (29 B), by the flags landing of F-0093 (`14bb47f8`, a flag rule the twins
+    planner proposed for unit u_0003a120);
+  - ufo2p 0x000B76D0 (32 B), by a twins landing (`04eb1cd5`, twin of tacp func_000A5BA0);
+  - ufo2p 0x000B76F0 (32 B), by a twins landing (`c042cdee`, twin of tacp func_000A5BC0).
+- **Cause.** reserved.txt keeps reserved rows out of the night queues (tier queue, Phase 6 pools,
+  near-miss lane), but not out of a `reverseapoc twins` landing or a `flags approve` landing,
+  which match functions of a unit without asking the queue. A follow-up todo
+  (`reserved-rows-in-landings`) covers the gap.
+- **New count.** 271 picks: 31 under 64 B, 118 at 64 to 127 B, 122 at 128 to 255 B.
+- **Run ids and list path (owner ruling 2026-12-08).** The runs keep the pre-registered ids
+  `20261127-v2-base` and `20261127-v2-lookalike-off`. The analysed list keeps its path,
+  `build/gate/20261127-v2/with-lookalike.txt`, and is computed over held-v2b at the run commit.
+  Its count at 6e55ae16 (147 of 274) is no longer the planned count; the count at the run commit
+  goes into the results as before.
+- **Commands.** `--max-sessions` stays 274, above the 271 picks, so one session per pick still
+  fits; the budget is unchanged.
+
+```
+uv run reverseapoc drive --hold --picks config/benchmarks/held-v2b.txt --arm claude-haiku-5-5=8 --arm-budget claude-haiku-5-5=2.8%week --attempts 1 --max-sessions 274 --run 20261127-v2-base
+uv run reverseapoc drive --hold --picks config/benchmarks/held-v2b.txt --arm claude-haiku-5-5=8 --arm-budget claude-haiku-5-5=2.8%week --attempts 1 --max-sessions 274 --pack-variant no-lookalikes --run 20261127-v2-lookalike-off
+```
+
+- **Release.** After `--land-held`, one commit removes both held-v2.txt and held-v2b.txt from
+  reserved.txt.

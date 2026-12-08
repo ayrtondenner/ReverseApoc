@@ -6,3 +6,7 @@
 # starts a comment. A named file that is missing, or a name that is not a plain file name,
 # refuses the drive. Release a set by deleting its line in a commit.
 held-v2.txt
+# held-v2b (2026-12-08): held-v2 less its three picks matched since the freeze; the held pair
+# runs over it. held-v2.txt stays listed: its other rows are all held-v2b's, which a --hold
+# night over held-v2b queues, and both lines are released together after --land-held.
+held-v2b.txt
