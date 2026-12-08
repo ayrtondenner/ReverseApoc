@@ -157,3 +157,33 @@ A cheaper alternative, also the owner's call: `Broker.stop` lets a running wrapp
 by RUN_TIMEOUT_S) before answering `_ENDED`, so a session cut off by a limit never leaves a
 half-written file; costs up to a check's length per dying session, and a wrapper killed by its
 own timeout still leaves the shape.
+
+## Owner ruling (2026-12-08) and Done
+
+Chosen: the proposal above, reversing the 2026-11-24 ruling for these two targets only
+(`context.md` and the attempt-cache entries); everything else stays a stray.
+
+- `attempt._intend` appends `{"path", "writing": true}` to the wrapper ledger before each
+  `context.md` write (`cmd_context` on a hit, `_rebuild_pack` before `write_pack` on a miss)
+  and each cache store (`_cache_store`, asm and context); a failed store ends it with
+  `{"path", "writing": false}`. `read_wrapper_ledger` ignores both (no sha256).
+- `driver.wrapper_in_flight` reads the ledger in order: a target is in flight when its last
+  line is the intent. `driver.write_leftovers` names, per target in flight, the one
+  `.<name>.<16 hex>.tmp` beside it (a regular file, the target's only temp, in the attempt dir
+  or the real cache dir, never through a link).
+- `broker.Broker.killed` records that the broker killed a running wrapper (at its stop or past
+  its bound); `_Session.broker_killed` carries it to the audit. A Codex session's write
+  leftovers are quarantined only with it; Copilot and agy sessions (no broker) rely on the
+  intent alone. The console says "a killed wrapper's temp file quarantined".
+- docs/model-routing.md "Faults the drive rides out" says so.
+
+Tests: `tests/test_codex.py::test_wrapper_in_flight_reads_the_ledger_in_order`,
+`::test_a_killed_context_or_cache_write_is_a_leftover_only_in_flight` (run 20261208-terra-nm's
+shape, other targets, a planted second temp), `::test_a_linked_cache_dir_is_never_walked_for_a_write_leftover`,
+`::test_a_context_or_cache_temp_file_not_in_flight_stays_a_stray` (the bcb705cd pin, renamed:
+no intent, still strays), `::test_run_20261208_terra_nm_does_not_stop_the_night`,
+`::test_the_terra_shape_without_its_proof_still_stops[no intent|no broker kill]`;
+`tests/test_copilot.py::test_a_killed_cache_store_needs_only_its_intent_without_a_broker[intent|no intent]`;
+`tests/test_broker.py::test_the_broker_records_each_wrapper_it_killed`;
+`tests/test_attempt_wrapper.py::test_view_context_and_asm_ledger_an_intent_before_each_write`.
+Nothing is left: moved to completed/.

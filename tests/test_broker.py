@@ -265,3 +265,22 @@ def test_a_wrapper_that_cannot_start_is_exit_2(tmp_path):
     with _serving(attempt_dir, env, wrapper=(str(tmp_path / "no-such-uv.exe"),)):
         reply = broker.request(["context"], env)
     assert reply.exit == attempt.EXIT_TOOL and "could not start the wrapper" in reply.stderr
+
+
+def test_the_broker_records_each_wrapper_it_killed(tmp_path):
+    """Owner ruling 2026-12-08 (run 20261208-terra-nm): `killed` is the driver's own record
+    that the broker killed a running wrapper, at its stop or past its bound, so a temp file
+    of a write in flight is provably the wrapper's; a wrapper that finished, or no request,
+    leaves it False."""
+    attempt_dir, env = _attempt(tmp_path)
+    with _serving(attempt_dir, env) as served:
+        broker.request(["context"], env)
+    assert served.killed is False
+    env["FAKEWRAPPER_SLEEP"] = "60"
+    with _serving(attempt_dir, env) as served:
+        _queue(attempt_dir, "00000000000000d1", json.dumps({"args": ["check"]}).encode())
+        _until(lambda: len(_records(tmp_path)) == 2)
+    assert served.killed is True
+    with _serving(attempt_dir, env, timeout_s=1) as served:
+        broker.request(["check"], env)
+    assert served.killed is True

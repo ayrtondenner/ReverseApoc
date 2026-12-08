@@ -1369,6 +1369,40 @@ def test_a_killed_checks_temp_file_beside_a_stray_still_stops(tmp_path, capsys, 
     assert ".tmp" not in stopped["detail"]
 
 
+CACHE_TEMP = "view/build/attempt-cache/.context.json.0123456789abcdef.tmp"  # 20261208-terra-nm
+
+
+def _killed_cache_store(*, intent: bool) -> Sess:
+    """A wrapper killed inside context's cache store: context.md ledgered, the entry's intent
+    last (or not, `intent`), and write_atomic's empty temp file."""
+    pack = "a made-up pack\n"
+    lines = [{"path": "context.md", "writing": True},
+             {"path": "context.md", "sha256": hashlib.sha256(pack.encode()).hexdigest()}]
+    lines += [{"path": "view/build/attempt-cache/context.json", "writing": True}] if intent else []
+    text = "".join(json.dumps(line) + "\n" for line in lines)
+    return Sess(write=None, files=(("context.md", pack), (CACHE_TEMP, ""),
+                                   (f"../../../ledger/{PER_SESSION}.jsonl", text)))  # fmt: skip
+
+
+@pytest.mark.parametrize("intent", [True, False], ids=["intent", "no intent"])
+def test_a_killed_cache_store_needs_only_its_intent_without_a_broker(
+        tmp_path, capsys, monkeypatch, intent):  # fmt: skip
+    """E2E, owner ruling 2026-12-08: a Copilot session has no broker, so the intent as the
+    target's last ledger line alone makes the temp file a quarantined leftover; without it
+    the file stops the night as a stray."""
+    rig, night, env = copilot_night(tmp_path, monkeypatch, spec=_killed_cache_store(intent=intent))
+    code, out, err = _run(capsys, rig, env)
+    stopped = [r for r in night.kinds("run") if r["event"] == "STOPPED"]
+    if intent:
+        assert code == 0 and stopped == [], err
+        assert list(night.quarantine.rglob(CACHE_TEMP.split("/")[-1]))
+        assert "a killed wrapper's temp file" in out + err
+    else:
+        assert code != 0 and stopped[0]["reason"] == driver.GUARDRAIL
+        assert f"{CACHE_TEMP}: a wrapper-owned file" in stopped[0]["detail"]
+    assert not (night.attempt_dir() / CACHE_TEMP).exists()
+
+
 def test_copilot_audit_clean_session(tmp_path, capsys, monkeypatch):
     """Wrapper forms only, reads inside the attempt dir and writes to its allowlisted files:
     no stop, the attempt recorded."""

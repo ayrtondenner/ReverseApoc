@@ -333,11 +333,24 @@ def _ledgered(claim: Claim, path: Path) -> None:
     """07.2-13 (D-26): append `path`'s attempt-dir-relative name and the sha256 of its bytes now
     to the claim's ledger (nothing without one). A failed append is an AttemptError, never
     silent: the audit would otherwise take the wrapper's own output for a forgery."""
+    _ledger_line(claim, path, lambda: {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+
+
+def _intend(claim: Claim, path: Path) -> None:
+    """Owner ruling 2026-12-08 (todo wrapper-temp-files-other, run 20261208-terra-nm): before a
+    write the ledger cannot vouch for after the fact (context.md, a cache store), append
+    {"path", "writing": true}, so a wrapper killed inside that write_atomic leaves the intent
+    as the target's last line and the driver's audit can take its temp file for the wrapper's.
+    read_wrapper_ledger ignores the line (no sha256). Nothing without a ledger."""
+    _ledger_line(claim, path, lambda: {"writing": True})
+
+
+def _ledger_line(claim: Claim, path: Path, more: Callable[[], dict]) -> None:
+    """Append {"path": `path` attempt-dir-relative, **more()} to the claim's ledger, if any."""
     if claim.ledger is None:
         return
     try:
-        line = {"path": path.relative_to(claim.attempt_dir).as_posix(),
-                "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}  # fmt: skip
+        line = {"path": path.relative_to(claim.attempt_dir).as_posix(), **more()}
         with claim.ledger.open("a", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps(line, sort_keys=True) + "\n")
     except (OSError, ValueError) as exc:
@@ -2313,16 +2326,21 @@ def _cache_hit(key: CacheKey) -> dict[str, Any] | None:
         return None
 
 
-def _cache_store(key: CacheKey, derived: dict[str, str | None], stdout: str, stderr: str) -> None:
-    """Keep one form's output. A fault costs the entry and one stderr line, never the output."""
+def _cache_store(claim: Claim, key: CacheKey, derived: dict[str, str | None], stdout: str,
+                 stderr: str) -> None:  # fmt: skip
+    """Keep one form's output. A fault costs the entry and one stderr line, never the output.
+    The store's intent precedes it in the ledger (`_intend`); a failed store, whose
+    write_atomic leaves no temp file, ends it with {"path", "writing": false}."""
     entry = {"facts": key.facts, "inputs": key.inputs, "derived": derived, "stdout": stdout,
              "stderr": stderr}  # fmt: skip
     try:
         key.path.parent.mkdir(parents=True, exist_ok=True)
+        _intend(claim, key.path)
         write_atomic(key.path, json.dumps(entry, sort_keys=True).encode("utf-8"))
     except OSError as exc:
         print(f"attempt {key.facts['form']}: cache not written: {type(exc).__name__}: "
               f"{_one_line(exc)}", file=sys.stderr)  # fmt: skip
+        _ledger_line(claim, key.path, lambda: {"writing": False})
 
 
 def _lookup(claim: Claim, form: str, name: str | None) -> tuple[CacheKey | None, dict | None]:
@@ -2356,7 +2374,7 @@ def cmd_asm(name: str | None) -> int:
     sys.stderr.write(line)  # the lifter's line comes before the listing, as before 261109-gzw
     sys.stdout.write(out)
     if key is not None:
-        _cache_store(key, derived, out, line)
+        _cache_store(claim, key, derived, out, line)
         _ledger_cache(claim, key)
     return EXIT_OK
 
@@ -2379,6 +2397,7 @@ def cmd_context() -> int:
         # Claim.from_env proved the attempt dir an existing directory below build/driver/ with
         # exact case: write_pack's T-06-29 guard.
         path = claim.attempt_dir / contextpack.PACK_FILE
+        _intend(claim, path)
         write_atomic(path, text.encode("utf-8"))
         derived = None
     else:
@@ -2387,7 +2406,7 @@ def cmd_context() -> int:
     sys.stdout.write(text)
     print(f"wrote {path.as_posix()}; notes: {claim.notes.as_posix()}", file=sys.stderr)
     if key is not None and derived is not None:
-        _cache_store(key, derived, text, "")  # the `wrote` line is printed fresh each run
+        _cache_store(claim, key, derived, text, "")  # the `wrote` line is printed fresh each run
         _ledger_cache(claim, key)
     return EXIT_OK
 
@@ -2405,5 +2424,6 @@ def _rebuild_pack(claim: Claim) -> tuple[str, Path, dict[str, str | None]]:
     derived = _digests(read)
     pack = make_pack(data, row, src=src, config=ROOTS.config, asm_root=ROOTS.asm, roots=ROOTS,
                      variants=claim.variants)  # fmt: skip
+    _intend(claim, claim.attempt_dir / contextpack.PACK_FILE)
     path = contextpack.write_pack(pack, claim.attempt_dir, root=ROOTS.repo)
     return pack.text, path, derived

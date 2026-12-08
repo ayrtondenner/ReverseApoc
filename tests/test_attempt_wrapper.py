@@ -3708,3 +3708,40 @@ def test_context_no_lookalikes_leaves_the_lookalikes_out(tree: attempt.Roots, mo
     assert text[0] == 0, text[2]
     assert "\n## Look-alikes\n\nnone\n" in text[1] and TWIN_LOOKALIKE not in text[1]
     assert "made-up earlier note" in text[1] and len(loads) == 1  # UFO2P.EXE only
+
+
+def test_view_context_and_asm_ledger_an_intent_before_each_write(tree: attempt.Roots,
+                                                                  monkeypatch, capsys):  # fmt: skip
+    """Owner ruling 2026-12-08 (todo wrapper-temp-files-other, run 20261208-terra-nm): before
+    each write the ledger cannot vouch for after the fact (context.md, a hit's or a miss's, and
+    every cache store) the wrapper appends {"path", "writing": true}, so a wrapper killed inside
+    write_atomic leaves the intent as that target's last line. Each intent is in the ledger when
+    its write starts, and its {"path", "sha256"} line follows the write."""
+    attempt_dir = _claim_b_view(tree, monkeypatch)
+    ledger = attempt_dir.parents[2] / "ledger" / "ufo2p__func_00010010__attempt-1.jsonl"
+    ledger.parent.mkdir(parents=True)
+    ledger.write_bytes(b"")
+    monkeypatch.setenv(attempt.WRAPPER_LEDGER_ENV, str(ledger))
+    seen: list[tuple[str, dict]] = []
+
+    def lines() -> list[dict]:
+        return [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines()]
+
+    for module in (attempt, contextpack):
+        real = module.write_atomic
+
+        def spy(path, data, real=real):
+            seen.append((Path(path).relative_to(attempt_dir).as_posix(), lines()[-1]))
+            return real(path, data)
+
+        monkeypatch.setattr(module, "write_atomic", spy)
+    assert _attempt(capsys, "context")[0] == 0  # a miss: the pack, then the cache store
+    assert _attempt(capsys, "context")[0] == 0  # a hit: the stored pack
+    assert _attempt(capsys, "asm")[0] == 0  # a miss: the cache store
+    cache = "view/build/attempt-cache"
+    order = ["context.md", f"{cache}/context.json", "context.md", f"{cache}/asm.json"]
+    assert [rel for rel, _ in seen] == order
+    assert all(last == {"path": rel, "writing": True} for rel, last in seen)
+    got = [(line["path"], "writing" if line.get("writing") is True else "sha256")
+           for line in lines()]  # fmt: skip
+    assert got == [(rel, kind) for rel in order for kind in ("writing", "sha256")]

@@ -1015,9 +1015,14 @@ need not take one night each. Give `--arm NAME=WORKERS` once per arm. NAME is an
   `checks/.<NNNN>.diff.json.<16 hex>.tmp`. When the wrapper's ledger shows that check in
   flight (its `checks/NNNN.c` ledgered, no `checks/NNNN.json`, and not the temp file's own
   target), the signed-in audit quarantines exactly that file without stopping and says so on
-  the console. Any other unseen file in `checks/` is still a stray, and so is a leftover
-  `.context.md.<hex>.tmp` or one under `view/build/attempt-cache/`: the ledger has no entry
-  that shows either write in flight. A check cut off between appending its line to
+  the console. Any other unseen file in `checks/` is still a stray. Before writing
+  `context.md` or a cache entry under `view/build/attempt-cache/`, the wrapper ledgers an
+  intent, `{"path", "writing": true}` (owner ruling 2026-12-08, run 20261208-terra-nm, where
+  the broker killed `attempt context` inside its cache store when the Codex session hit its
+  usage limit). A `.context.md.<16 hex>.tmp` or `.<entry>.json.<16 hex>.tmp` is quarantined
+  the same way only when the intent is that target's last ledger line, it is the target's
+  only temp file, and, in a Codex session, the driver's broker killed a running wrapper
+  (`Broker.killed`); otherwise it is a stray. A check cut off between appending its line to
   `checks.jsonl` and ledgering the file (run 20261204-haiku-terra: a Terra session hit its
   usage limit mid-check) leaves a log the ledger does not hold. The audit takes it as the
   wrapper's when it is the ledgered `checks.jsonl` (or none) plus whole lines, each naming a

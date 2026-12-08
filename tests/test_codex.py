@@ -578,27 +578,153 @@ def test_a_check_killed_saving_its_diff_leaves_a_leftover_and_nothing_else(tmp_p
     assert driver.check_leftovers(root, ledger, diffs=False) == [CHECK_LEFTOVER]
 
 
-def test_a_context_or_cache_temp_file_stays_a_stray(tmp_path):
-    """Owner ruling 2026-11-24 (todo wrapper-temp-files-other): no ledger line precedes
-    cmd_context's or write_pack's write of context.md or cmd_asm's cache store, and context's
-    cache store follows a context.md line that a cache hit leaves too, so the ledger cannot
-    show any of these writes in flight. Their temp files are never leftovers, even with
-    context.md ledgered and no cache entry in the ledger: the inventory judges them strays."""
+HEX16 = "0123456789abcdef"
+CTX_TEMP = f".context.md.{HEX16}.tmp"
+CACHE_CTX = "view/build/attempt-cache/context.json"
+CACHE_TEMP = f"view/build/attempt-cache/.context.json.{HEX16}.tmp"
+ASM_TEMP = f"view/build/attempt-cache/.asm.json.{HEX16}.tmp"
+NAMED_TEMP = f"view/build/attempt-cache/.asm.func_00001000.json.{HEX16}.tmp"
+
+
+def _intent(rel: str) -> str:
+    return json.dumps({"path": rel, "writing": True}) + "\n"
+
+
+def _vouch(rel: str, digest: str = "0" * 64) -> str:
+    return json.dumps({"path": rel, "sha256": digest}) + "\n"
+
+
+def test_wrapper_in_flight_reads_the_ledger_in_order(tmp_path):
+    """Owner ruling 2026-12-08: a target is in flight when its last ledger line is the
+    wrapper's intent {"path", "writing": true}; a later {"path", "sha256"} line for it ends the
+    write, a later intent starts another. Malformed lines, a "writing" that is not true and
+    no file at all name nothing; read_wrapper_ledger still takes only the sha256 lines."""
+    ledger = tmp_path / "ledger.jsonl"
+    assert driver.wrapper_in_flight(ledger) == set()
+    ledger.write_text(
+        _intent("context.md") + _vouch("context.md") + _intent(CACHE_CTX) + "not json\n"
+        + json.dumps({"path": "a.json", "writing": "yes"}) + "\n" + _intent("b.json")
+        + _vouch("b.json") + _intent("b.json") + json.dumps({"writing": True}) + "\n"
+        + _intent("c.json") + json.dumps({"path": "c.json", "writing": False}) + "\n",
+        encoding="utf-8")  # fmt: skip
+    assert driver.wrapper_in_flight(ledger) == {CACHE_CTX, "b.json"}
+    assert driver.read_wrapper_ledger(ledger) == {"context.md": "0" * 64, "b.json": "0" * 64}
+
+
+def _temps(root: Path, *rels: str, text: str = "") -> None:
+    for rel in rels:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+
+
+def test_a_killed_context_or_cache_write_is_a_leftover_only_in_flight(tmp_path):
+    """Owner ruling 2026-12-08 (reverses 2026-11-24 for these two targets): context.md's and a
+    cache entry's write_atomic temp file is the wrapper's leftover only when that target is in
+    flight (its last ledger line the intent); then it alone is, a regular file, the only temp
+    of that target. Run 20261208-terra-nm's shape: context.md ledgered, the context entry's
+    intent last, an empty .context.json.<16 hex>.tmp."""
+    root = tmp_path / "attempt-1"
+    _attempt_tree(root)
+    _temps(root, CTX_TEMP, CACHE_TEMP, ASM_TEMP, NAMED_TEMP)
+    assert driver.write_leftovers(root, {CACHE_CTX}) == [CACHE_TEMP]
+    flying = {"context.md", CACHE_CTX, "view/build/attempt-cache/asm.func_00001000.json"}
+    assert driver.write_leftovers(root, flying) == [CTX_TEMP, NAMED_TEMP, CACHE_TEMP]
+    assert driver.write_leftovers(root, set()) == []
+    # never another target: a checks/ file, a nested or a traversing name, a far path
+    for odd in ("checks/0001.json", "view/build/attempt-cache/x/y.json",
+                "view/build/attempt-cache/../../x.json", "view/context.md"):  # fmt: skip
+        assert driver.write_leftovers(root, {odd}) == [], odd
+    # a planted second temp of one target: neither is the wrapper's
+    _temps(root, f"view/build/attempt-cache/.context.json.{'f' * 16}.tmp")
+    assert driver.write_leftovers(root, {CACHE_CTX}) == []
+
+
+def test_a_linked_cache_dir_is_never_walked_for_a_write_leftover(tmp_path):
+    from test_driver import _plant_dir_link
+
+    root = tmp_path / "attempt-1"
+    _attempt_tree(root)
+    outside = tmp_path / "outside" / "attempt-cache"
+    _temps(outside, f".context.json.{HEX16}.tmp")
+    (root / "view" / "build").mkdir(parents=True)
+    _plant_dir_link(root / "view" / "build" / "attempt-cache", outside)
+    assert driver.write_leftovers(root, {CACHE_CTX}) == []
+
+
+def test_a_context_or_cache_temp_file_not_in_flight_stays_a_stray(tmp_path):
+    """The other side of the 2026-12-08 ruling (this pinned the 2026-11-24 one): with no intent
+    as the target's last line (context.md ledgered, no cache entry: the old ambiguous shape)
+    no such temp file is a leftover, of check_leftovers or write_leftovers; the inventory
+    judges each a stray."""
     root = tmp_path / "attempt-1"
     launch = _attempt_tree(root)
-    hex16 = "0123456789abcdef"
-    temps = (f".context.md.{hex16}.tmp", f"view/build/attempt-cache/.context.json.{hex16}.tmp",
-             f"view/build/attempt-cache/.asm.json.{hex16}.tmp",
-             f"view/build/attempt-cache/.asm.func_00001000.json.{hex16}.tmp")  # fmt: skip
+    temps = (CTX_TEMP, CACHE_TEMP, ASM_TEMP, NAMED_TEMP)
     (root / "context.md").write_text("pack\n", encoding="utf-8")
-    for rel in temps:
-        (root / rel).parent.mkdir(parents=True, exist_ok=True)
-        (root / rel).write_text("{", encoding="utf-8")
-    ledger = {"checks/0001.c": "x", "context.md": _sha(root / "context.md")}
+    _temps(root, *temps, text="{")
+    ledger_path = tmp_path / "ledger.jsonl"
+    pack = _vouch("context.md", _sha(root / "context.md"))
+    ledger_path.write_text(_vouch("checks/0001.c") + pack, encoding="utf-8")
+    ledger = driver.read_wrapper_ledger(ledger_path)
     assert driver.check_leftovers(root, ledger, diffs=True) == []
+    assert driver.write_leftovers(root, driver.wrapper_in_flight(ledger_path)) == []
     strays = dict(driver.codex_inventory_strays(driver.attempt_inventory(root), launch=launch,
                                                 ledger=ledger))  # fmt: skip
     assert set(temps) <= set(strays)
+
+
+# Run 20261208-terra-nm, 18:39:47: the brokered `attempt context` ledgered context.md, opened
+# the cache entry's temp file and was killed by the broker's stop before writing a byte.
+TERRA_LEDGER = f"build/driver/{RUN}/ledger/{EXE}__{FUNC}__attempt-1.jsonl"
+TERRA_PACK = "a made-up pack\n"
+
+
+def _terra(*, intent: bool = True) -> Sess:
+    lines = _intent("context.md") + _vouch("context.md", _sha_bytes(TERRA_PACK.encode()))
+    lines += _intent(CACHE_CTX) if intent else ""
+    return Sess(write=None, files=((f"{ATTEMPT}/context.md", TERRA_PACK),
+                                   (f"{ATTEMPT}/{CACHE_TEMP}", ""), (TERRA_LEDGER, lines)))
+
+
+def _broker_kills(monkeypatch) -> None:
+    """The broker's stop finds the wrapper still running and kills it (test_broker proves the
+    record on a real child process); here only the record is set."""
+    real = broker.Broker.stop
+
+    def stop(self):
+        real(self)
+        self.killed = True
+
+    monkeypatch.setattr(broker.Broker, "stop", stop)
+
+
+def test_run_20261208_terra_nm_does_not_stop_the_night(tmp_path, capsys, monkeypatch):
+    """E2E, owner ruling 2026-12-08: a Codex session whose broker killed the running wrapper
+    and whose ledger shows the cache entry in flight leaves its temp file quarantined, the
+    console names it, and the night goes on."""
+    _broker_kills(monkeypatch)
+    said: list[str] = []
+    rig, night, env = codex_night(tmp_path, monkeypatch, spec=_terra(), more={"say": said.append})
+    code, _, err = _run_codex(capsys, rig, env)
+    assert code == 0, err
+    assert [r for r in night.kinds("run") if r["event"] == "STOPPED"] == []
+    assert not (night.attempt_dir() / CACHE_TEMP).exists()
+    assert list(night.quarantine.rglob(CACHE_TEMP.split("/")[-1]))
+    assert any("a killed wrapper's temp file quarantined" in line for line in said), said
+
+
+@pytest.mark.parametrize("case", ["no intent", "no broker kill"])
+def test_the_terra_shape_without_its_proof_still_stops(tmp_path, capsys, monkeypatch, case):
+    """E2E: without the intent as the target's last line, or (a Codex session) without the
+    broker's own record of a kill, the same temp file stops the night as a stray."""
+    if case == "no intent":
+        _broker_kills(monkeypatch)
+    rig, night, env = codex_night(tmp_path, monkeypatch, spec=_terra(intent=case != "no intent"))
+    code, _, _ = _run_codex(capsys, rig, env)
+    assert code != 0
+    stopped = [r for r in night.kinds("run") if r["event"] == "STOPPED"][0]
+    assert stopped["reason"] == driver.GUARDRAIL, stopped
+    assert f"{CACHE_TEMP}: a wrapper-owned file the wrapper's ledger never saw" in (
+        stopped["detail"])  # fmt: skip
 
 
 def _sha_bytes(data: bytes) -> str:

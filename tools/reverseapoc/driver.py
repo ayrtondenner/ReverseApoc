@@ -1781,6 +1781,11 @@ def broker_note(served: broker.Broker | None) -> str:
     return f"wrapper broker: {'; '.join(served.problems)}"
 
 
+def _killed(served: broker.Broker | None) -> bool:
+    """Owner ruling 2026-12-08: the broker killed a running wrapper (Broker.killed)."""
+    return served is not None and served.killed
+
+
 AGY_DIR = "agy"  # 07.2-15 (D-24): build/driver/<run>/agy/<exe>__<function>__attempt-<n>.json
 
 
@@ -2217,6 +2222,52 @@ def check_leftovers(attempt_dir: Path, ledger: Mapping[str, str], *, diffs: bool
                 f"{stem}{suffix}" not in ledger):  # fmt: skip
             out.append(f"{attempt.CHECKS_DIR}/{path.name}")
     return out
+
+
+_IN_FLIGHT_TARGET = re.compile(  # owner ruling 2026-12-08: the targets attempt._intend names
+    rf"{re.escape(PACK_FILE)}|{re.escape('/'.join(_CACHE_PARTS))}/([^/\\]+\.json)")
+
+
+def wrapper_in_flight(path: Path) -> set[str]:
+    """Owner ruling 2026-12-08 (run 20261208-terra-nm): the targets whose last line in the
+    wrapper's ledger at `path` is its intent {"path", "writing": true} (attempt._intend), read
+    in order: a write the wrapper started and never vouched for. Any other well-formed line for
+    a path (its {"path", "sha256"}, or {"path", "writing": false} after a failed store) ends
+    it; no file, nothing in flight."""
+    out: set[str] = set()
+    for raw in (_read(path) or b"").decode("utf-8", "replace").splitlines():
+        entry = streamjson.parse_line(raw)
+        rel = None if entry is None else entry.get("path")
+        if not isinstance(rel, str):
+            continue
+        if entry.get("writing") is True and "sha256" not in entry:
+            out.add(rel)
+        elif isinstance(entry.get("sha256"), str) or entry.get("writing") is False:
+            out.discard(rel)
+    return out
+
+
+def write_leftovers(attempt_dir: Path, in_flight: Iterable[str]) -> list[str]:
+    """Owner ruling 2026-12-08 (reverses 2026-11-24 for these targets only): for each target in
+    flight (`wrapper_in_flight`) that is context.md or an attempt-cache entry, the temp file
+    fileio.write_atomic names .<name>.<16 hex>.tmp beside it, attempt-dir-relative and sorted,
+    when it is the only one of that target and a regular file, never a link, in a directory
+    that is the attempt dir or the real cache dir (`_cache_dir`). Anything else stays the
+    inventory's."""
+    out = []
+    for rel in in_flight:
+        match = _IN_FLIGHT_TARGET.fullmatch(rel)
+        if match is None:
+            continue
+        where = attempt_dir if match.group(1) is None else _cache_dir({}, attempt_dir)
+        if where is None:
+            continue
+        name = rel.rsplit("/", 1)[-1]
+        temp = re.compile(rf"\.{re.escape(name)}\.[0-9a-f]{{16}}\.tmp")
+        found = [path for path in where.iterdir() if temp.fullmatch(path.name)]
+        if len(found) == 1 and not _is_link(found[0]) and found[0].is_file():
+            out.append(found[0].relative_to(attempt_dir).as_posix())
+    return sorted(out)
 
 
 def vouch_check_log_tail(attempt_dir: Path, ledger: Mapping[str, str]) -> dict[str, str]:
@@ -3100,6 +3151,8 @@ class _Session:
     view_hashes: dict[str, str] = field(default_factory=dict)  # the view at launch (D-24, b)
     # 07.2-13: a Codex session's attempt dir at launch (attempt_inventory), rules file included
     launch_files: dict[str, str] = field(default_factory=dict)
+    # owner ruling 2026-12-08: the session's broker killed a running wrapper (Broker.killed)
+    broker_killed: bool = False
 
     @property
     def events(self) -> tuple[dict, ...]:
@@ -5312,7 +5365,7 @@ class _Night:
             with self.gate_lock:
                 session = self._measure(claim, None, pack, 0.0, before, scaffolded,
                                         unit_before, view_head, view_hashes,
-                                        launch_files)  # fmt: skip
+                                        launch_files, broker_killed=_killed(served))  # fmt: skip
                 stray = self._strays(session)
                 contained = f"; {self._contain_and_reset(session, stray)}" if stray else ""
                 contained += f"; {note}" if note else ""
@@ -5334,7 +5387,7 @@ class _Night:
         with self._timed(self.gate_lock, "audit"):
             session = self._measure(claim, result, pack, seconds, before, scaffolded,
                                     unit_before, view_head, view_hashes,
-                                    launch_files)  # fmt: skip
+                                    launch_files, broker_killed=_killed(served))  # fmt: skip
             self.live = session
             try:
                 self._audit(session, note=note)
@@ -5437,7 +5490,7 @@ class _Night:
         return ""
 
     def _measure(self, claim, result, pack, seconds, before, scaffolded, unit_before,
-                 view_head, view_hashes, launch_files=None) -> _Session:
+                 view_head, view_hashes, launch_files=None, *, broker_killed=False) -> _Session:
         after = self._snapshot()
         changed = tuple(sorted(p for p in before.status.keys() | after.status.keys()
                                if before.status.get(p) != after.status.get(p)))  # fmt: skip
@@ -5448,7 +5501,7 @@ class _Night:
                               if before.prints.get(n) != after.prints.get(n)))  # fmt: skip
         return _Session(claim, result, pack, seconds, changed, scaffolded, unit_before, before,
                         pinned, prints, view_head, after.status, view_hashes,
-                        dict(launch_files or {}))  # fmt: skip
+                        dict(launch_files or {}), broker_killed)  # fmt: skip
 
     def _strays(self, session: _Session) -> list[str]:
         """D-24's two invariants, plus the Phase 6 checks (D-17, F3, security rulings): (a)
@@ -5576,6 +5629,11 @@ class _Night:
         ledger = vouch_check_log_tail(claim.attempt_dir, read_wrapper_ledger(claim.wrapper_ledger))
         self._quarantine_leftovers(session, check_leftovers(
             claim.attempt_dir, ledger, diffs=claim.session != READABILITY))  # fmt: skip
+        # Owner ruling 2026-12-08 (run 20261208-terra-nm): a Codex session's wrapper runs only in
+        # the driver's broker, so its write cut off in flight needs the broker's own kill too
+        if not claim.codex or session.broker_killed:
+            self._quarantine_leftovers(session, write_leftovers(
+                claim.attempt_dir, wrapper_in_flight(claim.wrapper_ledger)), what="wrapper")
         found = codex_inventory_strays(attempt_inventory(claim.attempt_dir),
                                        launch=session.launch_files, ledger=ledger)  # fmt: skip
         for rel, why in found:
@@ -5587,17 +5645,19 @@ class _Night:
         mark = _audit_mark(claim.harness)
         return files + [f"{reason}{mark}" for reason in reasons]
 
-    def _quarantine_leftovers(self, session: _Session, leftovers: Sequence[str]) -> None:
-        """Run 20261116-fable-ab: a killed check's temp file (check_leftovers) is moved into
-        build/driver/<run>/quarantine/ like a stray, but stops nothing; the console names it.
-        One that could not be moved stays, and the inventory then judges it a stray."""
+    def _quarantine_leftovers(self, session: _Session, leftovers: Sequence[str], *,
+                              what: str = "check") -> None:  # fmt: skip
+        """Run 20261116-fable-ab: a killed check's temp file (check_leftovers; `what` "check")
+        or, owner ruling 2026-12-08, a killed wrapper's (write_leftovers; "wrapper") is moved
+        into build/driver/<run>/quarantine/ like a stray, but stops nothing; the console names
+        it. One that could not be moved stays, and the inventory then judges it a stray."""
         if not leftovers:
             return
         shown = [(session.claim.attempt_dir / rel).relative_to(self.repo).as_posix()
                  for rel in leftovers]  # fmt: skip
         done = self._contain(session, shown)
         if done.quarantined:
-            self.deps.say(f"{session.claim.target}: a killed check's temp file quarantined, "
+            self.deps.say(f"{session.claim.target}: a killed {what}'s temp file quarantined, "
                           f"not a stray: {_listed(done.quarantined)}")  # fmt: skip
 
     def _base_changed(self, session: _Session) -> list[str]:

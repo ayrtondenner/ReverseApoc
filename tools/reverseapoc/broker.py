@@ -157,13 +157,17 @@ class Broker:
     prefix (the resolved `uv run --frozen reverseapoc attempt`), `env` the session's
     environment (the broker variable is dropped), `cwd` the attempt dir and `kind` the session
     kind whose forms are allowed. `files` maps each response written to its sha256;
-    `problems` names each failure the broker hit (never silent: the driver reports them)."""
+    `problems` names each failure the broker hit (never silent: the driver reports them);
+    `killed` is True once it killed a running wrapper (at its stop or past its bound): the
+    driver's own record, which no session can forge, that a wrapper write may be cut off
+    in flight (owner ruling 2026-12-08, run 20261208-terra-nm)."""
 
     def __init__(self, directory: Path, *, wrapper: Sequence[str], env: Mapping[str, str],
                  cwd: Path, kind: str, timeout_s: float = RUN_TIMEOUT_S) -> None:  # fmt: skip
         self.directory = directory
         self.files: dict[str, str] = {}
         self.problems: list[str] = []
+        self.killed = False
         self._wrapper = tuple(wrapper)
         self._env = {name: value for name, value in env.items() if name != BROKER_ENV}
         self._cwd = cwd
@@ -188,6 +192,7 @@ class Broker:
         self._stop.set()
         with self._lock:
             if self._proc is not None and self._proc.poll() is None:
+                self.killed = True
                 kill_tree(self._proc.pid)
         self._thread.join()
         self._pass(ended=True)
@@ -263,11 +268,13 @@ class Broker:
         with self._lock:
             self._proc = proc
             if self._stop.is_set():
+                self.killed = True
                 kill_tree(proc.pid)
         late = ""
         try:
             out, err = proc.communicate(timeout=self._timeout_s)
         except subprocess.TimeoutExpired:
+            self.killed = True
             kill_tree(proc.pid)
             out, err = _reaped(proc)
             late = f"{_ERROR}the wrapper ran longer than {self._timeout_s:g} s and was stopped\n"
