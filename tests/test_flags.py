@@ -2794,3 +2794,191 @@ def test_list_shows_the_author(tmp_path):
     assert f"  author {SPIKE}" in p.line().splitlines()
     assert any(SPIKE in line for line in flags._confirmation(p))
     assert not any("author" in line for line in _proposal().line().splitlines())
+
+
+# ---- sibling rewrites (owner ruling 2026-12-08, docs/matching.md "Sibling C in a flags
+# landing"): `flags adopt --rewrites` names the matched functions whose committed C the candidate
+# deliberately replaces; the regate keeps that C and proves it under the unit's old rule too, and
+# approve permits exactly those names and says so in the commit. ----
+
+COMMITTED_SIBLING = c_text(KEEP, marked=(F30, F50), tag="committed")
+REWRITTEN_KEEP = f"\nint {KEEP}(int a)\n{{\n    int b;\n\n    b = a;\n    return b + 22;\n}}\n"
+
+
+def _adoptable(tmp_path: Path, candidate: str) -> Path:
+    """F-0001 failed on a declaration conflict, then merged by hand into `candidate`; the
+    committed unit defines KEEP, which status.csv has matched."""
+    repo = make_repo(tmp_path)
+    p = _failed_by_conflict(repo)
+    _commit_src_unit(repo, COMMITTED_SIBLING)
+    write_status(repo, "ufo2p", [(0x60C50, KEEP, UNIT, "matched", "100.00")])
+    (repo / p.candidate).write_text(candidate, encoding="utf-8", newline="\n")
+    return repo
+
+
+def _commit_src_unit(repo: Path, text: str) -> None:
+    path = repo / "src" / "ufo2p" / f"{UNIT}.c"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def test_queue_round_trips_rewrites(tmp_path):
+    """`rewrites` is optional: written after the required keys only when set, read back equal."""
+    path = tmp_path / "q.toml"
+    flags.write_queue(path, [_proposal(rewrites=(KEEP,)), _proposal(id="F-0002", unit="u_1",
+                             glob="src/ufo2p/u_1.c", candidate="build/flags/F-0002/u_1.c")])
+    first, second = flags.read_queue(path)
+    assert first.rewrites == (KEEP,) and second.rewrites == ()
+    text = path.read_text(encoding="ascii")
+    assert text.count("rewrites = ") == 1 and f'rewrites = ["{KEEP}"]' in text
+    assert f"  rewrites {KEEP}" in first.line().splitlines()
+
+
+def test_queue_refuses_a_bad_rewrite_name(tmp_path):
+    with pytest.raises(flags.FlagsError, match="rewrites"):
+        flags.write_queue(tmp_path / "q.toml", [_proposal(rewrites=("not a name",))])
+
+
+def test_adopt_rewrites_records_a_changed_matched_function(tmp_path):
+    repo = _adoptable(tmp_path, BY_HAND + REWRITTEN_KEEP)
+    (q,) = flags.adopt(["F-0001"], repo=repo, rewrites=(KEEP,))
+    assert q.rewrites == (KEEP,) and q.status == "proposed"
+    assert flags.read_queue(queue_of(repo)) == [q]
+
+
+def test_adopt_without_rewrites_records_none(tmp_path):
+    repo = _adoptable(tmp_path, BY_HAND + REWRITTEN_KEEP)
+    (p,) = flags.read_queue(queue_of(repo))
+    flags.write_queue(queue_of(repo), [dataclasses.replace(p, rewrites=(KEEP,))])
+    (q,) = flags.adopt(["F-0001"], repo=repo)
+    assert q.rewrites == ()
+
+
+@pytest.mark.parametrize(("candidate", "names", "message"), [
+    (BY_HAND + REWRITTEN_KEEP, (F30,), f"{F30} is not a matched function"),
+    (BY_HAND + "\n" + contextpack.definitions(COMMITTED_SIBLING)[KEEP].source + "\n", (KEEP,),
+     f"{KEEP} is defined in the candidate as committed"),
+    (BY_HAND, (KEEP,), f"does not define {KEEP}"),
+    (BY_HAND + REWRITTEN_KEEP, (KEEP, KEEP), "once"),
+], ids=["unmatched", "unchanged", "undefined", "twice"])  # fmt: skip
+def test_adopt_rewrites_refusals(tmp_path, candidate, names, message):
+    """Each name must be a matched function of the unit whose candidate definition differs from
+    the committed one; a refusal writes nothing."""
+    repo = _adoptable(tmp_path, candidate)
+    before = queue_of(repo).read_bytes()
+    with pytest.raises(flags.FlagsError, match=message):
+        flags.adopt(["F-0001"], repo=repo, rewrites=names)
+    assert queue_of(repo).read_bytes() == before
+
+
+def test_adopt_rewrites_names_one_proposal(tmp_path):
+    repo = _adoptable(tmp_path, BY_HAND + REWRITTEN_KEEP)
+    with pytest.raises(flags.FlagsError, match="one proposal"):
+        flags.adopt(["F-0001", "F-0002"], repo=repo, rewrites=(KEEP,))
+
+
+def test_cli_adopt_rewrites(tmp_path, capsys):
+    repo = _adoptable(tmp_path, BY_HAND + REWRITTEN_KEEP)
+    assert cli_main(["flags", "adopt", "F-0001", "--rewrites", KEEP, "--repo", str(repo)]) == 0
+    assert f"  rewrites {KEEP}" in capsys.readouterr().out.splitlines()
+
+
+def _rewrite_regate_repo(tmp_path: Path) -> tuple[Path, str]:
+    """regate_repo with KEEP matched and committed, and F-0001's candidate rewriting KEEP."""
+    candidate = c_text(F30, marked=(F50, FA0), tag="hit") + REWRITTEN_KEEP
+    repo = regate_repo(tmp_path, matched=(OTHER, KEEP), candidate=candidate)
+    _commit_src(repo, c_text(KEEP, marked=(F30, F50, FA0), tag="committed"))
+    (p,) = flags.read_queue(queue_of(repo))
+    flags.write_queue(queue_of(repo), [dataclasses.replace(p, rewrites=(KEEP,))])
+    return repo, candidate
+
+
+class OldRuleCheck(FakeCheck):
+    """FakeCheck whose scores under the committed cflags.txt (the unit's old rule) are
+    `old_scores`."""
+
+    def __init__(self, old_scores: dict[str, float]):
+        super().__init__()
+        self.old_scores = old_scores
+
+    def __call__(self, exe, unit, **kw):
+        old = Path(kw["cflags"]).name == "cflags.txt" and Path(kw["cflags"]).parent.name == "config"
+        self.scores = self.old_scores if old else {}
+        return super().__call__(exe, unit, **kw)
+
+
+def test_regate_keeps_the_rewritten_c_and_proves_it_under_the_old_rule(tmp_path):
+    repo, candidate = _rewrite_regate_repo(tmp_path)
+    fake = OldRuleCheck({F30: 50.0})  # the hit needs the new rule; the rewrite holds under both
+    report = flags.regate(["F-0001"], repo=repo, check_fn=fake)
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.status, p.regate_exit, p.regate_variant) == ("regated", 0, "as-written"), p.reason
+    assert report.exit_code == 0 and p.rewrites == (KEEP,)
+    new, old = fake.calls
+    assert Path(new["cflags"]) == repo / "build" / "flags" / "F-0001" / "cflags.txt"
+    assert Path(old["cflags"]) == repo / "config" / "cflags.txt"
+    assert new["text"] == old["text"] == (repo / p.candidate).read_text(encoding="utf-8")
+    rewritten = contextpack.definitions(candidate)[KEEP].source  # not spliced back (R2)
+    assert contextpack.definitions(new["text"])[KEEP].source == rewritten
+    log = json.loads((repo / p.regate_log).read_text(encoding="utf-8"))
+    assert log["spliced"] == [] and log["rewrites"] == [KEEP]
+    assert [v["variant"] for v in log["variants"]] == ["as-written", "old-rule"]
+
+
+def test_regate_fails_when_a_rewrite_is_not_exact_under_the_old_rule(tmp_path):
+    repo, _ = _rewrite_regate_repo(tmp_path)
+    report = flags.regate(["F-0001"], repo=repo, check_fn=OldRuleCheck({KEEP: 93.5}))
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.status, p.regate_exit) == ("failed", 1) and report.exit_code == 1
+    assert f"{KEEP} is not exact under the unit's old rule {BASE}" in p.reason
+
+
+def test_regate_still_splices_a_matched_function_not_listed(tmp_path):
+    """Only the listed names keep the candidate's C: another matched function is spliced (R2)."""
+    committed = c_text(KEEP, F50, marked=(F30, FA0), tag="committed")
+    candidate = c_text(F30, F50, marked=(FA0,), tag="hit") + REWRITTEN_KEEP
+    repo = regate_repo(tmp_path, matched=(OTHER, KEEP, F50), candidate=candidate)
+    _commit_src(repo, committed)
+    (p,) = flags.read_queue(queue_of(repo))
+    flags.write_queue(queue_of(repo), [dataclasses.replace(p, rewrites=(KEEP,))])
+    fake = OldRuleCheck({})
+    flags.regate(["F-0001"], repo=repo, check_fn=fake)
+    text = fake.calls[0]["text"]
+    assert contextpack.definitions(committed)[F50].source in text
+    assert contextpack.definitions(text)[KEEP].source == contextpack.definitions(
+        candidate)[KEEP].source
+
+
+def _rewrite_approval(tmp_path: Path, committed: str, candidate: str,
+                      status: list[tuple[int, str, str, str, str]]) -> Approval:  # fmt: skip
+    a = approve_repo(tmp_path)
+    _commit_unit(a, committed, status)
+    _requeue(a, candidate, rewrites=(KEEP,))
+    return a
+
+
+def test_approve_lands_a_listed_rewrite_and_names_it(tmp_path):
+    candidate = c_text(F30, marked=(F50,), tag="hit") + REWRITTEN_KEEP
+    a = _rewrite_approval(tmp_path, COMMITTED_SIBLING, candidate,
+                          [(0x60C50, KEEP, UNIT, "matched", "100.00"),
+                           (0x61F30, F30, UNIT, "partial", "77.14")])  # fmt: skip
+    a.gate.functions[UNIT] = (KEEP, F30)
+    assert a.approve(["F-0001"]).landed == ("F-0001",)
+    assert (a.repo / "src" / "ufo2p" / f"{UNIT}.c").read_text(encoding="utf-8") == candidate
+    message = _message(a)
+    line = next(line for line in message if line.startswith(f"rewrites {KEEP}"))
+    assert "old rule" in line and "2026-12-08" in line
+
+
+def test_approve_still_refuses_an_unlisted_matched_rewrite(tmp_path):
+    committed = c_text(KEEP, F50, marked=(F30,), tag="committed")
+    candidate = c_text(F30, F50, tag="hit") + REWRITTEN_KEEP
+    a = _rewrite_approval(tmp_path, committed, candidate,
+                          [(0x60C50, KEEP, UNIT, "matched", "100.00"),
+                           (0x61F50, F50, UNIT, "matched", "100.00"),
+                           (0x61F30, F30, UNIT, "partial", "77.14")])  # fmt: skip
+    base, before = a.head(), a.files()
+    with pytest.raises(flags.FlagsError, match=f"F-0001: .*changes or drops the committed C of "
+                                               f"{F50} in"):  # fmt: skip
+        a.approve(["F-0001"])
+    assert a.head() == base and a.files() == before and a.gate.calls == []

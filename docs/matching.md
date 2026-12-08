@@ -125,7 +125,7 @@ Matched C keeps its shape ([ceremonies.md](ceremonies.md#the-one-rule-matched-c-
 3. that commit names the sibling whose C changed and why;
 4. the change keeps the function's meaning: C89, the project's style, no inline assembly or `#pragma`.
 
-No other matched function changes C this way, and a sibling that no meaning-preserving C makes exact under both rules blocks the proposal. Found by spike 014 ([README](../.planning/spikes/014-flag-neighbours/README.md), E4 and E5): F-0073 swaps the declarations `int i; int j;` in tacp func_00041720, F-0119 reads `p->f_66` into a local first in ufo2p func_00038510.
+No other matched function changes C this way, and a sibling that no meaning-preserving C makes exact under both rules blocks the proposal. The tooling holds the first three: `flags adopt ID --rewrites NAME ...` records the sibling on the proposal, `flags regate` keeps its new C and re-proves it under the unit's old rule (failing the regate otherwise), and `flags approve` permits exactly the listed names and writes a `rewrites NAME: ...` line with the reason into the match commit ([workflow.md](workflow.md)). The fourth is the owner's review of the C. Found by spike 014 ([README](../.planning/spikes/014-flag-neighbours/README.md), E4 and E5): F-0073 swaps the declarations `int i; int j;` in tacp func_00041720, F-0119 reads `p->f_66` into a local first in ufo2p func_00038510.
 
 ## Known idioms
 

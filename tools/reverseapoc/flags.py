@@ -34,6 +34,11 @@ order, through write_atomic, and read back with tomllib. Its format, `version = 
 - author (07-48c, optional): who wrote a batch proposal's C, one of AUTHORS. It is written only
   when set, after the required keys, so an entry without it keeps its exact text; it is set
   exactly when `source` is batch.
+- rewrites (owner ruling 2026-12-08, optional): the matched functions of the unit whose
+  committed C the candidate deliberately replaces (`flags adopt --rewrites`). The re-gate does
+  not splice their committed C back (R2) and proves their new C under the unit's old rule too;
+  approve permits changing exactly these and names each in the commit (docs/matching.md
+  "Sibling C in a flags landing"). Written only when set; any new candidate clears it.
 
 A batch proposal (07-48c, `flags propose --from-batch`, `propose_batch`) comes from a
 `reverseapoc batch` results file (JSON lines under build/) and one of its cells, not from a
@@ -91,9 +96,14 @@ SOURCES = (SWEEP, SWEEP2, OWNER, BATCH)
 # transfer under its source's rule, diagnosis 2026-11-28); a batch landing names it.
 AUTHORS = ("reverseapoc lift", "claude subagent (spike 011)", "reverseapoc search",
            "reverseapoc twins")  # fmt: skip
-OPTIONAL_FIELDS: dict[str, str] = {"author": ""}  # key -> default; written only when set
+# key -> default; written only when set. rewrites: owner ruling 2026-12-08 (flags adopt).
+OPTIONAL_FIELDS: dict[str, Any] = {"author": "", "rewrites": ()}
 AS_WRITTEN, REDUCED, EMPTY = "as-written", "reduced", "empty"
 VARIANTS = (AS_WRITTEN, REDUCED, EMPTY)  # EMPTY: no re-gate has run
+# Owner ruling 2026-12-08: the check of a proposal's rewritten functions under the unit's old
+# rule (the committed cflags.txt). It is logged beside the variants, never a regate_variant.
+OLD_RULE = "old-rule"
+RULING_2026_12_08 = "owner ruling 2026-12-08, docs/matching.md \"Sibling C in a flags landing\""
 NOT_RUN = -1  # regate_exit before a re-gate
 EXES = ("ufo2p", "tacp")
 FLAGS_DIR = Path("build") / "flags"
@@ -151,6 +161,10 @@ class Proposal:
     variant_sha256: str  # the reduced variant that passed (variant_path), else ""
     reverted: tuple[str, ...]  # functions that variant returned to INCLUDE_ASM, else ()
     author: str = ""  # optional (07-48c): who wrote a batch proposal's C, one of AUTHORS
+    # optional (owner ruling 2026-12-08): matched functions whose committed C the candidate
+    # deliberately replaces (flags adopt --rewrites); the regate keeps their C and proves it
+    # under the unit's old rule too, and approve permits exactly these
+    rewrites: tuple[str, ...] = ()
 
     def to_json(self) -> dict[str, Any]:
         return {key: list(value) if isinstance(value, tuple) else value
@@ -165,6 +179,7 @@ class Proposal:
             lines.append(f"  author {self.author}")
         lines += [f"  alternative {rule}" for rule in self.alternatives]
         lines += [f"  keeps {name}" for name in self.keeps]
+        lines += [f"  rewrites {name}" for name in self.rewrites]
         lines += [f"  sibling {text}" for text in self.siblings]
         lines += [f"  evidence {path}" for path in self.evidence]
         lines.append(f"  candidate {self.candidate}")
@@ -179,7 +194,8 @@ class Proposal:
 
 FIELDS = tuple(f.name for f in dataclasses.fields(Proposal) if f.name not in OPTIONAL_FIELDS)
 _ALL_FIELDS = (*FIELDS, *OPTIONAL_FIELDS)  # the required keys, then the optional ones
-_LIST_FIELDS = ("functions", "keeps", "siblings", "alternatives", "evidence", "reverted")
+_LIST_FIELDS = ("functions", "keeps", "siblings", "alternatives", "evidence", "reverted",
+                "rewrites")
 _INT_FIELDS = ("regate_exit",)
 
 
@@ -227,6 +243,8 @@ def _field_problem(p: Proposal) -> str | None:
         and (p.variant_sha256 == "") == (not p.reverted),
         "approved_date": p.approved_date == "" or _DATE.fullmatch(p.approved_date) is not None,
         "author": p.author in ("", *AUTHORS) and (p.source == BATCH) == (p.author != ""),
+        "rewrites": all(_C_NAME.fullmatch(name) for name in p.rewrites)
+        and len(set(p.rewrites)) == len(p.rewrites),
     }
     bad = [key for key, ok in checks.items() if not ok]
     return f"{p.id}: bad value for {', '.join(bad)}" if bad else None
@@ -714,7 +732,7 @@ def _merge(repo: Path, ctx: _Context, existing: Proposal, hit: Hit) -> Proposal:
     merged = dataclasses.replace(
         existing, evidence=(*existing.evidence, hit.evidence), status=PROPOSED,
         regate_exit=NOT_RUN, regate_variant=EMPTY, regate_cflags_sha256="", regate_log="",
-        reason="", variant_sha256="", reverted=(),
+        reason="", variant_sha256="", reverted=(), rewrites=(),
     )  # fmt: skip
     if hit.function in existing.functions:
         if not existing.rule:
@@ -851,12 +869,40 @@ def rebuild(ids: Sequence[str], *, repo: Path, queue: Path | None = None) -> tup
 ADOPTED = "candidate adopted by hand (flags adopt)"
 
 
-def _adopted(repo: Path, ctx: _Context, p: Proposal, hits: Sequence[Hit]
-             ) -> tuple[Proposal, str]:  # fmt: skip
+def _checked_rewrites(repo: Path, ctx: _Context, p: Proposal, text: str,
+                      names: Sequence[str]) -> tuple[str, ...]:  # fmt: skip
+    """Owner ruling 2026-12-08: `names` as `rewrites`, each refused unless it is a matched
+    function of the unit (status.csv) that both the committed unit and the candidate `text`
+    define, with different text."""
+    if len(set(names)) != len(names):
+        raise FlagsError(f"{p.id}: name each rewritten function once: {' '.join(names)}")
+    if not names:
+        return ()
+    committed = contextpack.definitions(_committed(repo, p.exe, p.unit) or "",
+                                        unitdefs.DEFINITION_ANY)  # fmt: skip
+    mine = contextpack.definitions(text, unitdefs.DEFINITION_ANY)
+    matched = ctx.keeps(p.exe, p.unit)
+    for name in names:
+        if name not in matched:
+            raise FlagsError(f"{p.id}: {name} is not a matched function of {p.exe}/{p.unit}; "
+                             "--rewrites names only matched C the candidate replaces")  # fmt: skip
+        if name not in committed:
+            raise FlagsError(f"{p.id}: {p.glob} does not define {name}")
+        if name not in mine:
+            raise FlagsError(f"{p.id}: the candidate {p.candidate} does not define {name}")
+        if mine[name].source == committed[name].source:
+            raise FlagsError(f"{p.id}: {name} is defined in the candidate as committed; "
+                             "--rewrites names only C the candidate changes")  # fmt: skip
+    return tuple(names)
+
+
+def _adopted(repo: Path, ctx: _Context, p: Proposal, hits: Sequence[Hit],
+             rewrites: Sequence[str] = ()) -> tuple[Proposal, str]:  # fmt: skip
     """`p` with the hand-edited candidate pinned in address order (_ordered), and that text:
     functions and rules from its evidence (the rules every hit shares, in the first hit's
-    order), keeps and siblings read again, re-gate reset. Refused when no rule is shared or the
-    candidate lacks a function's definition."""
+    order), keeps and siblings read again, re-gate reset, `rewrites` checked
+    (_checked_rewrites; none clears it). Refused when no rule is shared or the candidate lacks
+    a function's definition."""
     functions = tuple(dict.fromkeys(hit.function for hit in hits))
     common = [spec for spec in hits[0].specs if all(spec in hit.specs for hit in hits)]
     if not common:
@@ -877,19 +923,25 @@ def _adopted(repo: Path, ctx: _Context, p: Proposal, hits: Sequence[Hit]
         siblings=ctx.siblings(p.exe, p.unit, functions), candidate_sha256=lf_sha256(text),
         status=PROPOSED, regate_exit=NOT_RUN, regate_variant=EMPTY, regate_cflags_sha256="",
         regate_log="", reason=ADOPTED, variant_sha256="", reverted=(),
+        rewrites=_checked_rewrites(repo, ctx, p, text, rewrites),
     ), text  # fmt: skip
 
 
-def adopt(ids: Sequence[str], *, repo: Path, queue: Path | None = None) -> tuple[Proposal, ...]:
+def adopt(ids: Sequence[str], *, repo: Path, queue: Path | None = None,
+          rewrites: Sequence[str] = ()) -> tuple[Proposal, ...]:  # fmt: skip
     """Pin each named open sweep proposal's candidate as it is now, after a hand merge (the
     "merge them by hand" failures; owner ruling 2026-12-04), in order. Every proposal is
-    checked before anything is written; `flags regate` then measures that C."""
+    checked before anything is written; `flags regate` then measures that C. `rewrites` (owner
+    ruling 2026-12-08, one proposal only) records the matched functions whose committed C the
+    candidate deliberately replaces; without it the proposal records none."""
     repo = Path(repo)
     queue = Path(queue) if queue is not None else repo / QUEUE
     proposals = read_queue(queue)
     by_id = {p.id: p for p in proposals}
     if len(set(ids)) != len(ids) or not ids:
         raise FlagsError(f"name each proposal once: {' '.join(ids) or '(none)'}")
+    if rewrites and len(ids) != 1:
+        raise FlagsError("--rewrites names the functions of one proposal; adopt one proposal")
     ctx = _Context(repo)
     adopted = []
     for pid in ids:
@@ -900,7 +952,7 @@ def adopt(ids: Sequence[str], *, repo: Path, queue: Path | None = None) -> tuple
             raise FlagsError(f"{pid} is a {p.status} {p.source} proposal; only an open "
                              f"({', '.join(OPEN_STATUSES)}) sweep proposal is adopted")  # fmt: skip
         hits = [_evidence_hit(ctx, p, path) for path in p.evidence]
-        adopted.append((p, _adopted(repo, ctx, p, hits)))
+        adopted.append((p, _adopted(repo, ctx, p, hits, rewrites)))
     for p, (new, text) in adopted:
         path = repo / new.candidate
         if path.read_bytes().decode("utf-8") != text:
@@ -1389,19 +1441,24 @@ def _cross(env: _Regate, p: Proposal, result: check.CheckResult) -> list[str]:
                                    owners=gate._owners(env.config, known)))  # fmt: skip
 
 
+def _run_check(env: _Regate, p: Proposal, text: str, cflags: Path) -> check.CheckResult:
+    """check_unit of the unit with `text` on a copy of src/ under `cflags`."""
+    work = env.work(p)
+    watcom = env.config / "watcom.toml"
+    return env.check_fn(
+        p.exe, p.unit, orig_dir=env.orig_dir, manifest=env.manifest, config_root=env.config,
+        src_root=_src_copy(env, p, text), build_dir=env.build_dir or work / BUILD_COPY,
+        watcom_dir=env.watcom_dir, cflags=cflags,
+        watcom_manifest=watcom if watcom.is_file() else None, log=work / "cc.log",
+    )  # fmt: skip
+
+
 def _variant(env: _Regate, p: Proposal, name: str, text: str, cflags: Path
              ) -> tuple[Variant, check.CheckResult | None]:  # fmt: skip
     """check_unit of the unit with `text` on a copy of src/ under the temporary cflags, then the
     cross-check. A tool error (the compile, the land, the manifest) is exit 2."""
-    work = env.work(p)
-    watcom = env.config / "watcom.toml"
     try:
-        result = env.check_fn(
-            p.exe, p.unit, orig_dir=env.orig_dir, manifest=env.manifest, config_root=env.config,
-            src_root=_src_copy(env, p, text), build_dir=env.build_dir or work / BUILD_COPY,
-            watcom_dir=env.watcom_dir, cflags=cflags,
-            watcom_manifest=watcom if watcom.is_file() else None, log=work / "cc.log",
-        )  # fmt: skip
+        result = _run_check(env, p, text, cflags)
         problems = [_function_problem(fn) for fn in result.functions if not fn.ok]
         problems += [item.format() for item in result.problems]
         problems += [f"{s.exe}: the landed EXE is not SHA-1 identical"
@@ -1412,6 +1469,27 @@ def _variant(env: _Regate, p: Proposal, name: str, text: str, cflags: Path
     failed = result.exit_code != EXIT_OK or bool(problems)
     return Variant(name, EXIT_MISMATCH if failed else EXIT_OK, tuple(problems),
                    result.to_json()), result  # fmt: skip
+
+
+def _old_rule_variant(env: _Regate, p: Proposal, text: str) -> Variant:
+    """Owner ruling 2026-12-08, condition 1: each function `p` rewrites must be exact with its
+    new C under the unit's old rule as well, so the C stays right whichever rule builds it. The
+    unit with `text` is checked under the committed cflags.txt (read, never written); only the
+    rewritten functions are judged, since the hit needs the new rule. A tool error is exit 2."""
+    try:
+        result = _run_check(env, p, text, env.config / "cflags.txt")
+    except (ValueError, OSError, RuntimeError) as exc:
+        return Variant(OLD_RULE, EXIT_TOOL, (_ascii(f"{type(exc).__name__}: {exc}"),))
+    by_name = {fn.name: fn for fn in result.functions}
+    problems = []
+    for name in p.rewrites:
+        fn = by_name.get(name)
+        why = "it is not in the unit's check" if fn is None else _function_problem(fn)
+        if fn is None or not fn.ok:
+            problems.append(f"{name} is not exact under the unit's old rule {p.base} with its "
+                            f"rewritten C ({RULING_2026_12_08}): {why}")  # fmt: skip
+    return Variant(OLD_RULE, EXIT_MISMATCH if problems else EXIT_OK, tuple(problems),
+                   result.to_json())  # fmt: skip
 
 
 def _neighbours(p: Proposal, result: check.CheckResult) -> list[str]:
@@ -1437,7 +1515,8 @@ def _with_matched(repo: Path, p: Proposal, text: str) -> tuple[str, tuple[str, .
     """Owner ruling R2 (2026-11-21): `text` with the committed definition of each function the
     committed unit defines (by any name: gate commits only matched C) in place of its own
     (contextpack.splice_definition), and the names spliced. A definition the candidate
-    already holds byte for byte is left. A name the two files declare differently, or a
+    already holds byte for byte is left, and so is each function the proposal rewrites (owner
+    ruling 2026-12-08: its new C is the point). A name the two files declare differently, or a
     function the candidate neither defines nor marks INCLUDE_ASM, is a FlagsError naming it."""
     committed = repo / p.glob
     if not committed.is_file():
@@ -1446,7 +1525,7 @@ def _with_matched(repo: Path, p: Proposal, text: str) -> tuple[str, tuple[str, .
     spliced = []
     for name, old in contextpack.definitions(source, unitdefs.DEFINITION_ANY).items():
         mine = contextpack.definitions(text, unitdefs.DEFINITION_ANY).get(name)
-        if mine is not None and mine.source == old.source:
+        if (mine is not None and mine.source == old.source) or name in p.rewrites:
             continue
         try:
             new = _spliced(text, name, source, unitdefs.DEFINITION_ANY)
@@ -1468,7 +1547,9 @@ def _under_rule(env: _Regate, ctx: _Context, p: Proposal, text: str, refused: Va
     """The checks of `text` under `p.rule` (build/flags/<id>/cflags.txt): as written, then the
     reduced variant when only co-defined neighbours miss (D-28); `p` with the variant pinned,
     refreshed on a pass, its status, exit and reason set. `refused` is the R2 splice's
-    failure, which no rule changes."""
+    failure, which no rule changes. When the rule passes and `p` rewrites matched functions,
+    their new C is checked under the unit's old rule too (_old_rule_variant, owner ruling
+    2026-12-08), and its failure fails the rule."""
     work = env.work(p)
     temp_cflags(work / TEMP_CFLAGS, env.config / "cflags.txt", p, versions=_versions(env.config))
     if refused is not None:
@@ -1482,13 +1563,19 @@ def _under_rule(env: _Regate, ctx: _Context, p: Proposal, text: str, refused: Va
         variant, result = _variant(env, p, REDUCED, reduced, work / TEMP_CFLAGS)
         runs.append(variant)
     final = runs[-1]
+    failed = final
+    if p.rewrites and final.exit == EXIT_OK:
+        old = _old_rule_variant(env, p, reduced if final.name == REDUCED and reduced else text)
+        runs.append(old)
+        failed = old
+    passed = failed.exit == EXIT_OK
     pinned = _pin_variant(env, p, final, reduced, neighbours)
-    if final.exit == EXIT_OK and result is not None:
+    if passed and result is not None:
         pinned = _refreshed(ctx, pinned, result)
-    reason = "" if final.exit == EXIT_OK else _ascii(
-        f"re-gate exit {final.exit} ({final.name}): {'; '.join(final.problems)}")[:_REASON_CAP]
+    reason = "" if passed else _ascii(
+        f"re-gate exit {failed.exit} ({failed.name}): {'; '.join(failed.problems)}")[:_REASON_CAP]
     return dataclasses.replace(
-        pinned, status=REGATED if final.exit == EXIT_OK else FAILED, regate_exit=final.exit,
+        pinned, status=REGATED if passed else FAILED, regate_exit=failed.exit,
         regate_variant=final.name, reason=reason,
     ), [dataclasses.replace(run, rule=p.rule) for run in runs]  # fmt: skip
 
@@ -1534,7 +1621,7 @@ def _regate_one(env: _Regate, p: Proposal) -> tuple[Proposal, tuple[Variant, ...
               "cflags": _relative(env.repo, work / TEMP_CFLAGS), "cflags_sha256": sha,
               "candidate_sha256": p.candidate_sha256, "variant_sha256": chosen.variant_sha256,
               "reverted": list(chosen.reverted), "spliced": list(spliced),
-              "variants": [run.to_json() for run in runs]}  # fmt: skip
+              "rewrites": list(p.rewrites), "variants": [run.to_json() for run in runs]}
     write_atomic(log, (json.dumps(record, indent=2) + "\n").encode("ascii"))
     return dataclasses.replace(chosen, regate_cflags_sha256=sha,
                                regate_log=_relative(env.repo, log)), tuple(runs)  # fmt: skip
@@ -1898,7 +1985,10 @@ def _refuse_matched_rewrite(repo: Path, p: Proposal, source: Path, landed: str) 
     """Review 2026-11-20 (F-0035), .claude/rules/src.md: a landing never restructures a function
     that already matches. Every definition of the committed unit (by any name: gate commits only
     matched C) must be in the landed text byte for byte, or the landing is refused before any
-    write. Whether a candidate may replace a matched text is the owner's call, not the tool's."""
+    write. Whether a candidate may replace a matched text is the owner's call, not the tool's:
+    the one exception is a function the proposal lists in `rewrites` (owner ruling 2026-12-08),
+    which `flags adopt --rewrites` recorded and the re-gate proved under both rules. It may
+    change, never be dropped."""
     committed = repo / p.glob
     if not committed.is_file():
         return
@@ -1906,7 +1996,8 @@ def _refuse_matched_rewrite(repo: Path, p: Proposal, source: Path, landed: str) 
                                    unitdefs.DEFINITION_ANY)  # fmt: skip
     new = contextpack.definitions(landed, unitdefs.DEFINITION_ANY)
     changed = [name for name, old in kept.items()
-               if name not in new or new[name].source != old.source]  # fmt: skip
+               if name not in new or (new[name].source != old.source
+                                      and name not in p.rewrites)]  # fmt: skip
     if changed:
         raise FlagsError(f"{p.id}: {_relative(repo, source)} changes or drops the committed C of "
                          f"{', '.join(changed)} in {p.glob}, which already matches "
@@ -2042,12 +2133,20 @@ def _approve_message(land: _Landing, by: str, today: str) -> str:
     if p.reverted:
         lines.append(f"landed the reduced variant: {', '.join(p.reverted)} back to INCLUDE_ASM")
     lines += [f"keeps {name}" for name in p.keeps]
+    lines += [_rewrite_line(p, name) for name in p.rewrites]
     lines += [f"sibling {text}" for text in p.siblings]
     lines += [f"evidence {path}" for path in p.evidence]
     by_whom = ([f"{MATCHED_BY_KEY} {p.author}"] if p.source == BATCH
                else [*land.coauthors, driver.MATCHED_BY])  # fmt: skip
     lines += ["", *by_whom, f"{APPROVED_TRAILER} {by} ({p.id}, {today})"]
     return "\n".join(lines) + "\n"
+
+
+def _rewrite_line(p: Proposal, name: str) -> str:
+    """Condition 3 of the owner ruling 2026-12-08: the commit names each matched function whose
+    C changed, and why."""
+    return (f"rewrites {name}: its matched C changes so it stays exact under {p.rule}; the new "
+            f"C was re-proven exact under the old rule {p.base} too ({RULING_2026_12_08})")
 
 
 def _confirmation(p: Proposal) -> list[str]:
@@ -2058,6 +2157,7 @@ def _confirmation(p: Proposal) -> list[str]:
                      f"{MATCHED_BY_KEY} {p.author}")  # fmt: skip
     if p.reverted:
         lines.append(f"  lands {variant_path(p)}: {', '.join(p.reverted)} back to INCLUDE_ASM")
+    lines += [f"  {_rewrite_line(p, name)}" for name in p.rewrites]
     if p.siblings:
         lines.append("  the rule binds every sibling of the unit (D-32):")
     lines += [f"  sibling {text}" for text in p.siblings]

@@ -2938,7 +2938,7 @@ def _flags_rebuild(args: argparse.Namespace) -> int:
 
 
 def _flags_adopt(args: argparse.Namespace) -> int:
-    proposals = flags.adopt(args.ids, repo=args.repo)
+    proposals = flags.adopt(args.ids, repo=args.repo, rewrites=tuple(args.rewrites or ()))
     print("\n".join(p.line() for p in proposals))
     return 0
 
@@ -3028,6 +3028,12 @@ def _add_flags_command(sub: argparse._SubParsersAction) -> None:
         "`flags regate` next (host)",
     )
     ad.add_argument("ids", nargs="+", metavar="ID", help="e.g. F-0001")
+    ad.add_argument(
+        "--rewrites", nargs="+", metavar="NAME",
+        help="owner ruling 2026-12-08: the matched functions whose committed C the candidate "
+        "deliberately replaces (one proposal only); the re-gate keeps that C and proves it "
+        "under the unit's old rule too, and approve names each in the commit",
+    )  # fmt: skip
     ad.set_defaults(flags_func=_flags_adopt)
     for verb in (pr, ls, rg, rb, ad, *_add_flags_owner_verbs(verbs)):
         verb.add_argument("--repo", type=Path, default=REPO_ROOT,
