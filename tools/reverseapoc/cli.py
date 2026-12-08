@@ -32,6 +32,7 @@ from . import (
     driver,
     flags,
     handoff,
+    leakage,
     lift,
     locate,
     mechanics,
@@ -3193,6 +3194,41 @@ def _add_handoff_command(sub: argparse._SubParsersAction) -> None:
     p.set_defaults(func=_cmd_handoff)
 
 
+# ---- leakage: the recall probe's sample and prompts (docs/research/leakage-controls.md §2) ----
+
+
+def _cmd_leakage_sample(args: argparse.Namespace) -> int:
+    """Exit 0 written, 2 when an input cannot be read, is uncommitted, or an argument is bad."""
+    try:
+        positives = [leakage.parse_positive(text) for text in args.positive]
+        sample = leakage.write_probe(REPO_ROOT, args.out, positives)
+    except (leakage.LeakageError, LibMatchError, stats.StatsError, StatusError,
+            FunctionsError, OSError) as exc:  # fmt: skip
+        print(f"reverseapoc leakage sample: error: {exc}", file=sys.stderr)
+        return EXIT_TOOL
+    print(f"wrote {args.out}: matched {len(sample.matched)}, control {len(sample.controls)}, "
+          f"name {len(sample.names)}, positive {len(positives)}")  # fmt: skip
+    for which, rows in (("matched", sample.matched), ("control", sample.controls),
+                        ("name", sample.names)):  # fmt: skip
+        counts = Counter(driver.STRATA_NAMES[leakage.stratum(r.size)] for r in rows)
+        print(f"  {which}: " + ", ".join(f"{n} {counts[n]}" for n in driver.STRATA_NAMES))
+    return 0
+
+
+def _add_leakage_command(sub: argparse._SubParsersAction) -> None:
+    p = sub.add_parser("leakage", help="the recall probe of docs/research/leakage-controls.md §2")
+    verbs = p.add_subparsers(dest="leakage_verb", required=True, metavar="VERB")
+    s = verbs.add_parser(
+        "sample",
+        help="draw the pre-registered sample at HEAD (seed 20261118) and write sample.csv, "
+        "marker.json and one prompt file per prompt; sends nothing to any model",
+    )
+    s.add_argument("--out", type=Path, required=True, metavar="DIR", help="e.g. build/leakage")
+    s.add_argument("--positive", action="append", default=[], metavar="REPO:PATH:NAME",
+                   help="a positive control (H4), given three times; none leaves them unpicked")
+    s.set_defaults(func=_cmd_leakage_sample)
+
+
 # ---- causes: failed builds and mismatches by cause over drive runs (999.8; plan 07.2-04) ----
 
 
@@ -3480,6 +3516,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_flags_command(sub)
     _add_stats_command(sub)
     _add_handoff_command(sub)
+    _add_leakage_command(sub)
     _add_causes_command(sub)
     _add_requests_command(sub)
     _add_compare_objects_command(sub)

@@ -19,3 +19,7 @@ source: literature mining of 2026-11-18 (docs/research/notes-ideas-llm-decomp-re
 ## Status (2026-11-18)
 
 Status (batch 2026-11-18, U14): docs/research/leakage-controls.md (contamination ledger, pre-registered recall probe, draft threats paragraph). Left: the probe run, and the paper's threats paragraph.
+
+## Status (2026-12-08)
+
+Sampler and prompt writer built (owner ruling: build it now, run it later): `reverseapoc leakage sample --out build/leakage`, tools/reverseapoc/leakage.py, tests/test_leakage.py. Dry run at d45a03d5: 30 matched and 30 controls (10 per stratum each), 10 name-probe rows, 100 prompt files; nothing sent to any model. The readings it fixes and the counts are in docs/research/leakage-controls.md §2.3. Left: pick the three positive controls; build the runner (a no-tool drive session kind per harness, §2.7) and the §2.5 scorer; run in a hold run; the paper's threats paragraph.

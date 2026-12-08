@@ -239,6 +239,35 @@ and the top stratum is nearly the whole bucket. `drive --stratify` does not fit:
 first unattempted rows of the tier queue (tools/reverseapoc/cli.py:2136-2138), never matched ones.
 Running the probe needs a small sampler. Write it then, with its test, under the YAGNI rule.
 
+**Built 2026-12-08 (owner ruling: build it now, run it later).** `uv run reverseapoc leakage
+sample --out build/leakage [--positive REPO:PATH:NAME x3]` (tools/reverseapoc/leakage.py, tests
+in tests/test_leakage.py) draws this sample at HEAD and writes `sample.csv` (exe, start, size,
+stratum, set), `marker.json` (commit `S`, seed, positive controls) and one file per prompt under
+`prompts/` (2.4). It refuses uncommitted changes under `config/` or `progress/`, so the files it
+reads are those of `S`. It sends nothing to any model. Readings of this section it fixes:
+
+- "Drop any start listed in runtime.csv": a matched start inside any runtime.csv range is
+  dropped, which covers a listed start and anything inside its module.
+- A rename record excludes its address in both EXEs, as written ("whose address appears in no
+  `kind: rename` record"); an attempt record excludes only its own (exe, start). Every outcome
+  counts for both.
+- The committed name is the symbols.csv `func` name as C spells it (`unitdefs.c_name_of`,
+  `pager_run_` is `pager_run`), else the functions.csv placeholder; the same rule names the
+  Template N neighbours. Strata are labelled with `driver.STRATA_NAMES`.
+- The name probe's "draw order" is the matched sample's order: stratum by stratum, each in
+  `rng.sample`'s order. Its rows are listed again with set `name`.
+- Positive controls (2.4) take Template S's last three lines after "In the GitHub repository
+  {REPO}, the file {PATH} contains the function {NAME}." Given none, the run writes none and
+  the marker lists none: the coordinator still has to pick the three before the run.
+
+Dry run at `d45a03d5`: matched 30 (10 per stratum), controls 30 (10 per stratum), name probe
+10 (3 from the matched sample, 7 topped up; 9 under 64 B, 1 at 64-255 B), positive 0 (unpicked):
+100 prompt files.
+
+Still to build before the run: the runner, a drive session kind per harness with no tools (2.7)
+that sends each prompt once and stores the answer, and the scorer of 2.5 (parse, objdiff per
+answer, T_raw and T_alpha, verdicts and flags a-c).
+
 ### 2.4 Prompts
 
 Every prompt is one turn: no tools, no files, no repo, no pack, no earlier answer. Temperature at
