@@ -8,7 +8,42 @@
 #include "common.h"
 
 INCLUDE_ASM(func_00050C60);
-INCLUDE_ASM(func_00050C90);
+
+extern char D_00160FDA[];
+extern char D_00161104[];
+extern short D_00183A56;
+extern short D_00183A40;
+extern short D_00183952[];
+extern int D_000E12F8;
+
+void func_00016F03(void);
+void func_00016864(void);
+void func_000738E0(short r_eax);
+void func_000738F0(void);
+void func_0005EDF0(void);
+
+void func_00050C90(void)
+{
+    int i;
+    register int one;
+
+    i = 0;
+    do {
+        if (*(short *)(D_00160FDA + i) != -1 && *(short *)(D_00161104 + i) == 0) {
+            func_00016F03();
+            func_00016864();
+            if (D_00183A56 != 0) {
+                func_000738E0(D_00183952[D_00183A40]);
+            }
+            func_000738F0();
+            one = 1;
+            func_0005EDF0();
+            D_000E12F8 = one;
+            return;
+        }
+        i += 0x276;
+    } while (i < 0xc4e0);
+}
 
 extern int D_000D5054;
 struct unk_0004 {
