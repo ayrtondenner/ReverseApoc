@@ -100,3 +100,21 @@ F-0107 and F-0112 landed; F-0021 and F-0098 regated to a broken committed siblin
   unit (3): design pending, re-match the sibling under the new rule first, a unit split second.
 - F-0131 failed its first regate; F-0005's candidate changed (`flags propose` again).
 - 2026-12-08: spike 014's two tooling fixes are in (owner ruling 2026-12-08): `flags regate` tries a proposal's alternatives in order when its rule fails and keeps the one that passes as the rule (F-0085), and propose, rebuild, adopt and the regate keep a candidate's functions in address order (F-0021's sibling). Re-gate F-0085 and F-0021 next; the gate rule 1b and the sibling re-match lane stay open.
+
+## Status (2026-12-08/09): spike 014, owner rulings, 8 more landed
+
+Spike 014 (.planning/spikes/014-flag-neighbours) sorted the 25 neighbour-blocked proposals.
+Owner rulings of 2026-12-08: close the stale ones; gate rule 1b (our own alignment filler past
+the row, byte-identical to the original); a matched sibling's C may change in a flags landing
+when exact under both rules (`flags adopt --rewrites`); regate tries alternatives in order.
+- Rejected (stale, every function matched since): F-0002, F-0004, F-0011, F-0016, F-0017,
+  F-0025, F-0037, F-0038, F-0039, F-0072.
+- Landed: F-0013, F-0095, F-0097, F-0116 (rule 1b), F-0085 (its alternative), F-0073, F-0119,
+  F-0136 (sibling rewrites). UFO2P 189, TACP 205 landed after.
+- Still blocked, each with its reason in the spike: F-0021 (the hit fails once in address
+  order), F-0098 (sibling func_0001F1F0, about 75 shapes), F-0121 (best 85.50% with the old
+  rule kept), F-0124 (needs matched F3B0 changed in a way the old rule refuses: owner ruling),
+  F-0127 (the padded-table span, rule 1b's case d cannot hold: owner ruling), F-0026 (function
+  boundaries around 50EA0-50EF0: a functions.csv review), F-0131 and F-0005 (failed regate / no
+  common rule), F-0007 (exact under -4r -ox, a rule not in its evidence: needs an owner-sourced
+  proposal), F-0034, F-0114, F-0075, F-0134, F-0047 (as above).

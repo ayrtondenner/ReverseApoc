@@ -48,3 +48,12 @@ Design: docs/superpowers/specs/2026-11-25-held-v2-design.md.
   `uv run reverseapoc drive --hold --picks config/benchmarks/held-v2b.txt --arm claude-haiku-5-5=8 --arm-budget claude-haiku-5-5=2.8%week --attempts 1 --max-sessions 274 --run 20261127-v2-base`
   and the same with `--pack-variant no-lookalikes --run 20261127-v2-lookalike-off`. Landing gap:
   todo reserved-rows-in-landings.
+
+## Status (2026-12-09): dry runs done, the analysed list written
+
+Both held-v2b commands dry-run with all 271 picks accepted (reserved rows left out: 3, the
+dropped held-v2 picks). The pre-registered analysed list is written before any run:
+`build/gate/20261127-v2/with-lookalike.txt`, from `drive --picks config/benchmarks/held-v2b.txt
+--order similarity --dry-run` at 9464928a: the picks whose best look-alike ratio reaches the
+pack's floor (0.6). 154 of 271: under 64 B 29 of 31, 64-127 B 91 of 118, 128-255 B 34 of 122.
+Waiting on the owner's go and a Claude bar reading; then the base run, then look-alike-off.

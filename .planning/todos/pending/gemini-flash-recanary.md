@@ -20,3 +20,11 @@ search-web advisory. The owner approved this canary on 2026-11-19.
 
 **Done when.** build/driver/canary/gemini-flash.json says PASS for the installed agy, or the failure is a
 todo of its own.
+
+## Re-canary of 2026-12-08: FAIL, the model is gone
+
+`drive --canary --night-model gemini-flash --allow-egress gemini-flash` (run
+20261208-canary-gemini-flash, agy 1.5.13) failed on every session: "model gemini-3.8-flash-medium
+is not recognized as a known model". `agy models` now lists only Gemini 4 Hydrogen
+(gemini-4-hydrogen-low, -medium, -high, -xhigh). Owner ruling needed: a new arm on Gemini 4
+Hydrogen (backends.toml, quota.toml estimate, its own canary) or drop the Gemini arm.

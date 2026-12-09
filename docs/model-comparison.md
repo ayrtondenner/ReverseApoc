@@ -766,6 +766,50 @@ near-miss lane beside `--picks`), so both arms shared the lane on the owner's go
   and 0.7% of the Fable week, an Opus session about 0.08% of the week (quota.toml, 2026-12-04;
   the earlier 0.18 and 0.04 under-counted both arms).
 
+## Terra spends out the Codex week on the near-miss lane (2026-12-08)
+
+The owner asked to spend the rest of the Codex week (78% used at 16:41, reset about 1 d 11 h
+away). Three drives in the checkout, all GPT-6.1 Terra (Codex CLI 0.167.0, canary PASS), 5
+workers on the near-miss lane at 60% and up (430 rows, held-v2's reserved rows left out),
+`--max-sessions 120`, no `--arm-budget` (quota.toml's 0.5% is for 256 B and up; the usage pause
+held it instead).
+
+| Run | Sessions (T) | Exact | Partial | Gave up | Sweep hits | End |
+|---|---|---|---|---|---|---|
+| `20261208-terra-nm` | 38 (19 functions) | 0 | 32 | 6 | 7 | STOPPED guardrail, 18:43 |
+| `20261208-terra-nm2` | 0 | 0 | 0 | 0 | 0 | stopped by the owner in preflight (window full) |
+| `20261208-terra-nm3` | 12 (5 functions) | 0 | 12 | 0 | 0 | STOPPED quota-exhausted, 00:06 |
+
+- **The guardrail stop.** At 18:39 a Terra session hit the ChatGPT usage limit while its wrapper
+  was storing the context cache; the broker killed the wrapper and left a 0-byte
+  `attempt-cache/.context.json.<hex>.tmp`, which the 2026-11-24 ruling treated as a stray. Owner
+  ruling 2026-12-08: the wrapper ledgers an intent line before such writes and the broker
+  records each wrapper it kills; the audit quarantines such a file only when both hold (c35832df).
+  Run 3 ran with it.
+- **The end.** Run 3 stopped itself: "arm gpt-6.1-terra is out of quota until Dec 10th, 2026
+  4:38 AM (past its 5-hour window)".
+- **Sweep hits.** Seven, all in run 1: three for functions matched the same evening by flags
+  landings (F-0013, F-0085), four merged into proposals blocked for known reasons (F-0026,
+  F-0121, F-0124, F-0127; spike 014). No new proposal, no exact session.
+- **Meters (S, owner pastes).**
+
+| Time | Codex week | 5-hour window |
+|---|---|---|
+| 16:41 | 78% | 0% |
+| 17:20 | 79% | 7% |
+| 17:55 | 85% | 43% |
+| 18:12 | 88% | 64% |
+| 18:28 | 91% | 83% |
+| 18:51 | 94% | 100% |
+| 22:13 | 94% | 0% (new window) |
+| 23:53 | 100% | 36% |
+
+  Run 1: the week moved 16 points (78% to 94%) over its 38 sessions, about 0.42% a session, and
+  the window filled at about 40 sessions, about 2.5% a session (derived; in-flight sessions at
+  the readings blur both). Run 3: 6 points over 12 sessions, about 0.5%. In all, 22 points over
+  50 sessions, about 0.44% of the week a session on this lane, near the 2026-12-03 near-miss
+  readings (0.33 to 0.42%).
+
 ## Adding the next comparison
 
 1. Freeze a pick list once (`reverseapoc drive --dry-run --stratify A,B,C --write-picks
