@@ -8,9 +8,6 @@
 #include "common.h"
 
 INCLUDE_ASM(func_000414D0);
-INCLUDE_ASM(func_00041660);
-INCLUDE_ASM(func_000416C0);
-
 struct unk_0016 {
     /* 0x00 */ u8 pad_00[4];
     /* 0x04 */ u8 kind;
@@ -23,23 +20,16 @@ struct unk_0016 {
     /* 0x10 */ s16 field_10;
     /* 0x12 */ s16 field_12;
     /* 0x14 */ s16 field_14;
-}; /* size: 0x16 */
-
+};
 extern struct unk_0016 *func_00021180(void);
-
 extern short D_000E6D42;
 extern short D_001B24AC[];
-extern short D_000E6D60;
-extern u8 D_0010A12E[];
-extern short D_00109EF0[];
-extern short D_00284CE4;
 extern short D_000E6C38;
 extern short D_002CCE70, D_002CCE72, D_002CCE74;
 extern short D_00109F7A[], D_00109F7C[];
 extern int func_00041070(short);
 extern int func_0004F190(int, int, int, int);
 
-/* void: the bytes cannot establish a return value. */
 void func_00041530(void)
 {
     struct unk_0016 *p;
@@ -69,6 +59,11 @@ void func_00041530(void)
     }
 }
 
+extern short D_000E6D60;
+extern u8 D_0010A12E[];
+extern short D_00109EF0[];
+extern short D_00284CE4;
+
 /* void: the bytes cannot tell, EAX holds the index or the loop bound at ret. */
 void func_000415F0(int a)
 {
@@ -92,12 +87,41 @@ void func_000415F0(int a)
     }
 }
 
+/* size: 0x16 */
+
+
+
 /* void: the bytes cannot tell, EAX just holds the loop bound at ret. */
-void func_00041720(short a, int b, int c, int d)
+void func_00041660(short a, int b, int c)
 {
     struct unk_0016 *p;
     int i;
     int j;
+    u8 unit;
+
+    if (c != -1) {
+        for (i = 0, j = 0; i < D_000E6D42; j += 2, i++) {
+            p = func_00021180();
+            if (p != 0) {
+                unit = *(u8 *)((char *)D_001B24AC + j);
+                p->kind = 0xb;
+                p->unit = unit;
+                p->field_08 = a;
+                p->field_0C = c;
+                p->field_0A = b;
+            }
+        }
+    }
+}
+
+INCLUDE_ASM(func_000416C0);
+
+/* void: the bytes cannot tell, EAX just holds the loop bound at ret. */
+void func_00041720(short a, int b, int c, int d)
+{
+    struct unk_0016 *p;
+    int j;
+    int i;
     u8 unit;
 
     if (c != -1) {
