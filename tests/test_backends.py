@@ -586,7 +586,29 @@ def test_gemini_openrouter_fallback_arm_loads():
     # quick 261110-f30: OpenRouter's listed price (the agy arm's), cache priced as input
     assert arm.prices == (0.75, 3.75, 0.75, 0.75) and arm.billing == backends.METERED
     assert arm.coauthor == "Gemini 3.8 Flash <noreply@google.com>"
+    # no Gemini 4 arm by model-id name and no Pro arm: the owner's 2026-12-09 ruling adds
+    # Gemini 4 Hydrogen as the arm `gemini-hydrogen` (test_the_gemini_hydrogen_arm_loads)
     assert not [name for name in _arms() if "gemini-4" in name or name.endswith("pro")]
+
+
+def test_the_gemini_hydrogen_arm_loads():
+    """Owner ruling 2026-12-09: agy 1.5.13 lists only gemini-4-hydrogen-{low,medium,high,
+    xhigh}, so Gemini runs as a new arm on the medium effort, with the gemini-flash arm's
+    harness, backend and guard set (sends the pack, so --allow-egress; one worker; the same
+    session cap until its canary measures the quota). Its list prices come from price
+    trackers read 2026-12-09, marked confirm at setup, cache_creation priced as input."""
+    arm = _arms()["gemini-hydrogen"]
+    flash = _arms()["gemini-flash"]
+    assert (arm.harness, arm.backend, arm.base_url, arm.key_env) == ("agy", "google", None, None)
+    assert arm.model == "gemini-4-hydrogen-medium"
+    assert arm.accepted_init == ("gemini-4-hydrogen-medium",)
+    assert arm.coauthor == "Gemini 4 Hydrogen <noreply@google.com>"
+    assert arm.egress == flash.egress is True
+    assert (arm.max_workers, arm.max_sessions) == (flash.max_workers, flash.max_sessions)
+    assert arm.prices == (1.50, 7.50, 0.075, 1.50) and arm.billing == backends.SUBSCRIPTION
+    comment = _price_comment(backends.ARMS_TOML.read_text(encoding="utf-8"), "gemini-hydrogen")
+    assert "confirm at setup" in comment and "price trackers" in comment
+    assert "2026-12-09" in comment
 
 
 def test_a_claude_harness_arm_still_needs_init_ids(tmp_path):
@@ -619,17 +641,19 @@ def test_agy_arms_carry_the_cap_their_canary_sizes():
     """The Antigravity arms carry a session cap the owner sets from the quota the agy canary
     measures (a comment in backends.toml says so); the Claude arms have none."""
     arms = _arms()
-    for name in ("gemini-flash", "gpt-oss"):
+    for name in ("gemini-flash", "gemini-hydrogen", "gpt-oss"):
         assert isinstance(arms[name].max_sessions, int) and arms[name].max_sessions >= 1, name
     assert [name for name in CLAUDE_ARMS if arms[name].max_sessions is not None] == []
     text = backends.ARMS_TOML.read_text(encoding="utf-8")
-    comment = text[:text.index('[arms."gemini-flash"]')].rsplit("\n\n", 1)[-1]
-    assert "max_sessions" in comment and "canary" in comment and "quota" in comment
+    for name in ("gemini-flash", "gemini-hydrogen"):
+        comment = text[:text.index(f'[arms."{name}"]')].rsplit("\n\n", 1)[-1]
+        assert "max_sessions" in comment and "canary" in comment and "quota" in comment, name
 
 
 # ---- quick 261110-f30 (spike 012): billing, list prices, the record's arm ----
 
-SUBSCRIBED = (*CLAUDE_ARMS, *CODEX_ARMS, "gemini-flash", "gpt-oss", "agy-sonnet-4-6",
+SUBSCRIBED = (*CLAUDE_ARMS, *CODEX_ARMS, "gemini-flash", "gemini-hydrogen", "gpt-oss",
+              "agy-sonnet-4-6",
               "agy-opus-4-6", "copilot-haiku-5-5", "copilot-sonnet-5-5",
               "copilot-gpt-6-luna")  # fmt: skip
 METERED_ARMS = ("deepseek-flash", "glm-5.3", "glm-4.7-flash", "gpt-oss-20b", "muse-spark-open",

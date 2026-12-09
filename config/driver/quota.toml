@@ -146,6 +146,13 @@ matched = 0
 sessions = 1
 rate_source = "cascade nights 2026-11-12 to 2026-11-13 (one session)"
 
+[arms."gemini-hydrogen"]
+plan = "google-ai-plus"
+week_percent = 15.0
+estimate = true
+source = "unmeasured; owner ruling 2026-12-09: placeholder copied from gemini-flash's one-session agy week reading (2026-11-13) until the Gemini 4 Hydrogen canary and first night measure it"
+read = 2026-12-09
+
 [arms."deepseek-flash"]
 plan = "openrouter"
 usd = 0.30

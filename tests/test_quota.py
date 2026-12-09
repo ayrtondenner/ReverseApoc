@@ -107,6 +107,17 @@ def test_the_committed_table_loads_with_its_plans_named_in_config():
     assert all(isinstance(entry.read, date) and entry.source for entry in table.values())
 
 
+def test_the_gemini_hydrogen_entry_is_an_unmeasured_estimate():
+    """Owner ruling 2026-12-09: the new Gemini 4 Hydrogen arm gets a placeholder of the old
+    Gemini arm's one-session reading, marked estimate and with no match rate, so the dry run
+    says "unmeasured" until its canary and first night measure it."""
+    entry = load_quota()["gemini-hydrogen"]
+    assert entry.estimate and entry.plan.name == load_quota()[GEMINI].plan.name
+    assert entry.per_session == {quota.WEEK: Decimal("15.0")}
+    assert (entry.matched, entry.sessions) == (None, None)
+    assert "unmeasured" in entry.source and entry.read == date(2026, 12, 9)
+
+
 def test_the_copilot_entry_is_measured_and_needs_no_backends_arm():
     """The Copilot Pro plan (1 credit = $0.01) and its arm's figure, measured from the usage
     files of 123 sessions to 2026-11-14 (it replaced the placeholder of 4), load although
