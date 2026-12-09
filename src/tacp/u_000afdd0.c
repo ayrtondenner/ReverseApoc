@@ -18,6 +18,16 @@ void func_000AFDE0(void)
     D_002AC9F8 = 0;
 }
 INCLUDE_ASM(func_000AFDF0);
-INCLUDE_ASM(func_000B01D0);
+extern char D_002AC9FC[];
+extern char D_002ACA00[];
+extern char D_002A8EB4[];
+
+void func_000B01D0(void)
+{
+    *(int *)((D_002AC9FC)) = -1;
+    *(int *)((D_002ACA00)) = 1;
+    *(int *)((D_002A8EB4)) = 200;
+    return;
+}
 INCLUDE_ASM(func_000B0200);
 INCLUDE_ASM(func_000B0470);
