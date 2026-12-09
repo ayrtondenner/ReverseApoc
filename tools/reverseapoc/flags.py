@@ -1471,13 +1471,42 @@ def _variant(env: _Regate, p: Proposal, name: str, text: str, cflags: Path
                    result.to_json()), result  # fmt: skip
 
 
+def _committed_with_rewrites(repo: Path, p: Proposal, text: str) -> str:
+    """The committed unit file with only the definitions `p` rewrites taken from `text` (the
+    candidate), each with the declarations it uses there (contextpack.splice_definition). A
+    name the two files declare differently, or one the committed unit cannot take, is a
+    FlagsError naming it."""
+    committed = repo / p.glob
+    if not committed.is_file():
+        raise FlagsError(f"{p.glob} is missing: the old rule is proven on the committed unit")
+    unit = committed.read_bytes().decode("utf-8")
+    for name in p.rewrites:
+        try:
+            new = _spliced(unit, name, text, unitdefs.DEFINITION_ANY)
+        except contextpack.SpliceConflict as exc:
+            raise FlagsError(f"cannot put the rewritten C of {name} into {p.glob}: the two "
+                             f"declare {exc} differently") from None  # fmt: skip
+        if new is None:
+            raise FlagsError(f"cannot put the rewritten C of {name} into {p.glob}: one of "
+                             "them does not define it")  # fmt: skip
+        unit = new
+    return unit
+
+
 def _old_rule_variant(env: _Regate, p: Proposal, text: str) -> Variant:
     """Owner ruling 2026-12-08, condition 1: each function `p` rewrites must be exact with its
     new C under the unit's old rule as well, so the C stays right whichever rule builds it. The
-    unit with `text` is checked under the committed cflags.txt (read, never written); only the
-    rewritten functions are judged, since the hit needs the new rule. A tool error is exit 2."""
+    committed unit with only the rewritten definitions put in (_committed_with_rewrites) is
+    checked under the committed cflags.txt (read, never written): each rewritten function must
+    be exact and both EXEs SHA-1 identical. Not the whole candidate: its hit needs the new rule,
+    and beside the hit's C the compiler may cross-jump a sibling's epilogue into the hit
+    (F-0119, 2026-12-08). A splice failure is exit 1, a tool error exit 2."""
     try:
-        result = _run_check(env, p, text, env.config / "cflags.txt")
+        unit = _committed_with_rewrites(env.repo, p, text)
+    except FlagsError as exc:
+        return Variant(OLD_RULE, EXIT_MISMATCH, (_ascii(f"{exc} ({RULING_2026_12_08})"),))
+    try:
+        result = _run_check(env, p, unit, env.config / "cflags.txt")
     except (ValueError, OSError, RuntimeError) as exc:
         return Variant(OLD_RULE, EXIT_TOOL, (_ascii(f"{type(exc).__name__}: {exc}"),))
     by_name = {fn.name: fn for fn in result.functions}
@@ -1488,6 +1517,8 @@ def _old_rule_variant(env: _Regate, p: Proposal, text: str) -> Variant:
         if fn is None or not fn.ok:
             problems.append(f"{name} is not exact under the unit's old rule {p.base} with its "
                             f"rewritten C ({RULING_2026_12_08}): {why}")  # fmt: skip
+    problems += [f"{s.exe}: the committed unit with the rewritten C is not SHA-1 identical under "
+                 f"the old rule {p.base}" for s in result.splices if not s.ok]  # fmt: skip
     return Variant(OLD_RULE, EXIT_MISMATCH if problems else EXIT_OK, tuple(problems),
                    result.to_json())  # fmt: skip
 

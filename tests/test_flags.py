@@ -2897,13 +2897,15 @@ class OldRuleCheck(FakeCheck):
     """FakeCheck whose scores under the committed cflags.txt (the unit's old rule) are
     `old_scores`."""
 
-    def __init__(self, old_scores: dict[str, float]):
+    def __init__(self, old_scores: dict[str, float], drop_old: tuple[str, ...] = ()):
         super().__init__()
         self.old_scores = old_scores
+        self.drop_old = {STARTS[name] for name in drop_old}
 
     def __call__(self, exe, unit, **kw):
         old = Path(kw["cflags"]).name == "cflags.txt" and Path(kw["cflags"]).parent.name == "config"
         self.scores = self.old_scores if old else {}
+        self.drop = self.drop_old if old else set()
         return super().__call__(exe, unit, **kw)
 
 
@@ -2917,12 +2919,47 @@ def test_regate_keeps_the_rewritten_c_and_proves_it_under_the_old_rule(tmp_path)
     new, old = fake.calls
     assert Path(new["cflags"]) == repo / "build" / "flags" / "F-0001" / "cflags.txt"
     assert Path(old["cflags"]) == repo / "config" / "cflags.txt"
-    assert new["text"] == old["text"] == (repo / p.candidate).read_text(encoding="utf-8")
+    assert new["text"] == (repo / p.candidate).read_text(encoding="utf-8")
     rewritten = contextpack.definitions(candidate)[KEEP].source  # not spliced back (R2)
     assert contextpack.definitions(new["text"])[KEEP].source == rewritten
+    # the old rule builds the committed unit with only the rewrite put in: the hit stays a stub
+    assert contextpack.definitions(old["text"])[KEEP].source == rewritten
+    assert f"INCLUDE_ASM({F30});" in old["text"] and f"int {F30}(" not in old["text"]
+    assert "/* committed */" in old["text"]
     log = json.loads((repo / p.regate_log).read_text(encoding="utf-8"))
     assert log["spliced"] == [] and log["rewrites"] == [KEEP]
     assert [v["variant"] for v in log["variants"]] == ["as-written", "old-rule"]
+
+
+class CrossJumpCheck(OldRuleCheck):
+    """F-0119's shape: under the old rule, the hit's C beside the rewrite makes the compiler
+    cross-jump into the hit's code, so KEEP misses whenever the unit also defines F30."""
+
+    def __call__(self, exe, unit, **kw):
+        text = (Path(kw["src_root"]) / exe / f"{unit}.c").read_text(encoding="utf-8")
+        self.old_scores = {F30: 50.0, KEEP: 75.65} if f"int {F30}(" in text else {}
+        return super().__call__(exe, unit, **kw)
+
+
+def test_regate_old_rule_builds_the_committed_unit_with_only_the_rewrite(tmp_path):
+    """The whole candidate would miss under the old rule (the hit's C changes KEEP's code
+    there), the committed unit with only the rewrite put in is exact and lands SHA-1 identical:
+    the regate passes."""
+    repo, _ = _rewrite_regate_repo(tmp_path)
+    fake = CrossJumpCheck({})
+    flags.regate(["F-0001"], repo=repo, check_fn=fake)
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.status, p.regate_exit) == ("regated", 0), p.reason
+
+
+def test_regate_old_rule_fails_when_the_committed_unit_with_the_rewrite_does_not_land(tmp_path):
+    """The rewrite exact but the landed EXE not SHA-1 identical under the old rule: fails."""
+    repo, _ = _rewrite_regate_repo(tmp_path)
+    flags.regate(["F-0001"], repo=repo, check_fn=OldRuleCheck({KEEP: 100.0, OTHER: 100.0},
+                                                              drop_old=(OTHER,)))
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.status, p.regate_exit) == ("failed", 1)
+    assert "old rule" in p.reason and "SHA-1" in p.reason
 
 
 def test_regate_fails_when_a_rewrite_is_not_exact_under_the_old_rule(tmp_path):
