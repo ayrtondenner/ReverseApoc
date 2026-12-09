@@ -682,6 +682,7 @@ def test_a_descendant_dies_when_the_session_exits_on_posix(tmp_path):
 # lists, -c tables) take up to ARGV_OVERHEAD of them.
 WINDOWS_COMMAND_LINE = 32767
 ARGV_OVERHEAD = 2500  # measured 2026-11-18: Copilot 1,870, Codex 661, agy 464
+# (Copilot's grew with the 2026-12-09 shell deny rules; its margin test measures its whole argv)
 
 
 def _longest_goal() -> str:
@@ -705,11 +706,28 @@ def test_each_signed_in_prompt_fits_the_windows_command_line(make, skill):
 COPILOT_MARGIN = 1000
 
 
+def _longest_copilot_argv(prompt: str) -> list[str]:
+    """The Copilot argv of `prompt` as the driver builds it (driver.copilot_values), with every
+    path long: an 80-character checkout and CLI path, the longest attempt dir."""
+    repo = Path("C:/" + "r" * 77)
+    attempt_dir = repo / "build" / "driver" / ("r" * 40) / "ufo2p" / "func_000A3980" / "attempt-99"
+    unit = attempt_dir / "view" / "src" / "ufo2p" / ("u_000a3980_" + "x" * 40 + ".c")
+    writes = [unit, attempt_dir / "notes.md",
+              *(attempt_dir / name for name in session.SESSION_FILE_NAMES)]  # fmt: skip
+    return session.build_copilot_argv(
+        prompt, copilot="C:/" + "c" * 65 + "/copilot.exe", model="claude-haiku-5.5",
+        writes=writes, forbidden=[repo / "orig", repo / "third_party"],
+        usage_file=attempt_dir / "copilot" / ("u" * 40 + ".usage.json"), max_ai_credits=30)
+
+
 def test_the_copilot_prompt_leaves_room_for_the_next_skill_edit():
+    """2026-12-09 (todo copilot-shell-spellings, route 1): the deny rules grow the argv past
+    ARGV_OVERHEAD's 2026-11-18 Copilot figure, so the margin is the whole command line's: the
+    longest prompt in the longest argv still leaves COPILOT_MARGIN characters."""
     text = (REPO_ROOT / ".claude" / "skills" / "watcom-decomp" / "SKILL.md").read_text(
         encoding="utf-8")  # fmt: skip
-    quoted = subprocess.list2cmdline([session.copilot_prompt(_longest_goal(), text)])
-    margin = WINDOWS_COMMAND_LINE - ARGV_OVERHEAD - len(quoted)
+    argv = _longest_copilot_argv(session.copilot_prompt(_longest_goal(), text))
+    margin = WINDOWS_COMMAND_LINE - len(subprocess.list2cmdline(argv))
     assert margin >= COPILOT_MARGIN, margin
 
 

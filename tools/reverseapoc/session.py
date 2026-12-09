@@ -241,6 +241,21 @@ def build_agy_argv(prompt: str, *, agy: str, model: str, attempt_dir: Path, sett
 # included, has no allow rule and Copilot refuses it in a -p run.
 COPILOT_WRAPPER = "reverseapoc-attempt"
 COPILOT_SHELL_RULE = f"shell({COPILOT_WRAPPER})"
+# Owner ruling 2026-12-09 (todo copilot-shell-spellings, route 1): Copilot runs a command it
+# deems read-only without any allow rule, so Haiku's Get-Date, Write-Output, Test-Path,
+# Get-Content and Out-Null ran on 2026-12-03 and stopped three nights. `copilot help
+# permissions` (1.0.111): "Deny rules win over every allow", and `shell` with no argument
+# matches every shell command, the wrapper included; so the deny rules name commands, one each:
+# the 2026-12-03 spellings, then the read, list, search, print and change-directory commands a
+# session most likely reaches for instead. A PowerShell command matches "by the name as typed
+# ... which does not cover its aliases", so the common built-in aliases are named as well. A
+# denied call never ran (copilotjson.commands leaves it out), so the audit never counts it.
+# The rules follow one --deny-tool (the flag is variadic, `--deny-tool [<tools>...]`): a flag
+# per rule would cost the prompt's Windows command-line margin 12 characters a rule.
+COPILOT_DENIED_SHELL = (
+    "Get-Date", "Write-Output", "echo", "write", "Write-Host", "Out-Null", "Test-Path",
+    "Get-Content", "gc", "cat", "type", "Get-ChildItem", "gci", "ls", "dir", "Get-Item",
+    "Select-String", "sls", "findstr", "Set-Location", "cd")  # fmt: skip
 
 
 def build_copilot_argv(prompt: str, *, copilot: str, model: str, writes: Sequence[Path],
@@ -254,7 +269,8 @@ def build_copilot_argv(prompt: str, *, copilot: str, model: str, writes: Sequenc
     visible, COPILOT_SHELL_RULE, a write rule for each of the session's own files (`writes`),
     reads and writes denied under each `forbidden` root, every URL and memory denied, the
     session's AI-credit cap (a soft cap, minimum 30) and the file its usage goes to. Paths in
-    rules use forward slashes, as 1.0.111's own denials name them. Never an allow-everything
+    rules use forward slashes, as 1.0.111's own denials name them. Then a shell deny rule for
+    each COPILOT_DENIED_SHELL command (owner ruling 2026-12-09). Never an allow-everything
     flag, an added directory or a trusted folder (tests/test_copilot.py pins the list); the
     driver runs it with cwd = the attempt dir, the only directory it may touch."""
     roots = [Path(root).as_posix() for root in forbidden]
@@ -266,6 +282,7 @@ def build_copilot_argv(prompt: str, *, copilot: str, model: str, writes: Sequenc
             *(arg for root in roots for kind in ("read", "write")
               for arg in ("--deny-tool", f"{kind}({root}/**)")),
             "--deny-tool", "url", "--deny-tool", "memory",
+            "--deny-tool", *(f"shell({name})" for name in COPILOT_DENIED_SHELL),
             "--max-ai-credits", str(max_ai_credits),
             "--usage-output-file", str(usage_file)]  # fmt: skip
 
@@ -342,6 +359,11 @@ _COPILOT_WRITES = (" Write each of those files in place, under its own name: edi
                    "copy (plan.json.tmp, plan2.json, giveup.json2 and the like) or any other "
                    "file: Copilot refuses every other write, and one refused write spends the "
                    "whole attempt, whatever it found.")  # fmt: skip
+# Owner ruling 2026-12-09 (todo copilot-shell-spellings, route 3): beside COPILOT_DENIED_SHELL,
+# the session is told the wrapper is its one shell command (runs 20261203-haiku-copilot to
+# -three-arms: Get-Date, Write-Output, Test-Path, Get-Content).
+_COPILOT_SHELL = (f" Your shell tool runs `{COPILOT_WRAPPER}` and nothing else: Copilot refuses "
+                  "every other command, read-only ones included.")  # fmt: skip
 
 
 def _signed_in_prompt(goal: str, skill_text: str, note: str) -> str:
@@ -380,12 +402,14 @@ def copilot_prompt(goal: str, skill_text: str) -> str:
     the one read the session's file access allows (its view tool inside the attempt dir), with
     every `uv run --frozen reverseapoc attempt` in it (goal, skill, rules) spelled as the
     session's wrapper, COPILOT_WRAPPER, and the session rules closed by _COPILOT_WRITES: each
-    session file written in place, no temporary or numbered copy and no other file. The goal's
+    session file written in place, no temporary or numbered copy and no other file, and by
+    _COPILOT_SHELL: the wrapper is its only shell command (owner ruling 2026-12-09). The goal's
     stop clause is _SKILL_STOP_CLAUSE, a pointer to the skill's own stop list, which the prompt
     carries in full (todo copilot-prompt-margin: the Windows command line had 38 characters
     left)."""
     goal = goal.replace(_STOP_CLAUSE, _SKILL_STOP_CLAUSE)
-    text = _signed_in_prompt(goal, skill_text, _HARNESS_NOTE + _COPILOT_READS) + _COPILOT_WRITES
+    text = (_signed_in_prompt(goal, skill_text, _HARNESS_NOTE + _COPILOT_READS)
+            + _COPILOT_WRITES + _COPILOT_SHELL)
     return text.replace(_WRAPPER, COPILOT_WRAPPER)
 
 
