@@ -113,6 +113,13 @@ rule land
   description = LAND build/
   pool = console
 
+# One build per checkout (docs/toolchain.md): `ninja verify` holds build/build.lock for a nested
+# ninja that runs its steps, so a second one is refused before any of its cc edges starts.
+rule build_lock
+  command = uv run reverseapoc build-lock ninja verify-steps
+  description = BUILD-LOCK build/build.lock: ninja verify-steps
+  pool = console
+
 rule configure
   command = uv run python {configure} --orig {orig} --config {config} --src {src} --output $out
   description = CONFIGURE $out
@@ -655,7 +662,9 @@ def render(
         # Zero-regression gate: every unit's C is compiled and converted before land splices
         # the matched functions and checks the SHA-1.
         f"build $builddir/always/land: land{_implicit(_base_objects(units), built=True)}",
-        "build verify: phony $builddir/always/verify $builddir/always/land",
+        "build verify-steps: phony $builddir/always/verify $builddir/always/land",
+        "build $builddir/always/verify-locked: build_lock",
+        "build verify: phony $builddir/always/verify-locked",
         "",
     ]
     outputs = []

@@ -34,6 +34,7 @@ from reverseapoc.omf2elf import convert
 from reverseapoc.symbols import SymbolTable
 
 BUILD_ROOT = REPO_ROOT / "build" / "test-check-tables"  # the compiler writes only in the repo
+pytestmark = pytest.mark.usefixtures("build_lock")  # one build per checkout (conftest)
 STEM = "syn"
 UNIT = "u_00010100"
 FIELD = struct.Struct("<i")

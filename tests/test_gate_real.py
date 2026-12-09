@@ -34,6 +34,7 @@ from reverseapoc.targets import load_manifest
 MANIFEST = REPO_ROOT / "config" / "targets.toml"
 CONFIG = REPO_ROOT / "config"
 BUILD_ROOT = REPO_ROOT / "build" / "test-gate-real"  # the compiler writes only in the repo
+pytestmark = pytest.mark.usefixtures("build_lock")  # one build per checkout (conftest)
 EXES = ("UFO2P.EXE", "TACP.EXE")
 VERSION = "10.6"  # config/cflags.txt's `*` rule
 # The UFO2P Phase 5 match the reverted copy takes back to its INCLUDE_ASM marker.

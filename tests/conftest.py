@@ -16,6 +16,11 @@ GHIDRA_DIR) and skips unless it holds support/analyzeHeadless.
 
 `build_le_image(ghidra_loadable=True)` builds an image Ghidra's LeLoader accepts: the first MZ
 gets e_lfarlc 0x40 and an e_lfanew pointing at the LE header.
+
+`build_lock` holds the checkout's build/build.lock (buildlock.hold) for one test: the real-file
+tests that compile or run ninja under build/ use it, so they never run beside a `ninja verify`,
+`gate` or committed-tree `check` of the same checkout (docs/toolchain.md "One build per
+checkout at a time"). It yields the lock's resolved path.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ import shutil
 import struct
 import sys
 import zlib
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -346,6 +352,15 @@ def build_le_image(
         fixup_start=stub_offset + le_rel + rel_fpt,
         fixup_end=stub_offset + le_rel + loader_end,
     )
+
+
+@pytest.fixture
+def build_lock() -> Iterator[Path]:
+    from reverseapoc import buildlock
+
+    build = REPO_ROOT / "build"
+    with buildlock.hold(build):
+        yield buildlock.lock_path(build).resolve()
 
 
 @pytest.fixture

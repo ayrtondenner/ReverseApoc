@@ -88,7 +88,7 @@ def test_render_has_verify_edge():
     assert "description = REBUILD build/" in block
     assert "pool = console" in block
     assert "build $builddir/always/verify: rebuild" in text
-    assert "build verify: phony $builddir/always/verify" in text
+    assert "build verify-steps: phony $builddir/always/verify $builddir/always/land" in text
     header_comment = [line for line in text.splitlines() if line.startswith("#")]
     assert any("ninja verify" in line for line in header_comment)
 
@@ -1192,7 +1192,7 @@ def test_land_joins_verify():
     text = configure.render([], orig="../elsewhere", units=THREE_UNITS)
     assert "build $builddir/always/verify: rebuild" in text
     lines = text.splitlines()
-    assert "build verify: phony $builddir/always/verify $builddir/always/land" in lines
+    assert "build verify-steps: phony $builddir/always/verify $builddir/always/land" in lines
     explicit, implicit = _deps(_edge(text, "$builddir/always/land"))
     assert explicit == []
     assert sorted(implicit) == sorted(BASES)
@@ -1202,7 +1202,7 @@ def test_land_joins_verify():
 
 def test_land_without_units_still_joins_verify():
     lines = configure.render([]).splitlines()
-    assert "build verify: phony $builddir/always/verify $builddir/always/land" in lines
+    assert "build verify-steps: phony $builddir/always/verify $builddir/always/land" in lines
     assert "build $builddir/always/land: land" in lines
 
 
@@ -1346,6 +1346,13 @@ rule land
   description = LAND build/
   pool = console
 
+# One build per checkout (docs/toolchain.md): `ninja verify` holds build/build.lock for a nested
+# ninja that runs its steps, so a second one is refused before any of its cc edges starts.
+rule build_lock
+  command = uv run reverseapoc build-lock ninja verify-steps
+  description = BUILD-LOCK build/build.lock: ninja verify-steps
+  pool = console
+
 rule configure
   command = uv run python configure.py --orig orig --config config --src src --output $out
   description = CONFIGURE $out
@@ -1359,7 +1366,9 @@ build $builddir/always/check-orig: check_orig
 build check-orig: phony $builddir/always/check-orig
 build $builddir/always/verify: rebuild
 build $builddir/always/land: land | $builddir/ufo2p/base/u_00010000.o
-build verify: phony $builddir/always/verify $builddir/always/land
+build verify-steps: phony $builddir/always/verify $builddir/always/land
+build $builddir/always/verify-locked: build_lock
+build verify: phony $builddir/always/verify-locked
 
 build $builddir/always/parse-le/UFO2P.EXE: parse_le orig/UFO2P.EXE
 build parse-le: phony $builddir/always/parse-le/UFO2P.EXE

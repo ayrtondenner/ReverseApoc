@@ -44,6 +44,7 @@ UNIT = "rt_cmain386"
 MANIFEST = REPO_ROOT / "config" / "targets.toml"
 CONFIG = REPO_ROOT / "config"
 BUILD_ROOT = REPO_ROOT / "build" / "test-check"  # the compiler writes only inside the repository
+pytestmark = pytest.mark.usefixtures("build_lock")  # one build per checkout (conftest)
 CALLEE, PLANTED = "exit_", "main_"  # two externs CMAIN386.C calls; the plant swaps them
 
 
