@@ -7,25 +7,9 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_0005C980);
-INCLUDE_ASM(func_0005CAD0);
-INCLUDE_ASM(func_0005CC00);
-INCLUDE_ASM(func_0005CCF0);
-INCLUDE_ASM(func_0005CD00);
-INCLUDE_ASM(func_0005CD90);
-INCLUDE_ASM(func_0005CDC0);
-INCLUDE_ASM(func_0005CE00);
-INCLUDE_ASM(func_0005CE50);
-INCLUDE_ASM(func_0005CEB0);
-INCLUDE_ASM(func_0005D070);
-INCLUDE_ASM(func_0005D1B0);
-INCLUDE_ASM(func_0005D210);
-INCLUDE_ASM(func_0005DAA0);
-
 struct unk_0034 {
     /* 0x00 */ u8 data[0x34];
-}; /* size: 0x34 */
-
+};
 extern struct unk_0034 D_00153068[];
 extern s32 *D_001715F0;
 extern s32 *D_001715F4;
@@ -46,5 +30,57 @@ struct unk_0034 *func_0005C940(s32 x, s32 y, s32 z)
     x += x;
     y += (s32)p;
     y += x;
-    return &D_00153068[*(u16 *)y];
+    x = *(u16 *)y;
+    return &D_00153068[x];
 }
+
+INCLUDE_ASM(func_0005C980);
+INCLUDE_ASM(func_0005CAD0);
+INCLUDE_ASM(func_0005CC00);
+INCLUDE_ASM(func_0005CCF0);
+INCLUDE_ASM(func_0005CD00);
+INCLUDE_ASM(func_0005CD90);
+INCLUDE_ASM(func_0005CDC0);
+INCLUDE_ASM(func_0005CE00);
+INCLUDE_ASM(func_0005CE50);
+INCLUDE_ASM(func_0005CEB0);
+INCLUDE_ASM(func_0005D070);
+
+struct unk_0276 {
+    /* 0x00 */ s16 field_00;
+    /* 0x02 */ s16 state;
+    /* 0x04 */ u8 data[0x272];
+};
+extern struct unk_0276 D_00160FD8[];
+s16 func_0005D210(s16 a, s16 b, s16 c, struct unk_0276 *record);
+
+s16 func_0005D1B0(s16 a, s16 b, s16 c)
+{
+    struct unk_0276 *record;
+    s16 result;
+    s16 index;
+
+    record = D_00160FD8;
+    result = 1;
+    index = 0;
+    do {
+        if (record->state == -1) {
+            result = func_0005D210(a, b, c, record);
+            break;
+        }
+        ++index;
+        ++record;
+    } while (index < 80);
+    if (result != 0)
+        index = -result;
+    return index;
+}
+
+INCLUDE_ASM(func_0005D210);
+INCLUDE_ASM(func_0005DAA0);
+
+ /* size: 0x276 */
+
+
+
+ /* size: 0x34 */
