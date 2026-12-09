@@ -420,11 +420,13 @@ def test_claude_arms_take_a_night_of_ten_workers():
     assert claude and all(arm.max_workers >= 10 for arm in claude)
 
 
-def test_haiku_is_capped_at_the_ladders_knee():
+def test_haiku_cap_allows_the_measured_10_worker_lane():
     """Owner ruling 2026-11-24 (todo drive-worker-throughput): the Haiku ladder flattened at about
     30 sessions an hour from 8 workers on (8: 30.1, 10: 30.4, lock wait doubled), the gate
-    inside the landing lock being the cap, so Haiku runs at most 8 workers."""
-    assert _arms()["claude-haiku-5-5"].max_workers == 8
+    inside the landing lock being the cap, so Haiku ran at most 8 workers. Owner ruling
+    2026-12-09: back to 10, so the measured night can run Haiku at 8 and at 10 workers after
+    the landing-lock change."""
+    assert _arms()["claude-haiku-5-5"].max_workers == 10
 
 
 def test_both_qwen_entries_are_one_model_family():
