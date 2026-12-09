@@ -28,3 +28,8 @@ gemini-hydrogen` on a quiet machine.
 
 **Done when.** build/driver/canary/gemini-hydrogen.json says PASS for the installed agy, or the
 owner drops the Gemini arm.
+
+**Quota reading.** Owner's `agy` meter after the canary, 2026-12-09: Gemini models group (Gemini 4
+Hydrogen) weekly limit 89.57% remaining, so the canary (one allowed session plus eight probes,
+131571 tokens in the allowed session) took about 10.4% of the week. quota.toml's estimate of 15% a
+session stays until a night measures it.

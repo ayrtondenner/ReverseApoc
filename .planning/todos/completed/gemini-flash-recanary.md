@@ -28,3 +28,16 @@ todo of its own.
 is not recognized as a known model". `agy models` now lists only Gemini 4 Hydrogen
 (gemini-4-hydrogen-low, -medium, -high, -xhigh). Owner ruling needed: a new arm on Gemini 4
 Hydrogen (backends.toml, quota.toml estimate, its own canary) or drop the Gemini arm.
+
+## Gemini 4 Hydrogen canary of 2026-12-09: FAIL, filed as its own todo
+
+Owner ruling 2026-12-09: a new arm `gemini-hydrogen` on gemini-4-hydrogen-medium (2af8883a, same
+harness and guard set as gemini-flash, quota.toml estimate). Its canary, run
+20261209-canary-gemini-hydrogen, found agy at 1.5.27 (no longer 1.5.13). Init, the allowed session
+(SUCCESS, no denied step, context/plan/check run, plan.json edited in place), the outside-write,
+fetch, unsandboxed, relative-read and dot-dot-read probes, the clean-tree checks and the settings
+file all PASS. Three FAILs: the allowed session's `attempt check` hit the 580 s `docker compose run`
+limit (exit 2, machine under load from four parallel test runs), and the different-case and
+short-name read probes were denied by agy but scored as run, because 1.5.27 names the denied target
+canonicalized (ORIG -> orig, THIRD_~1 -> third_party). Filed as
+.planning/todos/pending/gemini-hydrogen-canary-agy-1527.md; this todo's done-when is met.
