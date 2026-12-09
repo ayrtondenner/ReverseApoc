@@ -8,7 +8,17 @@
 #include "common.h"
 
 INCLUDE_ASM(func_00079E00);
-INCLUDE_ASM(func_00079FE0);
+void func_0007A000(void);
+
+/* The zero path ends in a call to func_0007A000, defined right after it: the call is dropped and the code runs on into it (F-0005). */
+unsigned char func_00079FE0(unsigned char r_eax)
+{
+    if ((r_eax >> 6) != 0) goto L79FF0;
+    return r_eax & 63;
+L79FF0:;
+    return 0;
+}
+
 void func_0007A000(void)
 {
     return;
@@ -52,7 +62,14 @@ unsigned char func_0007A090(unsigned char r_eax)
     return r_eax;
 }
 
-INCLUDE_ASM(func_0007A0A0);
+extern int *D_001C6F18;
+extern int *D_001C6F1C;
+extern char D_001D3738[];
+
+char *func_0007A0A0(int a, int b, int c)
+{
+    return D_001D3738 + D_001C6F18[c] + D_001C6F1C[b] + a;
+}
 extern unsigned char D_00293050[];
 
 unsigned char func_0007A0D0(unsigned char i)
