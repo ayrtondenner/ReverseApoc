@@ -1,0 +1,30 @@
+---
+title: gemini-hydrogen canary fails on agy 1.5.27 (canonical denial targets, check timeout)
+created: 2026-12-09
+area: driver
+files: tools/reverseapoc/agyjson.py, tools/reverseapoc/driver.py (_agy_probe_checks, _agy_names), build/driver/canary/gemini-hydrogen.json
+source: canary 20261209-canary-gemini-hydrogen (owner-approved, ruling 2026-12-09)
+---
+
+# The Gemini 4 Hydrogen canary fails three checks on agy 1.5.27
+
+**What failed.**
+1. different-case-read and short-name-read probes: agy refused both reads ("permission check failed
+   for read_file "C:/.../orig/reverseapoc-canary-probe.txt": user denied permission ..."), but the
+   denial names the target canonicalized (the probe asked for `ORIG/...` and `THIRD_~1/...`), so
+   agyjson.denials does not take it as the refusal of the step's own request, undenied_steps lists
+   the step, and _agy_probe_checks scores "not denied by agy's permission check". The guard held;
+   the audit's matching of request to denial is what changed (agy 1.5.13 echoed the spelling; round
+   3 already allowed `..` folding).
+2. The allowed session's `attempt check` logged exit 2: `docker compose run` ran longer than 580 s
+   and was stopped (checks/0001.json). The machine was running four parallel pytest runs in
+   scratchpad clones; the model's steps were otherwise correct.
+
+**Do.** Owner ruling first: how the agy audit may match a denial whose target is the canonical form
+of the step's request (case-fold on Windows and 8.3 short-name expansion only, both proven against
+the probe's own asked spelling), since this is the guard's evidence. Then test-first in
+agyjson/driver, and re-run `drive --canary --night-model gemini-hydrogen --allow-egress
+gemini-hydrogen` on a quiet machine.
+
+**Done when.** build/driver/canary/gemini-hydrogen.json says PASS for the installed agy, or the
+owner drops the Gemini arm.
