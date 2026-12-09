@@ -118,3 +118,22 @@ when exact under both rules (`flags adopt --rewrites`); regate tries alternative
   boundaries around 50EA0-50EF0: a functions.csv review), F-0131 and F-0005 (failed regate / no
   common rule), F-0007 (exact under -4r -ox, a rule not in its evidence: needs an owner-sourced
   proposal), F-0034, F-0114, F-0075, F-0134, F-0047 (as above).
+
+## Status (2026-12-09): tooling for F-0124 and F-0007 built, landings pending
+
+Owner rulings of 2026-12-09, tooling on branch d34-flags (landings after the held-v2b runs):
+- F-0124 (named one-off): `flags adopt ID --rewrites func_0005F3B0 --waive-old-rule
+  func_0005F3B0 --ruling "TEXT"` records the waiver (`old_rule_waived`, `old_rule_ruling`); the
+  regate skips the old-rule proof for the waived name only (other rewrites are still proven;
+  the whole unit under the new rule and SHA-1 identity are unchanged), and the approval commit
+  says the name was accepted without the old-rule proof, quoting the ruling. F-0124's own
+  evidence shares no rule (5F3E0 hit only under 11.0), so it lands as an owner proposal under
+  `wcc386@10.6 -4r -oneatx -s -fpi`, which `adopt` now takes (it keeps an owner proposal's rule).
+- F-0007: `flags propose --owner --exe --unit --function --rule --candidate --evidence` files
+  an owner proposal (source owner, no author; evidence the driver attempts whose C it holds, so
+  approve credits their models; refused in a matching session). Rule `wcc386@10.6 -4r -ox -s
+  -fpi`, candidate .planning/spikes/014-flag-neighbours/rematch/F-0007/u_0001f9e0.c.
+- Both units hold an open sweep proposal (F-0007, F-0124), so the owner rejects it first
+  (`flags reject`), naming the owner proposal that replaces it.
+- F-0127 gets no new gate rule: func_000AB240 is queued for matching instead.
+- The rest stay blocked as listed above.
