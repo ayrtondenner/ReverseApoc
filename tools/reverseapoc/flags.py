@@ -1957,7 +1957,8 @@ def _approvable(repo: Path, proposals: Sequence[Proposal], ids: Sequence[str],
     """D-12: every refusal before anything is written. Each ID must be regated with exit 0 on
     today's cflags.txt (a batch's own appends do not count: each rule names one exact unit),
     its C as re-gated, no two on one unit, every committed definition of the unit kept byte for
-    byte (_refuse_matched_rewrite), and the model of its attempts known. A batch
+    byte (_refuse_matched_rewrite), no row its gate could match reserved (_refuse_reserved),
+    and the model of its attempts known. A batch
     proposal (07-48c) has no attempt: its C was written by its author, so it has no co-author
     and lands with gate's attempts 0 (BY_HAND_ATTEMPTS); attempts.jsonl is not read for it."""
     by_id = {p.id: p for p in proposals}
@@ -1965,6 +1966,7 @@ def _approvable(repo: Path, proposals: Sequence[Proposal], ids: Sequence[str],
         raise FlagsError(f"name each proposal once: {' '.join(ids) or '(none)'}")
     models: dict[AttemptKey, AttemptModel] | None = None
     units: dict[tuple[str, str], str] = {}
+    reserved = _reserved_reasons(repo)
     out = []
     for pid in ids:
         p = by_id.get(pid)
@@ -1982,6 +1984,7 @@ def _approvable(repo: Path, proposals: Sequence[Proposal], ids: Sequence[str],
         source = _landing_source(repo, p)
         landed = source.read_bytes().decode("utf-8")
         _refuse_matched_rewrite(repo, p, source, landed)
+        _refuse_reserved(repo, p, landed, reserved)
         if p.source == BATCH:
             out.append(_Landing(p, source, (), BY_HAND_ATTEMPTS))
             continue
@@ -2034,6 +2037,31 @@ def _refuse_matched_rewrite(repo: Path, p: Proposal, source: Path, landed: str) 
                          f"{', '.join(changed)} in {p.glob}, which already matches "
                          "(.claude/rules/src.md: never restructure a matched function); the "
                          "candidate must hold the committed definition byte for byte")  # fmt: skip
+
+
+def _reserved_reasons(repo: Path) -> dict[tuple[str, int], str]:
+    """driver.reserved_reasons of the repo's config/; a reserved list it cannot read refuses."""
+    try:
+        return driver.reserved_reasons(repo / "config")
+    except driver.DriverError as exc:
+        raise FlagsError(str(exc)) from exc
+
+
+def _refuse_reserved(repo: Path, p: Proposal, landed: str,
+                     reserved: Mapping[tuple[str, int], str]) -> None:  # fmt: skip
+    """Owner ruling 2026-12-09 (todo reserved-rows-in-landings): the landing's gate matches
+    every function the landed C defines, so neither one of those not matched yet nor one the
+    proposal names may be a row of a reserved benchmark set; the refusal names the set."""
+    if not reserved:
+        return
+    ctx = _Context(repo)
+    starts = {ctx.start(p.exe, name) for name in p.functions}
+    starts |= {ctx.c_start(p.exe, name)
+               for name in contextpack.definitions(landed, unitdefs.DEFINITION_ANY)}  # fmt: skip
+    why = [reserved[(p.exe, start)] for start in sorted(starts - {None} - _matched_starts(repo, p))
+           if (p.exe, start) in reserved]  # fmt: skip
+    if why:
+        raise FlagsError(f"{p.id}: landing {p.glob} would match a reserved row: {'; '.join(why)}")
 
 
 def _git_ok(git: Git, args: Sequence[str]) -> str:
@@ -2344,8 +2372,9 @@ def approve(ids: Sequence[str], by: str, *, repo: Path, today: str | None = None
     driver's Matched-By, and the gate's attempts 0, since no driver attempt wrote its C). A
     failed lint (or one that cannot run) or a failed gate restores every file byte for byte,
     fails the proposal and stops the batch (exit 1). Everything is refused before any write
-    unless each ID is regated with exit 0 on today's cflags.txt, its C is as re-gated, no two
-    IDs share a unit, REVERSEAPOC_CLAIM is unset and build/driver/drive.lock is free (held
+    unless each ID is regated with exit 0 on today's cflags.txt, its C is as re-gated, its
+    landing would match no row of a reserved benchmark set, no two IDs share a unit,
+    REVERSEAPOC_CLAIM is unset and build/driver/drive.lock is free (held
     throughout)."""
     repo = Path(repo)
     queue = Path(queue) if queue is not None else repo / QUEUE
