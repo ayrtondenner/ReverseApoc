@@ -15,6 +15,15 @@ void func_000B9F40(void)
     D_002B0014 = 1;
 }
 INCLUDE_ASM(func_000B9F50);
+
+extern int D_002B0010;
+
+/* void: EAX is not set before ret. */
+void func_000B9F60(void)
+{
+    D_002B0010 = 1;
+}
+
 INCLUDE_ASM(func_000B9F70);
 INCLUDE_ASM(func_000BA060);
 INCLUDE_ASM(func_000BA150);
@@ -24,14 +33,101 @@ INCLUDE_ASM(func_000BA340);
 INCLUDE_ASM(func_000BA640);
 INCLUDE_ASM(func_000BA6A0);
 INCLUDE_ASM(func_000BA7F0);
-INCLUDE_ASM(func_000BAC50);
+
+struct unk_049C {
+    u8 pad_000[0xaa];
+    s16 f_0aa, f_0ac, f_0ae;
+    u8 pad_0b0[0x22];
+    s16 f_0d2, f_0d4, f_0d6, f_0d8, f_0da, f_0dc;
+    u8 pad_0de[0xe];
+    s16 f_0ec, f_0ee, f_0f0, f_0f2;
+    u8 pad_0f4[4];
+    s16 f_0f8;
+    u8 pad_0fa[8];
+    s16 f_102;
+    u8 pad_104[6];
+    s16 f_10a, f_10c, f_10e, f_110;
+    u8 pad_112[6];
+    s16 f_118;
+    u8 pad_11a[0xb8];
+    u8 f_1d2;
+    u8 pad_1d3[0x41];
+    s16 f_214, f_216, f_218;
+    u8 pad_21a[0x3e];
+    s16 f_258;
+    u8 pad_25a[0x44];
+    s16 f_29e;
+    u8 pad_2a0[0x1de];
+    u8 f_47e;
+    u8 pad_47f[0x1d];
+};
+struct unk_0016 {
+    u8 pad_00[4];
+    u8 kind, owner;
+    u8 pad_06[0x10];
+};
+extern struct unk_049C tacrec_table[];
+extern struct unk_0016 D_0011F118[], D_0011FD8E[];
+extern s16 D_001B24AC[], D_000E6D42;
+
+/* void: EAX is not set as a return value. */
+void func_000BAC50(void)
+{
+    int i, off, idx, c;
+    s16 v;
+    struct unk_049C *p;
+    struct unk_0016 *e, *end;
+    end = D_0011FD8E;
+    i = 0;
+    off = 0;
+    for (; i < D_000E6D42; i++) {
+        idx = *(s16 *)((u8 *)D_001B24AC + off);
+        p = &tacrec_table[idx];
+        if (p->f_47e) {
+            p->f_0f8 = 0;
+            p->f_102 = 0;
+            p->f_0ec = 0;
+            p->f_0f0 = 8;
+            p->f_1d2 = 0;
+            p->f_118 = -1;
+            v = p->f_0aa;
+            p->f_29e = -1;
+            p->f_0d8 = v;
+            p->f_10a = v;
+            p->f_0d2 = v;
+            p->f_214 = v;
+            v = p->f_0ac;
+            p->f_0da = v;
+            p->f_10c = v;
+            p->f_0d4 = v;
+            p->f_216 = v;
+            v = p->f_0ae;
+            p->f_0dc = v;
+            p->f_10e = v;
+            p->f_0d6 = v;
+            p->f_218 = v;
+            p->f_110 = p->f_0f0;
+            p->f_0f2 = p->f_0ee;
+            e = D_0011F118;
+            p->f_258 = -1;
+            if (end > e) {
+                do {
+                    if (e->kind == 0x14) {
+                        c = e->owner;
+                        if (c == idx) e->kind = 0;
+                    }
+                    e++;
+                } while (e < D_0011FD8E);
+            }
+            p->f_47e = 0;
+        }
+        off += 2;
+    }
+}
+
 INCLUDE_ASM(func_000BADA0);
 INCLUDE_ASM(func_000BB000);
 
-extern int D_002B0010;
 
-/* void: EAX is not set before ret. */
-void func_000B9F60(void)
-{
-    D_002B0010 = 1;
-}
+ /* size: 0x49C */
+ /* size: 0x16 */
