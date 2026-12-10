@@ -7,7 +7,22 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_00050C60);
+extern short D_000D4D3C;
+extern int D_000E12F8;
+void func_00067930(void);
+void func_0005EDF0(void);
+
+void func_00050C60(void)
+{
+    register int one;
+
+    if (D_000D4D3C != 0) {
+        func_00067930();
+        one = 1;
+        func_0005EDF0();
+        D_000E12F8 = one;
+    }
+}
 
 extern char D_00160FDA[];
 extern char D_00161104[];
