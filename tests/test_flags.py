@@ -11,6 +11,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -708,10 +709,11 @@ def test_adopt_refuses_a_candidate_missing_a_function(tmp_path):
 
 @pytest.mark.parametrize(("change", "message"), [
     (dict(status="landed"), "landed"),
-    (dict(source="owner"), "owner"),
+    (dict(source="batch", author="reverseapoc lift"), "batch"),
 ])  # fmt: skip
 def test_adopt_refusals(tmp_path, change, message):
-    """Only an open sweep proposal is adopted; an unknown id is refused; nothing is written."""
+    """Only an open sweep or owner proposal is adopted; an unknown id is refused; nothing is
+    written."""
     repo = make_repo(tmp_path)
     p = _failed_by_conflict(repo)
     (repo / p.candidate).write_text(BY_HAND, encoding="utf-8", newline="\n")
@@ -722,6 +724,21 @@ def test_adopt_refusals(tmp_path, change, message):
     with pytest.raises(flags.FlagsError, match="F-0002"):
         flags.adopt(["F-0002"], repo=repo)
     assert queue_of(repo).read_bytes() == before
+
+
+def test_adopt_keeps_an_owner_proposals_rule_and_functions(tmp_path):
+    """Owner ruling 2026-12-09 (F-0124): an owner proposal's rule is the owner's, not one its
+    evidence shares, so adopt pins the candidate and keeps the rule, its alternatives and its
+    functions."""
+    repo = make_repo(tmp_path)
+    p = _failed_by_conflict(repo)
+    (repo / p.candidate).write_text(BY_HAND, encoding="utf-8", newline="\n")
+    owner = dataclasses.replace(p, source="owner", rule="wcc386@10.6 -4r -ox -s -fpi",
+                                alternatives=(), functions=(F30,))  # fmt: skip
+    flags.write_queue(queue_of(repo), [owner])
+    (q,) = flags.adopt(["F-0001"], repo=repo)
+    assert (q.source, q.rule, q.alternatives, q.functions) == ("owner", owner.rule, (), (F30,))
+    assert (q.status, q.candidate_sha256) == ("proposed", lf_sha256(BY_HAND))
 
 
 def test_cli_adopt(tmp_path, capsys):
@@ -2671,7 +2688,7 @@ def test_cli_propose_needs_exactly_one_source(tmp_path, capsys):
     base = ["flags", "propose", "--repo", str(repo)]
     assert _exit(base) == 2
     err = capsys.readouterr().err
-    assert "one of the arguments --from-attempts --from-batch is required" in err
+    assert "one of the arguments --from-attempts --from-batch --owner is required" in err
     both = [*base, "--from-attempts", RUN, "--from-batch", results, "--cell", CELL,
             "--author", LIFT]  # fmt: skip
     assert _exit(both) == 2
@@ -2770,6 +2787,114 @@ def test_cli_propose_from_batch(tmp_path, capsys):
     assert cli_main([*argv, "--json"]) == 0
     doc = json.loads(capsys.readouterr().out)
     assert doc["added"] == [] and any("duplicate of F-0001" in s for s in doc["skipped"])
+
+
+# ---- owner proposals (owner ruling 2026-12-09, F-0007): a rule the evidence never hit under,
+# found by hand, filed by the owner (`flags propose --owner`, propose_owner); its evidence is the
+# driver attempts whose C it holds, so approve credits them as it credits a sweep landing ----
+
+OX_RULE = "wcc386@10.6 -4r -ox -s -fpi"
+
+
+def _owner_inputs(repo: Path, tmp_path: Path) -> tuple[Path, str]:
+    """A whole-unit candidate defining A1 (outside the checkout, as a spike's file is) and a
+    driver attempt's checks/0001.json that holds A1's C."""
+    candidate = tmp_path / "owner.c"
+    text = UNIT_A.replace(f"INCLUDE_ASM({A1});", row_c(A1, "by hand"))
+    candidate.write_text(text, encoding="utf-8", newline="\n")
+    evidence = f"build/driver/{RUN}/ufo2p/{A1}/attempt-2/checks/0001.json"
+    (repo / evidence).parent.mkdir(parents=True)
+    (repo / evidence).write_text("{}\n", encoding="utf-8")
+    return candidate, evidence
+
+
+def test_propose_owner_adds_an_owner_proposal(tmp_path):
+    repo = batch_repo(tmp_path)
+    candidate, evidence = _owner_inputs(repo, tmp_path)
+    report = flags.propose_owner("ufo2p", UA, (A1,), OX_RULE, candidate, (evidence,), repo=repo,
+                                 env={})  # fmt: skip
+    assert report.added == ("F-0001",)
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.source, p.author, p.rule, p.base, p.functions) == ("owner", "", OX_RULE, BASE, (A1,))
+    assert (p.evidence, p.status, p.alternatives) == ((evidence,), "proposed", ())
+    assert p.siblings == (f"{A2} unattempted", f"{A3} partial 40.00")
+    text = candidate.read_text(encoding="utf-8")
+    assert (repo / p.candidate).read_text(encoding="utf-8") == text
+    assert p.candidate_sha256 == lf_sha256(text)
+    again = flags.propose_owner("ufo2p", UA, (A1,), OX_RULE, candidate, (evidence,), repo=repo,
+                                env={})  # fmt: skip
+    assert again.added == () and any("duplicate of F-0001" in s for s in again.skipped)
+
+
+@pytest.mark.parametrize(("change", "message"), [
+    (dict(env={"REVERSEAPOC_CLAIM": "x"}), "REVERSEAPOC_CLAIM is set"),
+    (dict(evidence=(RESULTS,)), "not a driver attempt's checks/NNNN.json"),
+    (dict(evidence=(f"build/driver/{RUN}/ufo2p/{A2}/attempt-1/checks/0001.json",)), "missing"),
+    (dict(evidence=()), "evidence"),
+    (dict(names=(B1,)), f"{B1} is not a function of ufo2p/{UA}"),
+    (dict(names=(A2,)), f"does not define {A2}"),
+    (dict(names=()), "name the functions"),
+], ids=["claim", "not-an-attempt", "missing", "no-evidence", "other-unit", "undefined",
+        "no-functions"])  # fmt: skip
+def test_propose_owner_refusals(tmp_path, change, message):
+    repo = batch_repo(tmp_path)
+    candidate, evidence = _owner_inputs(repo, tmp_path)
+    args = dict(names=(A1,), evidence=(evidence,), env={})
+    args.update(change)
+    with pytest.raises(flags.FlagsError, match=re.escape(message)):
+        flags.propose_owner("ufo2p", UA, args["names"], OX_RULE, candidate, args["evidence"],
+                            repo=repo, env=args["env"])  # fmt: skip
+    assert _queue_bytes(repo) is None and not (repo / "build" / "flags").exists()
+
+
+def test_propose_candidate_takes_a_batch_or_owner_source(tmp_path):
+    repo = batch_repo(tmp_path)
+    with pytest.raises(flags.FlagsError, match="source"):
+        flags.propose_candidate("ufo2p", UA, [(0x10000, A1)], OX_RULE, UNIT_A, (RESULTS,), "",
+                                repo=repo, source="sweep")  # fmt: skip
+    with pytest.raises(flags.FlagsError, match="author"):
+        flags.propose_candidate("ufo2p", UA, [(0x10000, A1)], OX_RULE, UNIT_A, (RESULTS,), LIFT,
+                                repo=repo, source="owner")  # fmt: skip
+    assert _queue_bytes(repo) is None
+
+
+def test_cli_propose_owner(tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv("REVERSEAPOC_CLAIM", raising=False)
+    repo = batch_repo(tmp_path)
+    candidate, evidence = _owner_inputs(repo, tmp_path)
+    argv = ["flags", "propose", "--owner", "--exe", "ufo2p", "--unit", UA, "--function", A1,
+            "--rule", OX_RULE, "--candidate", str(candidate), "--evidence", evidence,
+            "--repo", str(repo)]  # fmt: skip
+    assert cli_main(argv) == 0
+    assert "added F-0001" in capsys.readouterr().out
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.source, p.rule, p.functions, p.evidence) == ("owner", OX_RULE, (A1,), (evidence,))
+
+
+def test_cli_propose_owner_options_go_together(tmp_path, capsys):
+    repo = batch_repo(tmp_path)
+    candidate, evidence = _owner_inputs(repo, tmp_path)
+    base = ["flags", "propose", "--repo", str(repo)]
+    owner = ["--exe", "ufo2p", "--unit", UA, "--function", A1, "--rule", OX_RULE,
+             "--candidate", str(candidate), "--evidence", evidence]  # fmt: skip
+    assert _exit([*base, "--owner", *owner[:-2]]) == 2
+    assert "reverseapoc flags: error: --owner needs" in capsys.readouterr().err
+    assert _exit([*base, "--owner", *owner, "--author", LIFT]) == 2
+    assert "--cell and --author go with --from-batch only" in capsys.readouterr().err
+    assert _exit([*base, "--from-attempts", *owner]) == 2
+    assert "go with --owner only" in capsys.readouterr().err
+    assert _queue_bytes(repo) is None
+
+
+def test_approve_credits_an_owner_proposal_to_its_evidence_attempts(tmp_path):
+    """An owner proposal lands as a sweep one does: the co-author of the attempt that wrote the
+    C it holds and `Matched-By: reverseapoc drive`, then the owner's approval."""
+    a = approve_repo(tmp_path, source="owner")
+    assert a.approve(["F-0001"]).landed == ("F-0001",)
+    lines = _message(a)
+    assert driver.MATCHED_BY in lines
+    assert [line for line in lines if line.startswith("Co-Authored-By:")]
+    assert f"Flags-Approved-By: {OWNER} (F-0001, {DAY})" in lines
 
 
 # ---- 07-48c: a batch landing names who wrote the C, never a driver attempt ----
@@ -3059,3 +3184,131 @@ def test_approve_still_refuses_an_unlisted_matched_rewrite(tmp_path):
                                                f"{F50} in"):  # fmt: skip
         a.approve(["F-0001"])
     assert a.head() == base and a.files() == before and a.gate.calls == []
+
+
+# ---- a named one-off (owner ruling 2026-12-09, F-0124): `flags adopt --waive-old-rule NAME
+# --ruling TEXT` accepts a listed rewrite without its old-rule proof; the regate skips that
+# proof for the waived names only, and approve says so in the commit, quoting the ruling. ----
+
+RULING = "owner ruling 2026-12-09: allow as a named one-off"
+REWRITTEN_F50 = f"\nint {F50}(int a)\n{{\n    int c;\n\n    c = a;\n    return c + 55;\n}}\n"
+
+
+def test_queue_round_trips_an_old_rule_waiver(tmp_path):
+    path = tmp_path / "q.toml"
+    flags.write_queue(path, [_proposal(rewrites=(KEEP,), old_rule_waived=(KEEP,),
+                                       old_rule_ruling=RULING),
+                             _proposal(id="F-0002", unit="u_1", glob="src/ufo2p/u_1.c",
+                                       candidate="build/flags/F-0002/u_1.c")])  # fmt: skip
+    first, second = flags.read_queue(path)
+    assert (first.old_rule_waived, first.old_rule_ruling) == ((KEEP,), RULING)
+    assert (second.old_rule_waived, second.old_rule_ruling) == ((), "")
+    text = path.read_text(encoding="ascii")
+    assert text.count("old_rule_waived = ") == 1 and text.count("old_rule_ruling = ") == 1
+    assert f"  waives the old-rule proof of {KEEP}: {RULING}" in first.line().splitlines()
+
+
+@pytest.mark.parametrize("changes", [
+    dict(rewrites=(), old_rule_waived=(KEEP,), old_rule_ruling=RULING),
+    dict(rewrites=(KEEP,), old_rule_waived=(KEEP,), old_rule_ruling=""),
+    dict(rewrites=(KEEP,), old_rule_waived=(), old_rule_ruling=RULING),
+    dict(rewrites=(KEEP,), old_rule_waived=(KEEP, KEEP), old_rule_ruling=RULING),
+], ids=["not-a-rewrite", "no-ruling", "ruling-alone", "twice"])  # fmt: skip
+def test_queue_refuses_a_bad_waiver(tmp_path, changes):
+    with pytest.raises(flags.FlagsError, match="old_rule"):
+        flags.write_queue(tmp_path / "q.toml", [_proposal(**changes)])
+
+
+def test_adopt_waives_the_old_rule_for_a_named_rewrite(tmp_path):
+    repo = _adoptable(tmp_path, BY_HAND + REWRITTEN_KEEP)
+    (q,) = flags.adopt(["F-0001"], repo=repo, rewrites=(KEEP,), waive_old_rule=(KEEP,),
+                       ruling=f"  {RULING} ")  # fmt: skip
+    assert (q.rewrites, q.old_rule_waived, q.old_rule_ruling) == ((KEEP,), (KEEP,), RULING)
+    assert flags.read_queue(queue_of(repo)) == [q]
+
+
+def test_adopt_without_a_waiver_clears_it(tmp_path):
+    repo = _adoptable(tmp_path, BY_HAND + REWRITTEN_KEEP)
+    flags.adopt(["F-0001"], repo=repo, rewrites=(KEEP,), waive_old_rule=(KEEP,), ruling=RULING)
+    (q,) = flags.adopt(["F-0001"], repo=repo, rewrites=(KEEP,))
+    assert (q.old_rule_waived, q.old_rule_ruling) == ((), "")
+
+
+@pytest.mark.parametrize(("rewrites", "waived", "ruling", "message"), [
+    ((), (KEEP,), RULING, "--waive-old-rule names only functions of --rewrites"),
+    ((KEEP,), (F30,), RULING, "--waive-old-rule names only functions of --rewrites"),
+    ((KEEP,), (KEEP,), "  ", "--waive-old-rule needs --ruling"),
+    ((KEEP,), (), RULING, "--ruling goes with --waive-old-rule"),
+], ids=["no-rewrites", "not-listed", "blank-ruling", "ruling-alone"])  # fmt: skip
+def test_adopt_waiver_refusals(tmp_path, rewrites, waived, ruling, message):
+    repo = _adoptable(tmp_path, BY_HAND + REWRITTEN_KEEP)
+    before = queue_of(repo).read_bytes()
+    with pytest.raises(flags.FlagsError, match=message):
+        flags.adopt(["F-0001"], repo=repo, rewrites=rewrites, waive_old_rule=waived,
+                    ruling=ruling)  # fmt: skip
+    assert queue_of(repo).read_bytes() == before
+
+
+def test_cli_adopt_waives_the_old_rule(tmp_path, capsys):
+    repo = _adoptable(tmp_path, BY_HAND + REWRITTEN_KEEP)
+    assert cli_main(["flags", "adopt", "F-0001", "--rewrites", KEEP, "--waive-old-rule", KEEP,
+                     "--ruling", RULING, "--repo", str(repo)]) == 0  # fmt: skip
+    assert f"  waives the old-rule proof of {KEEP}: {RULING}" in capsys.readouterr().out
+    (q,) = flags.read_queue(queue_of(repo))
+    assert (q.old_rule_waived, q.old_rule_ruling) == ((KEEP,), RULING)
+
+
+def test_regate_skips_the_old_rule_proof_of_a_waived_rewrite(tmp_path):
+    """KEEP's new C misses under the old rule, but the owner waived that proof: the regate
+    passes on the new rule alone, and the log names the waiver."""
+    repo, _ = _rewrite_regate_repo(tmp_path)
+    (p,) = flags.read_queue(queue_of(repo))
+    flags.write_queue(queue_of(repo), [dataclasses.replace(p, old_rule_waived=(KEEP,),
+                                                           old_rule_ruling=RULING)])
+    fake = OldRuleCheck({KEEP: 93.5})
+    report = flags.regate(["F-0001"], repo=repo, check_fn=fake)
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.status, p.regate_exit) == ("regated", 0), p.reason
+    assert report.exit_code == 0 and len(fake.calls) == 1
+    log = json.loads((repo / p.regate_log).read_text(encoding="utf-8"))
+    assert log["old_rule_waived"] == [KEEP]
+    assert [v["variant"] for v in log["variants"]] == ["as-written"]
+
+
+def test_regate_still_proves_an_unwaived_rewrite_under_the_old_rule(tmp_path):
+    """Two rewrites, KEEP waived: F50 is still proven under the old rule (alone in the committed
+    unit), and its miss fails the regate."""
+    committed = c_text(KEEP, F50, marked=(F30, FA0), tag="committed")
+    candidate = c_text(F30, marked=(FA0,), tag="hit") + REWRITTEN_KEEP + REWRITTEN_F50
+    repo = regate_repo(tmp_path, matched=(OTHER, KEEP, F50), candidate=candidate)
+    _commit_src(repo, committed)
+    (p,) = flags.read_queue(queue_of(repo))
+    flags.write_queue(queue_of(repo), [dataclasses.replace(
+        p, rewrites=(KEEP, F50), old_rule_waived=(KEEP,), old_rule_ruling=RULING)])
+    fake = OldRuleCheck({KEEP: 93.5, F50: 90.0})
+    flags.regate(["F-0001"], repo=repo, check_fn=fake)
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.status, p.regate_exit) == ("failed", 1)
+    assert f"{F50} is not exact under the unit's old rule" in p.reason
+    assert f"{KEEP} is not exact" not in p.reason
+    old = fake.calls[-1]["text"]
+    assert contextpack.definitions(old)[KEEP].source == contextpack.definitions(
+        committed)[KEEP].source  # the waived rewrite is not put into the old-rule unit
+    assert contextpack.definitions(old)[F50].source == contextpack.definitions(
+        candidate)[F50].source
+
+
+def test_approve_names_a_waived_rewrite_and_quotes_the_ruling(tmp_path):
+    candidate = c_text(F30, marked=(F50,), tag="hit") + REWRITTEN_KEEP
+    a = approve_repo(tmp_path)
+    _commit_unit(a, COMMITTED_SIBLING, [(0x60C50, KEEP, UNIT, "matched", "100.00"),
+                                        (0x61F30, F30, UNIT, "partial", "77.14")])  # fmt: skip
+    _requeue(a, candidate, rewrites=(KEEP,), old_rule_waived=(KEEP,), old_rule_ruling=RULING)
+    a.gate.functions[UNIT] = (KEEP, F30)
+    (p,) = flags.read_queue(queue_of(a.repo))
+    confirmation = "\n".join(flags._confirmation(p))
+    assert "without the old-rule proof" in confirmation and RULING in confirmation
+    assert a.approve(["F-0001"]).landed == ("F-0001",)
+    line = next(line for line in _message(a) if line.startswith(f"rewrites {KEEP}"))
+    assert "without the old-rule proof" in line and f'"{RULING}"' in line
+    assert "re-proven" not in line

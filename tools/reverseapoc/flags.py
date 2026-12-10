@@ -21,8 +21,10 @@ order, through write_atomic, and read back with tomllib. Its format, `version = 
   `<name> <status> <percent>` from status.csv (`matched`/`partial`) or `<name> unattempted`.
   The rule binds them all, so the owner's approval covers them knowingly.
 - alternatives, source, candidate, candidate_sha256, evidence: the other rules every function hit
-  under, sweep | sweep2 | owner, the C that hit (build/flags/<id>/<unit>.c) and its LF sha256,
-  the hits' checks/NNNN.json paths.
+  under, sweep | sweep2 | owner | batch, the C that hit (build/flags/<id>/<unit>.c) and its LF
+  sha256, the hits' checks/NNNN.json paths. An owner proposal (owner ruling 2026-12-09,
+  `flags propose --owner`, propose_owner) carries a rule the owner found by hand; its evidence
+  is the driver attempts whose C its candidate holds, which approve credits.
 - status, regate_exit, regate_variant, regate_cflags_sha256, regate_log: the review state and the
   last re-gate (exit -1 and variant `empty` before one).
 - approved_by, approved_date, reason: the owner's approval (07-24) and why a proposal failed.
@@ -39,6 +41,10 @@ order, through write_atomic, and read back with tomllib. Its format, `version = 
   not splice their committed C back (R2) and proves their new C under the unit's old rule too;
   approve permits changing exactly these and names each in the commit (docs/matching.md
   "Sibling C in a flags landing"). Written only when set; any new candidate clears it.
+- old_rule_waived, old_rule_ruling (owner ruling 2026-12-09, optional, set together): the
+  rewrites whose old-rule proof the owner waived as a named one-off (`flags adopt
+  --waive-old-rule NAME --ruling TEXT`, F-0124), and that ruling's text. The re-gate skips the
+  old-rule proof for exactly these names; approve's commit quotes the ruling for each.
 
 A batch proposal (07-48c, `flags propose --from-batch`, `propose_batch`) comes from a
 `reverseapoc batch` results file (JSON lines under build/) and one of its cells, not from a
@@ -97,7 +103,9 @@ SOURCES = (SWEEP, SWEEP2, OWNER, BATCH)
 AUTHORS = ("reverseapoc lift", "claude subagent (spike 011)", "reverseapoc search",
            "reverseapoc twins")  # fmt: skip
 # key -> default; written only when set. rewrites: owner ruling 2026-12-08 (flags adopt).
-OPTIONAL_FIELDS: dict[str, Any] = {"author": "", "rewrites": ()}
+# old_rule_waived, old_rule_ruling: owner ruling 2026-12-09 (flags adopt --waive-old-rule).
+OPTIONAL_FIELDS: dict[str, Any] = {"author": "", "rewrites": (), "old_rule_waived": (),
+                                   "old_rule_ruling": ""}  # fmt: skip
 AS_WRITTEN, REDUCED, EMPTY = "as-written", "reduced", "empty"
 VARIANTS = (AS_WRITTEN, REDUCED, EMPTY)  # EMPTY: no re-gate has run
 # Owner ruling 2026-12-08: the check of a proposal's rewritten functions under the unit's old
@@ -165,6 +173,10 @@ class Proposal:
     # deliberately replaces (flags adopt --rewrites); the regate keeps their C and proves it
     # under the unit's old rule too, and approve permits exactly these
     rewrites: tuple[str, ...] = ()
+    # optional (owner ruling 2026-12-09): rewrites whose old-rule proof the owner waived as a
+    # named one-off, and the ruling's text; both set or both empty
+    old_rule_waived: tuple[str, ...] = ()
+    old_rule_ruling: str = ""
 
     def to_json(self) -> dict[str, Any]:
         return {key: list(value) if isinstance(value, tuple) else value
@@ -180,6 +192,8 @@ class Proposal:
         lines += [f"  alternative {rule}" for rule in self.alternatives]
         lines += [f"  keeps {name}" for name in self.keeps]
         lines += [f"  rewrites {name}" for name in self.rewrites]
+        lines += [f"  waives the old-rule proof of {name}: {self.old_rule_ruling}"
+                  for name in self.old_rule_waived]  # fmt: skip
         lines += [f"  sibling {text}" for text in self.siblings]
         lines += [f"  evidence {path}" for path in self.evidence]
         lines.append(f"  candidate {self.candidate}")
@@ -195,7 +209,7 @@ class Proposal:
 FIELDS = tuple(f.name for f in dataclasses.fields(Proposal) if f.name not in OPTIONAL_FIELDS)
 _ALL_FIELDS = (*FIELDS, *OPTIONAL_FIELDS)  # the required keys, then the optional ones
 _LIST_FIELDS = ("functions", "keeps", "siblings", "alternatives", "evidence", "reverted",
-                "rewrites")
+                "rewrites", "old_rule_waived")
 _INT_FIELDS = ("regate_exit",)
 
 
@@ -245,6 +259,9 @@ def _field_problem(p: Proposal) -> str | None:
         "author": p.author in ("", *AUTHORS) and (p.source == BATCH) == (p.author != ""),
         "rewrites": all(_C_NAME.fullmatch(name) for name in p.rewrites)
         and len(set(p.rewrites)) == len(p.rewrites),
+        "old_rule_waived": set(p.old_rule_waived) <= set(p.rewrites)
+        and len(set(p.old_rule_waived)) == len(p.old_rule_waived),
+        "old_rule_ruling": (p.old_rule_ruling.strip() != "") == bool(p.old_rule_waived),
     }
     bad = [key for key, ok in checks.items() if not ok]
     return f"{p.id}: bad value for {', '.join(bad)}" if bad else None
@@ -897,14 +914,20 @@ def _checked_rewrites(repo: Path, ctx: _Context, p: Proposal, text: str,
 
 
 def _adopted(repo: Path, ctx: _Context, p: Proposal, hits: Sequence[Hit],
-             rewrites: Sequence[str] = ()) -> tuple[Proposal, str]:  # fmt: skip
+             rewrites: Sequence[str] = (), waived: Sequence[str] = (),
+             ruling: str = "") -> tuple[Proposal, str]:  # fmt: skip
     """`p` with the hand-edited candidate pinned in address order (_ordered), and that text:
     functions and rules from its evidence (the rules every hit shares, in the first hit's
     order), keeps and siblings read again, re-gate reset, `rewrites` checked
-    (_checked_rewrites; none clears it). Refused when no rule is shared or the candidate lacks
-    a function's definition."""
-    functions = tuple(dict.fromkeys(hit.function for hit in hits))
-    common = [spec for spec in hits[0].specs if all(spec in hit.specs for hit in hits)]
+    (_checked_rewrites; none clears it), the old-rule waiver set to `waived` and `ruling`
+    (checked by _checked_waiver; none clears it). An owner proposal (owner ruling 2026-12-09)
+    keeps its own rule, alternatives and functions: no hit was under its rule, and `hits` is
+    empty. Refused when no rule is shared or the candidate lacks a function's definition."""
+    if p.source == OWNER:
+        functions, common = p.functions, [r for r in (p.rule, *p.alternatives) if r]
+    else:
+        functions = tuple(dict.fromkeys(hit.function for hit in hits))
+        common = [spec for spec in hits[0].specs if all(spec in hit.specs for hit in hits)]
     if not common:
         raise FlagsError(f"{p.id}: no rule gives 100% for every function of its evidence")
     path = repo / p.candidate
@@ -924,22 +947,43 @@ def _adopted(repo: Path, ctx: _Context, p: Proposal, hits: Sequence[Hit],
         status=PROPOSED, regate_exit=NOT_RUN, regate_variant=EMPTY, regate_cflags_sha256="",
         regate_log="", reason=ADOPTED, variant_sha256="", reverted=(),
         rewrites=_checked_rewrites(repo, ctx, p, text, rewrites),
+        old_rule_waived=tuple(waived), old_rule_ruling=ruling,
     ), text  # fmt: skip
 
 
+def _checked_waiver(rewrites: Sequence[str], waived: Sequence[str], ruling: str) -> str:
+    """Owner ruling 2026-12-09 (F-0124), a named one-off: each waived name must be one of
+    `rewrites`, a waiver needs the ruling's text and the text a waiver. The ruling, stripped."""
+    ruling = ruling.strip()
+    stray = [name for name in waived if name not in rewrites]
+    if stray:
+        raise FlagsError(f"--waive-old-rule names only functions of --rewrites: {' '.join(stray)}")
+    if len(set(waived)) != len(waived):
+        raise FlagsError(f"name each waived function once: {' '.join(waived)}")
+    if waived and not ruling:
+        raise FlagsError("--waive-old-rule needs --ruling TEXT, the owner ruling that allows it")
+    if ruling and not waived:
+        raise FlagsError("--ruling goes with --waive-old-rule")
+    return ruling
+
+
 def adopt(ids: Sequence[str], *, repo: Path, queue: Path | None = None,
-          rewrites: Sequence[str] = ()) -> tuple[Proposal, ...]:  # fmt: skip
-    """Pin each named open sweep proposal's candidate as it is now, after a hand merge (the
-    "merge them by hand" failures; owner ruling 2026-12-04), in order. Every proposal is
+          rewrites: Sequence[str] = (), waive_old_rule: Sequence[str] = (),
+          ruling: str = "") -> tuple[Proposal, ...]:  # fmt: skip
+    """Pin each named open sweep (or owner) proposal's candidate as it is now, after a hand
+    merge (the "merge them by hand" failures; owner ruling 2026-12-04), in order. Every proposal is
     checked before anything is written; `flags regate` then measures that C. `rewrites` (owner
     ruling 2026-12-08, one proposal only) records the matched functions whose committed C the
-    candidate deliberately replaces; without it the proposal records none."""
+    candidate deliberately replaces; without it the proposal records none. `waive_old_rule`
+    and `ruling` (owner ruling 2026-12-09) name those of them whose old-rule proof the owner
+    waived as a named one-off, and the ruling that allows it."""
     repo = Path(repo)
     queue = Path(queue) if queue is not None else repo / QUEUE
     proposals = read_queue(queue)
     by_id = {p.id: p for p in proposals}
     if len(set(ids)) != len(ids) or not ids:
         raise FlagsError(f"name each proposal once: {' '.join(ids) or '(none)'}")
+    ruling = _checked_waiver(rewrites, waive_old_rule, ruling)
     if rewrites and len(ids) != 1:
         raise FlagsError("--rewrites names the functions of one proposal; adopt one proposal")
     ctx = _Context(repo)
@@ -948,11 +992,13 @@ def adopt(ids: Sequence[str], *, repo: Path, queue: Path | None = None,
         p = by_id.get(pid)
         if p is None:
             raise FlagsError(f"{pid} is not in the queue")
-        if p.status not in OPEN_STATUSES or p.source not in (SWEEP, SWEEP2) or not p.evidence:
+        if (p.status not in OPEN_STATUSES or p.source not in (SWEEP, SWEEP2, OWNER)
+                or not p.evidence):  # fmt: skip
             raise FlagsError(f"{pid} is a {p.status} {p.source} proposal; only an open "
-                             f"({', '.join(OPEN_STATUSES)}) sweep proposal is adopted")  # fmt: skip
-        hits = [_evidence_hit(ctx, p, path) for path in p.evidence]
-        adopted.append((p, _adopted(repo, ctx, p, hits, rewrites)))
+                             f"({', '.join(OPEN_STATUSES)}) sweep or owner proposal is "
+                             "adopted")  # fmt: skip
+        hits = [] if p.source == OWNER else [_evidence_hit(ctx, p, path) for path in p.evidence]
+        adopted.append((p, _adopted(repo, ctx, p, hits, rewrites, waive_old_rule, ruling)))
     for p, (new, text) in adopted:
         path = repo / new.candidate
         if path.read_bytes().decode("utf-8") != text:
@@ -1136,20 +1182,21 @@ def _group_skip(ctx: _Context, proposals: Sequence[Proposal],
     return None
 
 
-def _rejected_skip(proposals: Sequence[Proposal], rows: Sequence[_BatchRow], rel: str,
-                   text: str) -> str | None:  # fmt: skip
+def _rejected_skip(proposals: Sequence[Proposal], rows: Sequence[_BatchRow],
+                   evidence: Sequence[str], text: str) -> str | None:  # fmt: skip
     """Why the candidate `text` adds no proposal, or None: the owner rejected this same candidate
-    on this same results file `rel` (07-48c review: only new evidence brings it back to the
-    owner). The path alone is no evidence: search writes one fixed path per row."""
+    on this same evidence (a results file; 07-48c review: only new evidence brings it back to
+    the owner). The path alone is no evidence: search writes one fixed path per row."""
     exe, unit, rule = rows[0].exe, rows[0].unit, rows[0].rule
     sha = lf_sha256(text)
     rejected = next((p for p in proposals if (p.exe, p.unit, p.rule) == (exe, unit, rule)
-                     and p.status == REJECTED and rel in p.evidence
+                     and p.status == REJECTED and set(evidence) <= set(p.evidence)
                      and p.candidate_sha256 == sha), None)  # fmt: skip
     if rejected is None:
         return None
     where = f"{exe}/{unit} {', '.join(r.name for r in rows)}"
-    return f"{where}: {rejected.id} ({exe}/{unit} under {rule}) was rejected on {rel}"
+    return (f"{where}: {rejected.id} ({exe}/{unit} under {rule}) was rejected on "
+            f"{', '.join(evidence)}")  # fmt: skip
 
 
 def _unit_text(ctx: _Context, exe: str, unit: str) -> str:
@@ -1193,16 +1240,16 @@ def _batch_candidate(ctx: _Context, rows: Sequence[_BatchRow]) -> tuple[str | No
     return text, ""
 
 
-def _batch_proposal(ctx: _Context, pid: str, rows: Sequence[_BatchRow], rel: str,
-                    author: str, text: str) -> Proposal:  # fmt: skip
+def _batch_proposal(ctx: _Context, pid: str, rows: Sequence[_BatchRow], evidence: Sequence[str],
+                    author: str, text: str, source: str = BATCH) -> Proposal:  # fmt: skip
     exe, unit = rows[0].exe, rows[0].unit
     functions = tuple(r.name for r in rows)
     return Proposal(
         id=pid, exe=exe, unit=unit, glob=unit_rule_path(exe, unit), rule=rows[0].rule,
         base=ctx.base(exe, unit), functions=functions, keeps=ctx.keeps(exe, unit),
-        siblings=ctx.siblings(exe, unit, functions), alternatives=(), source=BATCH,
+        siblings=ctx.siblings(exe, unit, functions), alternatives=(), source=source,
         candidate=(FLAGS_DIR / pid / f"{unit}.c").as_posix(), candidate_sha256=lf_sha256(text),
-        evidence=(rel,), status=PROPOSED, regate_exit=NOT_RUN, regate_variant=EMPTY,
+        evidence=tuple(evidence), status=PROPOSED, regate_exit=NOT_RUN, regate_variant=EMPTY,
         regate_cflags_sha256="", regate_log="", approved_by="", approved_date="", reason="",
         variant_sha256="", reverted=(), author=author,
     )  # fmt: skip
@@ -1228,11 +1275,11 @@ def propose_batch(results: Path, cell: str, author: str, *, repo: Path,
     for rows in _batch_groups(ctx, records, cell, rel, skipped).values():
         why = _group_skip(ctx, proposals, rows)
         text, why = (None, why) if why else _batch_candidate(ctx, rows)
-        why = why or _rejected_skip(proposals, rows, rel, text)
+        why = why or _rejected_skip(proposals, rows, (rel,), text)
         if why:
             skipped.append(why)
             continue
-        proposal = _batch_proposal(ctx, _next_id(proposals), rows, rel, author, text)
+        proposal = _batch_proposal(ctx, _next_id(proposals), rows, (rel,), author, text)
         proposals.append(proposal)
         planned.append((proposal, text))
     if planned:
@@ -1253,31 +1300,76 @@ def _write_planned(repo: Path, queue: Path, proposals: Sequence[Proposal],
 
 
 def propose_candidate(exe: str, unit: str, functions: Sequence[tuple[int, str]], rule: str,
-                      text: str, evidence: str, author: str, *, repo: Path,
-                      queue: Path | None = None) -> ProposeReport:  # fmt: skip
-    """One batch proposal (07-48c) for a whole-unit candidate a tool made itself rather than a
-    `reverseapoc batch` results file: twins' transfer whose source matched under another rule
-    (diagnosis 2026-11-28). `functions` are the (start, name) rows it defines, `evidence` a
-    path under build/ that says where the C came from. It is skipped exactly as propose_batch
-    skips a unit (_group_skip, _rejected_skip), so a re-run adds nothing; the proposal still
-    needs `flags regate` and the owner's `flags approve`, which lands it as `Matched-By:
-    <author>`."""
-    if author not in AUTHORS:
+                      text: str, evidence: Sequence[str], author: str, *, repo: Path,
+                      queue: Path | None = None, source: str = BATCH) -> ProposeReport:  # fmt: skip
+    """One proposal for a whole-unit candidate made outside a `reverseapoc batch` results file:
+    by default a batch proposal (07-48c), twins' transfer whose source matched under another
+    rule (diagnosis 2026-11-28), its `author` one of AUTHORS; with `source` owner a rule the
+    owner found by hand (propose_owner), no author. `functions` are the (start, name) rows it
+    defines, `evidence` paths under build/ that say where the C came from. It is skipped
+    exactly as propose_batch skips a unit (_group_skip, _rejected_skip), so a re-run adds
+    nothing; the proposal still needs `flags regate` and the owner's `flags approve`, which
+    lands a batch one as `Matched-By: <author>`."""
+    if source not in (BATCH, OWNER):
+        raise FlagsError(f"source {source!r}: {BATCH} or {OWNER}")
+    if source == BATCH and author not in AUTHORS:
         raise FlagsError(f"author {author!r}: one of {' | '.join(AUTHORS)}")
-    if not _build_path(evidence):
-        raise FlagsError(f"evidence {evidence!r} is not a path under build/")
+    if source == OWNER and author:
+        raise FlagsError(f"author {author!r}: an owner proposal names none; approve credits its "
+                         "evidence attempts")  # fmt: skip
+    if not evidence or not all(_build_path(path) for path in evidence):
+        raise FlagsError(f"evidence {list(evidence)!r}: one or more paths under build/")
     repo = Path(repo)
     queue = Path(queue) if queue is not None else repo / QUEUE
     proposals = read_queue(queue)
     ctx = _Context(repo)
-    rows = [_BatchRow(exe, unit, start, name, rule, evidence, text) for start, name in functions]
+    rows = [_BatchRow(exe, unit, start, name, rule, evidence[0], text) for start, name in functions]
     why = _group_skip(ctx, proposals, rows) or _rejected_skip(proposals, rows, evidence, text)
     if why:
         return ProposeReport(skipped=(why,), proposals=tuple(proposals))
-    proposal = _batch_proposal(ctx, _next_id(proposals), rows, evidence, author, text)
+    proposal = _batch_proposal(ctx, _next_id(proposals), rows, evidence, author, text, source)
     proposals = [*proposals, proposal]
     _write_planned(repo, queue, proposals, [(proposal, text)])
     return ProposeReport(added=(proposal.id,), proposals=tuple(proposals))
+
+
+def propose_owner(exe: str, unit: str, names: Sequence[str], rule: str, candidate: Path,
+                  evidence: Sequence[str], *, repo: Path, queue: Path | None = None,
+                  env: Mapping[str, str] | None = None) -> ProposeReport:  # fmt: skip
+    """Owner ruling 2026-12-09 (F-0007): the owner files a rule found by hand (a spike's
+    rematch) that no hit in the evidence was under, as an owner proposal (`flags propose
+    --owner`): the whole-unit `candidate` file, copied to build/flags/<id>/; `names` the unit's
+    functions it proposes, as functions.csv (and symbols.csv) name them, each defined there;
+    `evidence` the driver attempts' checks/NNNN.json whose C it holds, so approve credits their
+    models as it credits a sweep landing. Refused in a matching session (REVERSEAPOC_CLAIM, as
+    approve is); skipped as propose_candidate skips. It still needs `flags regate` and the
+    owner's `flags approve`."""
+    _refuse_claim(os.environ if env is None else env, "files an owner proposal")
+    repo = Path(repo)
+    if not names:
+        raise FlagsError("name the functions the rule is proposed for (--function NAME)")
+    if not evidence:
+        raise FlagsError("give the evidence: the driver attempts' checks/NNNN.json whose C the "
+                         "candidate holds")  # fmt: skip
+    for path in evidence:
+        if _EVIDENCE.fullmatch(path) is None:
+            raise FlagsError(f"evidence {path} is not a driver attempt's checks/NNNN.json; "
+                             "approve credits the models of those attempts")  # fmt: skip
+        if not (repo / path).is_file():
+            raise FlagsError(f"evidence {path} is missing")
+    try:
+        text = Path(candidate).read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise FlagsError(f"cannot read the candidate {candidate} ({exc})") from None
+    starts = {row.name: row.start for row in _Context(repo).rows(exe) if row.unit == unit}
+    defined = contextpack.definitions(text)
+    for name in names:
+        if name not in starts:
+            raise FlagsError(f"{name} is not a function of {exe}/{unit} in functions.csv")
+        if name not in defined:
+            raise FlagsError(f"the candidate {candidate} does not define {name}")
+    return propose_candidate(exe, unit, [(starts[name], name) for name in names], rule, text,
+                             evidence, "", repo=repo, queue=queue, source=OWNER)  # fmt: skip
 
 
 # ---- regate: the whole-unit re-proof on a copy (D-12, D-28) ----
@@ -1580,7 +1672,8 @@ def _under_rule(env: _Regate, ctx: _Context, p: Proposal, text: str, refused: Va
     refreshed on a pass, its status, exit and reason set. `refused` is the R2 splice's
     failure, which no rule changes. When the rule passes and `p` rewrites matched functions,
     their new C is checked under the unit's old rule too (_old_rule_variant, owner ruling
-    2026-12-08), and its failure fails the rule."""
+    2026-12-08), and its failure fails the rule; a name the owner waived (old_rule_waived,
+    owner ruling 2026-12-09) is left out of that proof."""
     work = env.work(p)
     temp_cflags(work / TEMP_CFLAGS, env.config / "cflags.txt", p, versions=_versions(env.config))
     if refused is not None:
@@ -1595,8 +1688,10 @@ def _under_rule(env: _Regate, ctx: _Context, p: Proposal, text: str, refused: Va
         runs.append(variant)
     final = runs[-1]
     failed = final
-    if p.rewrites and final.exit == EXIT_OK:
-        old = _old_rule_variant(env, p, reduced if final.name == REDUCED and reduced else text)
+    proven = tuple(name for name in p.rewrites if name not in p.old_rule_waived)
+    if proven and final.exit == EXIT_OK:
+        old = _old_rule_variant(env, dataclasses.replace(p, rewrites=proven),
+                                reduced if final.name == REDUCED and reduced else text)  # fmt: skip
         runs.append(old)
         failed = old
     passed = failed.exit == EXIT_OK
@@ -1652,7 +1747,8 @@ def _regate_one(env: _Regate, p: Proposal) -> tuple[Proposal, tuple[Variant, ...
               "cflags": _relative(env.repo, work / TEMP_CFLAGS), "cflags_sha256": sha,
               "candidate_sha256": p.candidate_sha256, "variant_sha256": chosen.variant_sha256,
               "reverted": list(chosen.reverted), "spliced": list(spliced),
-              "rewrites": list(p.rewrites), "variants": [run.to_json() for run in runs]}
+              "rewrites": list(p.rewrites), "old_rule_waived": list(p.old_rule_waived),
+              "variants": [run.to_json() for run in runs]}
     write_atomic(log, (json.dumps(record, indent=2) + "\n").encode("ascii"))
     return dataclasses.replace(chosen, regate_cflags_sha256=sha,
                                regate_log=_relative(env.repo, log)), tuple(runs)  # fmt: skip
@@ -2101,9 +2197,9 @@ def hold_drive_lock(repo: Path) -> ProcessLock:
     return lock
 
 
-def _refuse_claim(env: Mapping[str, str]) -> None:
+def _refuse_claim(env: Mapping[str, str], what: str = "approves flags") -> None:
     if env.get(CLAIM_ENV):
-        raise FlagsError(f"{CLAIM_ENV} is set: a matching session never approves flags; only "
+        raise FlagsError(f"{CLAIM_ENV} is set: a matching session never {what}; only "
                          "the owner does, outside the driver")  # fmt: skip
 
 
@@ -2203,7 +2299,12 @@ def _approve_message(land: _Landing, by: str, today: str) -> str:
 
 def _rewrite_line(p: Proposal, name: str) -> str:
     """Condition 3 of the owner ruling 2026-12-08: the commit names each matched function whose
-    C changed, and why."""
+    C changed, and why; a waived name (owner ruling 2026-12-09) says it had no old-rule proof
+    and quotes the ruling."""
+    if name in p.old_rule_waived:
+        return (f"rewrites {name}: its matched C changes so it stays exact under {p.rule}; "
+                f"accepted without the old-rule proof under {p.base} by owner ruling: "
+                f"{json.dumps(p.old_rule_ruling)}")  # fmt: skip
     return (f"rewrites {name}: its matched C changes so it stays exact under {p.rule}; the new "
             f"C was re-proven exact under the old rule {p.base} too ({RULING_2026_12_08})")
 

@@ -2908,12 +2908,25 @@ def _add_locate_verb(verbs: argparse._SubParsersAction) -> None:
 # ---- flags: the owner-approval queue of per-unit cflags rules (D-12) ----
 
 
+_OWNER_OPTIONS = ("exe", "unit", "function", "rule", "candidate", "evidence")
+
+
 def _flags_propose(args: argparse.Namespace) -> int:
-    """--from-attempts (sweep hits of driver attempts) or --from-batch with its --cell and
-    --author (07-48c); --cell and --author belong to --from-batch only."""
-    if args.from_batch is None:
-        if args.cell is not None or args.author is not None:
-            raise flags.FlagsError("--cell and --author go with --from-batch only")
+    """--from-attempts (sweep hits of driver attempts), --from-batch with its --cell and
+    --author (07-48c), or --owner with --exe --unit --function --rule --candidate --evidence
+    (owner ruling 2026-12-09); each source's options belong to it only."""
+    given = [f"--{key}" for key in _OWNER_OPTIONS if getattr(args, key) is not None]
+    if args.from_batch is None and (args.cell is not None or args.author is not None):
+        raise flags.FlagsError("--cell and --author go with --from-batch only")
+    if not args.owner and given:
+        raise flags.FlagsError(f"{' '.join(given)} go with --owner only")
+    if args.owner:
+        missing = [f"--{key}" for key in _OWNER_OPTIONS if getattr(args, key) is None]
+        if missing:
+            raise flags.FlagsError(f"--owner needs {' '.join(missing)}")
+        report = flags.propose_owner(args.exe, args.unit, tuple(args.function), args.rule,
+                                     args.candidate, tuple(args.evidence), repo=args.repo)
+    elif args.from_batch is None:
         report = flags.propose(args.from_attempts, repo=args.repo)
     elif args.cell is None or args.author is None:
         raise flags.FlagsError("--from-batch needs --cell FLAGS and --author WHO")
@@ -2938,7 +2951,9 @@ def _flags_rebuild(args: argparse.Namespace) -> int:
 
 
 def _flags_adopt(args: argparse.Namespace) -> int:
-    proposals = flags.adopt(args.ids, repo=args.repo, rewrites=tuple(args.rewrites or ()))
+    proposals = flags.adopt(args.ids, repo=args.repo, rewrites=tuple(args.rewrites or ()),
+                            waive_old_rule=tuple(args.waive_old_rule or ()),
+                            ruling=args.ruling or "")  # fmt: skip
     print("\n".join(p.line() for p in proposals))
     return 0
 
@@ -2985,6 +3000,22 @@ def _add_flags_command(sub: argparse._SubParsersAction) -> None:
                         help="a `reverseapoc batch` results file under build/: one proposal per "
                         "unit from the cell's exact records, the whole unit with each row's C "
                         "at its INCLUDE_ASM marker (07-48c)")  # fmt: skip
+    source.add_argument("--owner", action="store_true",
+                        help="owner ruling 2026-12-09: file a rule the owner found by hand as an "
+                        "owner proposal, with --exe --unit --function --rule --candidate "
+                        "--evidence; refused in a matching session")  # fmt: skip
+    pr.add_argument("--exe", choices=flags.EXES, help="with --owner: the EXE")
+    pr.add_argument("--unit", metavar="UNIT", help="with --owner: the unit, e.g. u_0001f9e0")
+    pr.add_argument("--function", action="append", metavar="NAME",
+                    help="with --owner, repeatable: a function of the unit the rule is proposed "
+                    "for, as functions.csv names it; the candidate must define it")  # fmt: skip
+    pr.add_argument("--rule", metavar="SPEC",
+                    help="with --owner: the rule, e.g. \"wcc386@10.6 -4r -ox -s -fpi\"")
+    pr.add_argument("--candidate", type=Path, metavar="FILE",
+                    help="with --owner: the whole unit's C, copied to build/flags/<id>/")
+    pr.add_argument("--evidence", action="append", metavar="PATH",
+                    help="with --owner, repeatable: a driver attempt's checks/NNNN.json under "
+                    "build/driver/ whose C the candidate holds; approve credits its model")
     pr.add_argument("--cell", metavar="FLAGS",
                     help="with --from-batch: the cell, as given to `batch --cell`, e.g. "
                     "--cell \"-4r -oneatx -s -fpi\"")  # fmt: skip
@@ -3024,7 +3055,8 @@ def _add_flags_command(sub: argparse._SubParsersAction) -> None:
     ad = verbs.add_parser(
         "adopt",
         help="pin open sweep proposals' candidates as they are after a hand merge (functions and "
-        "rule from the evidence; every function must be defined); resets the re-gate, so run "
+        "rule from the evidence; an owner proposal keeps its own; every function must be "
+        "defined); resets the re-gate, so run "
         "`flags regate` next (host)",
     )
     ad.add_argument("ids", nargs="+", metavar="ID", help="e.g. F-0001")
@@ -3034,6 +3066,15 @@ def _add_flags_command(sub: argparse._SubParsersAction) -> None:
         "deliberately replaces (one proposal only); the re-gate keeps that C and proves it "
         "under the unit's old rule too, and approve names each in the commit",
     )  # fmt: skip
+    ad.add_argument(
+        "--waive-old-rule", nargs="+", metavar="NAME",
+        help="owner ruling 2026-12-09, a named one-off: functions of --rewrites whose old-rule "
+        "proof the owner waived; the re-gate skips that proof for them only, and the commit "
+        "quotes --ruling for each",
+    )  # fmt: skip
+    ad.add_argument("--ruling", metavar="TEXT",
+                    help="with --waive-old-rule: the owner ruling that allows it, quoted in the "
+                    "queue and the commit")  # fmt: skip
     ad.set_defaults(flags_func=_flags_adopt)
     for verb in (pr, ls, rg, rb, ad, *_add_flags_owner_verbs(verbs)):
         verb.add_argument("--repo", type=Path, default=REPO_ROOT,

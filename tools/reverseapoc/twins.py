@@ -671,7 +671,7 @@ class _Lander:
         (self.repo / evidence).parent.mkdir(parents=True, exist_ok=True)
         write_atomic(self.repo / evidence, note.encode("utf-8"))
         rows = [(target.row.start, target.c_name)]
-        report = flags.propose_candidate(stem, target.row.unit, rows, t.rule, text, evidence,
+        report = flags.propose_candidate(stem, target.row.unit, rows, t.rule, text, (evidence,),
                                          AUTHOR, repo=self.repo)  # fmt: skip
         return (report.added[0], "") if report.added else (None, "; ".join(report.skipped))
 
