@@ -35,5 +35,8 @@ void func_0002E430(int a)
         } while (p < D_00142668);
     }
 }
-INCLUDE_ASM(func_0002E470);
+void func_0002E470(int a)
+{
+    D_001A1128 = a;
+}
 INCLUDE_ASM(func_0002E480);
