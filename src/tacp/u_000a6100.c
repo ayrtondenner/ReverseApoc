@@ -7,7 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_000A6100);
 INCLUDE_ASM(func_000A61D0);
 INCLUDE_ASM(func_000A6250);
 INCLUDE_ASM(func_000A62C0);
@@ -20,6 +19,48 @@ INCLUDE_ASM(func_000A6440);
 INCLUDE_ASM(func_000A6480);
 INCLUDE_ASM(func_000A64C0);
 INCLUDE_ASM(func_000A6500);
+
+void func_00027841(int, int, int, int, int);
+void func_000260A0(void);
+void func_000267BB(char *);
+void func_0002673F(void);
+void func_0003D0B0(void);
+extern char D_001EBDDC[];
+extern char D_000E6CC0[];
+extern char D_000E4D7C[];
+extern char D_000E6C38[];
+extern char D_000E6CD6[];
+extern char D_000E6CD8[];
+extern char D_002B6F6A[];
+extern char D_002B6F68[];
+
+/* void: EAX is not read at ret; the two paths end in calls whose results are unused. */
+void func_000A6100(void)
+{
+    short flag;
+
+    if (*(int *)D_001EBDDC != 0) {
+        *(int *)D_001EBDDC = -1;
+    }
+    flag = *(short *)D_000E6C38 == 0;
+    *(short *)D_000E6CC0 = 1;
+    *(short *)D_000E6C38 = flag;
+    if (flag == 0) {
+        func_00027841(0, 0, 640, 352, 0);
+        func_000260A0();
+        func_000267BB(D_000E4D7C);
+        *(short *)D_002B6F6A = *(short *)D_000E6CD6 + 11;
+        *(short *)D_002B6F68 = *(short *)D_000E6CD8 - 7;
+        func_0003D0B0();
+        *(short *)D_000E6C38 = 0;
+    } else {
+        func_0002673F();
+        *(short *)D_000E6CD6 = *(short *)D_002B6F6A - 11;
+        *(short *)D_000E6C38 = 1;
+        *(short *)D_000E6CD8 = *(short *)D_002B6F68 + 7;
+        func_0003D0B0();
+    }
+}
 
 extern char D_000E6D4E[];
 extern char D_00284CEE[];
