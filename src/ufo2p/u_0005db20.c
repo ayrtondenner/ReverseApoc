@@ -74,7 +74,54 @@ INCLUDE_ASM(func_0005DEF0);
 INCLUDE_ASM(func_0005E140);
 INCLUDE_ASM(func_0005E230);
 INCLUDE_ASM(func_0005E3C0);
-INCLUDE_ASM(func_0005E430);
+extern s16 D_000DD7D8;
+extern s16 D_000D4D22;
+extern s16 D_000D4D26;
+extern unsigned char D_000D4C80;
+extern unsigned char D_000D5060;
+extern char D_00170098[];
+extern char D_00170998[];
+void func_0001832C(void);
+void func_00016F7F(char *arg0);
+void func_0004ADA0(void);
+
+void func_0005E430(s16 arg0)
+{
+    switch (arg0) {
+    case 1:
+        if (arg0 != D_000DD7D8) {
+            D_000D4D22 = -1;
+            if (D_000D4C80 == 0) {
+                func_0001832C();
+            }
+            func_00016F7F(D_00170098);
+            D_000D4D26 = 0;
+            if (D_000D5060 == 0) {
+                func_0004ADA0();
+            }
+        }
+        break;
+    case 2:
+        if (D_000DD7D8 != 2) {
+            if (D_000D4C80 == 0) {
+                func_0001832C();
+            }
+            func_00016F7F(D_00170098);
+            D_000DD7D8 = arg0;
+            return;
+        }
+        break;
+    case 3:
+        if (arg0 > D_000DD7D8) {
+            func_0001832C();
+        }
+        func_00016F7F(D_00170998);
+        D_000D4D22 = -1;
+        break;
+    }
+    D_000DD7D8 = arg0;
+}
+
 struct unk_0276 {
     /* 0x000 */ s16 pad_000;
     /* 0x002 */ s16 unk_002;
