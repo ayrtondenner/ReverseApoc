@@ -7,7 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_0005B360);
 INCLUDE_ASM(func_0005B3A0);
 INCLUDE_ASM(func_0005B6D0);
 INCLUDE_ASM(func_0005B6E0);
@@ -15,6 +14,35 @@ INCLUDE_ASM(func_0005C640);
 INCLUDE_ASM(func_0005CA80);
 INCLUDE_ASM(func_0005CD00);
 INCLUDE_ASM(func_0005CDD0);
+
+extern char *D_00292D18[];
+
+/* Skips `count` NUL-terminated strings from string table entry `idx`; returns the pointer past them. */
+char *func_0005B360(u16 idx, u16 count)
+{
+    char *p;
+    char *q;
+    char c;
+    u16 i;
+
+    p = D_00292D18[idx];
+    q = p;
+    i = 0;
+    if (count > 0) {
+        do {
+            for (;;) {
+                c = *p;
+                q = p + 1;
+                if (c == 0)
+                    break;
+                p = q;
+            }
+            i++;
+            p = q;
+        } while (i < count);
+    }
+    return q;
+}
 
 struct unk_015E {
     /* 0x000 */ s16 id;
