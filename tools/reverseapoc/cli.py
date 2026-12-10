@@ -7,11 +7,13 @@ fetch-watcom, install-watcom, check-watcom."""
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import json
 import math
 import os
 import re
+import subprocess
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -24,6 +26,7 @@ from . import (
     backends,
     batch,
     broker,
+    buildlock,
     candidates,
     causes,
     classify,
@@ -58,10 +61,12 @@ from .check import (
     DEFAULT_SRC,
     EXIT_TOOL,
     CheckError,
+    CompileOptions,
     ExeInputs,
     check_unit,
     format_target,
     land_all,
+    object_root,
     select_exe,
     sweep,
     write_target,
@@ -198,8 +203,9 @@ def _cmd_parse_le(args: argparse.Namespace) -> int:
 
 def _cmd_rebuild(args: argparse.Namespace) -> int:
     try:
+        buildlock.refuse_if_held(args.out)
         report = rebuild(args.orig, args.out, args.manifest, exe=args.exe)
-    except (LEError, ManifestError, OSError):
+    except (LEError, ManifestError, OSError, buildlock.BuildLockHeld):
         # A failure before any target (manifest, --exe, --out): with --json, stdout is still a
         # list, and main() prints the error line (WR-04).
         if args.json:
@@ -213,6 +219,7 @@ def _cmd_rebuild(args: argparse.Namespace) -> int:
 
 
 def _cmd_cc(args: argparse.Namespace) -> int:
+    buildlock.refuse_if_held(BUILDDIR)  # ninja's builddir: cc runs in build.ninja's directory
     result = compile_source(
         args.src,
         args.obj,
@@ -991,6 +998,14 @@ def _add_readlint_command(sub: argparse._SubParsersAction) -> None:
 DEFAULT_BUILD = REPO_ROOT / "build"
 
 
+def _build_lock(build: Path, options: CompileOptions) -> contextlib.AbstractContextManager:
+    """The build lock (buildlock.hold) when `options` compile into ninja's own object paths
+    under `build`; nothing for build/check-custom, which no other build writes."""
+    if object_root(build, options) == Path(build):
+        return buildlock.hold(build)
+    return contextlib.nullcontext()
+
+
 def _split_unit(text: str) -> tuple[str, str]:
     exe, sep, unit = text.partition("/")
     if not (sep and exe and unit) or "/" in unit:
@@ -1013,11 +1028,14 @@ def _run_check(args: argparse.Namespace) -> int:
     exe, unit = _split_unit(args.target)
     if args.sweep is not None:
         return _run_sweep(args, exe, unit)
-    result = check_unit(
-        exe, unit, orig_dir=args.orig, manifest=args.manifest, config_root=args.config,
-        src_root=args.src, build_dir=args.build, watcom_dir=args.watcom_dir, cflags=args.cflags,
-        watcom_manifest=args.watcom_manifest, log=args.log,
-    )  # fmt: skip
+    options = CompileOptions(args.cflags, args.watcom_manifest, args.watcom_dir, args.log,
+                             src_root=args.src, config_root=args.config)  # fmt: skip
+    with _build_lock(args.build, options):
+        result = check_unit(
+            exe, unit, orig_dir=args.orig, manifest=args.manifest, config_root=args.config,
+            src_root=args.src, build_dir=args.build, watcom_dir=args.watcom_dir,
+            cflags=args.cflags, watcom_manifest=args.watcom_manifest, log=args.log,
+        )  # fmt: skip
     if result.compile_output.strip():
         print(result.compile_output.rstrip("\n"), file=sys.stderr)
     print(json.dumps(result.to_json(), indent=2) if args.json else result.format())
@@ -1420,6 +1438,7 @@ def _add_target_command(sub: argparse._SubParsersAction) -> None:
 
 
 def _cmd_land(args: argparse.Namespace) -> int:
+    buildlock.refuse_if_held(args.build)
     out = args.out if args.out is not None else args.build / "land"
     refuse_output(out, args.orig, DEFAULT_ORIG, DEFAULT_INSTALL)
     lands = land_all(args.manifest, orig_dir=args.orig, config_root=args.config,
@@ -1445,6 +1464,27 @@ def _add_land_command(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--out", type=Path, help="where the landed EXEs go; default: <build>/land")
     p.add_argument("--json", action="store_true", help="print the results as JSON")
     p.set_defaults(func=_cmd_land)
+
+
+BUILDDIR = Path("build")  # build.ninja's builddir, relative to the directory ninja runs in
+
+
+def _cmd_build_lock(args: argparse.Namespace) -> int:
+    if not args.argv:
+        raise CheckError("build-lock needs a command to run, e.g. `ninja verify-steps`")
+    with buildlock.hold(BUILDDIR):
+        return subprocess.run(args.argv, check=False).returncode
+
+
+def _add_build_lock_command(sub: argparse._SubParsersAction) -> None:
+    p = sub.add_parser(
+        "build-lock",
+        help="run COMMAND holding build/build.lock, refused while another build of this "
+        "checkout holds it (`ninja verify` runs its steps this way; docs/toolchain.md)",
+    )
+    p.add_argument("argv", nargs=argparse.REMAINDER, metavar="COMMAND",
+                   help="the command and its arguments")  # fmt: skip
+    p.set_defaults(func=_cmd_build_lock)
 
 
 # ---- the status table writer and zero-regression gate (D-21, D-24) ----
@@ -1491,15 +1531,19 @@ def _gate(args: argparse.Namespace) -> GateResult:
             raise CheckError("--attempts has no meaning with --all, which writes nothing")
         if args.partial:
             raise CheckError("--partial scores one saved attempt; it does not combine with --all")
-        return gate_all(roots=_gate_roots(args))
+        roots = _gate_roots(args)
+        with _build_lock(roots.build_dir, roots.options()):
+            return gate_all(roots=roots)
     if not args.targets:
         raise CheckError("expected EXE/UNIT [EXE/UNIT ...] or --all")
     targets = [_split_unit(text) for text in args.targets]
     if args.partial:
         return _gate_partial(args, targets)
     attempts, by_start = _attempts(args.attempts)
-    return gate_units(targets, roots=_gate_roots(args), attempts=attempts or 0,
-                      attempts_by_start=by_start)  # fmt: skip
+    roots = _gate_roots(args)
+    with _build_lock(roots.build_dir, roots.options()):
+        return gate_units(targets, roots=roots, attempts=attempts or 0,
+                          attempts_by_start=by_start)  # fmt: skip
 
 
 def _gate_partial(args: argparse.Namespace, targets: list[tuple[str, str]]) -> GateResult:
@@ -3557,6 +3601,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_lift_command(sub)
     _add_target_command(sub)
     _add_land_command(sub)
+    _add_build_lock_command(sub)
     _add_gate_command(sub)
     _add_context_command(sub)
     _add_signatures_command(sub)
@@ -3614,6 +3659,7 @@ _ERRORS = (
     twins.TwinsError,
     stats.StatsError,
     drivectl.DriveCtlError,
+    buildlock.BuildLockHeld,
     OSError,
 )
 

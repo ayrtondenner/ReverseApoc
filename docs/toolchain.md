@@ -399,6 +399,46 @@ another session ran `ninja -t clean && ninja verify` and `gate --all` in the sam
 Six from-clean parallel `ninja verify` runs in a clone on 2026-12-08, with a drive running on the
 same machine, all passed. `-j` is not capped. Run a second build in a clone, or wait for the first.
 
+The build lock enforces this. `build/build.lock` is a `locks.ProcessLock`, the lock the drive
+uses: a non-blocking OS lock that the kernel frees when its holder exits, however it exits.
+`tools/reverseapoc/buildlock.py` wraps it. The holder writes its pid to `build/build.lock.pid`
+(a separate file, because on Windows the byte lock blocks reads of the byte it covers). A second
+build is refused with "another build in this checkout holds build/build.lock (pid N)". These
+take the lock:
+
+- `ninja verify`. Its only input is the `build_lock` edge, which runs
+  `uv run reverseapoc build-lock ninja verify-steps`. The `build-lock` verb holds the lock while a
+  nested ninja builds `verify-steps`: rebuild, land, and the cc and omf2elf edges land needs. A
+  second `ninja verify` fails at its own `build_lock` edge, before any of its cc edges start.
+  The lock cannot sit on an ordinary edge, because an edge exits when its step ends and the
+  kernel frees its lock with it. Inside the build, cc edges still run in parallel. The nested
+  ninja uses its default `-j`: `ninja -j1 verify` does not reach it, so use
+  `ninja -j1 verify-steps` for a serial build. That target takes no lock. Both ninjas write
+  `build/.ninja_log`. The outer one writes after the inner one exits, but if the outer one
+  recompacts the log it can drop the inner one's entries. The cost is a rebuild of those
+  objects on the next run, not a wrong result.
+- `reverseapoc gate` (`--all` and EXE/UNIT), and `reverseapoc check EXE/UNIT`, only when they
+  compile into ninja's own `build/<exe>/` paths with the committed options. `gate --partial`,
+  `check --sweep` and a check with another `--cflags`, `--src`, `--config` or Watcom tree write
+  under `build/check-custom/` or `build/sweep/`. They take no lock, so a drive's sessions never
+  wait on one another.
+- The real-file tests that build under `build/` (`test_check_real.py`, `test_gate_real.py`,
+  `test_check_tables_real.py`) use conftest's `build_lock` fixture.
+
+The cc, rebuild and land verbs never hold the lock, because ninja runs them in parallel inside one
+build. They refuse to run while another build holds it, so a plain `ninja objects` or objdiff's
+per-object ninja cannot delete a running `ninja verify`'s objects. The holder sets
+`REVERSEAPOC_BUILD_LOCK` to the lock's resolved path, and its children inherit it. A step whose
+environment names this lock belongs to the holder's build and goes ahead, and so does a nested
+hold of the same lock. The check is a momentary probe (`locks.is_held`). Many cc edges starting
+at once outside a locked build can probe at the same instant. `is_held` retries three times
+10 ms apart, so a false refusal needs all three tries to collide.
+
+The pid is the one in the holder's own pid namespace: a container's pid when the build runs in
+the container. Two containers on one bind-mounted checkout, or the Windows host and a container,
+see each other's lock only if `flock` on Docker Desktop's bind mount reaches the other side.
+That is unverified. Until it is tested, do not run builds from both sides at once.
+
 ## Getting the Watcom compilers
 
 The original compilers are not distributed here. Three opt-in commands fetch, install and check them on your machine. They are never run by the Dockerfile or CI.
