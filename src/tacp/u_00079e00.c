@@ -32,7 +32,10 @@ L7A021:;
     return 0;
 }
 
-INCLUDE_ASM(func_0007A030);
+unsigned char func_0007A030(unsigned char r_eax)
+{
+    return r_eax | 0x80;
+}
 
 unsigned char func_0007A040(unsigned char r_eax)
 {
