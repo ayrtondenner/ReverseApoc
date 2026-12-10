@@ -10,7 +10,6 @@
 INCLUDE_ASM(func_0006EE50);
 INCLUDE_ASM(func_0006EEF0);
 INCLUDE_ASM(func_0006F3C0);
-INCLUDE_ASM(func_0006F750);
 
 extern char D_000D5060[];
 void func_0006F830(int);
@@ -101,6 +100,26 @@ void func_0006F830(int arg)
         dest[0xd4 + i] += amounts[i];
     }
     if (D_000E0CCC != 0) func_0004DFD0();
+}
+
+/* The callers do not use a result. */
+void func_0006F750(u8 *arg)
+{
+    u8 *dest;
+    int id;
+    int k;
+    int amount;
+
+    dest = func_0006F600(arg);
+    if (dest == 0) return;
+    id = func_0005EDB0((short)((dest - D_0018276C) / 0xe2));
+    for (k = 0; k < 14; k++) {
+        amount = arg[0xd4 + k];
+        if (id != -1 && func_0005CD00(100) < amount * 5)
+            *(short *)(D_000D96EA + id * 0x2be) = 1;
+        arg[0xd4 + k] -= amount;
+        dest[0xd4 + k] += amount;
+    }
 }
 INCLUDE_ASM(func_0006F9B0);
 
