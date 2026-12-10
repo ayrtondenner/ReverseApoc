@@ -69,3 +69,17 @@ used (resets Dec 31).
 
 Next: the done-when night, a Copilot Haiku night of 50+ sessions with no guardrail stop, then
 re-measure quota.toml's credits per session (2.2 recorded, about 3.6 measured on 2026-12-03).
+
+## Night of 2026-12-10: STOPPED guardrail after 14 sessions (chains pass Copilot's rules)
+
+Run 20261210-copilot-night (4 workers, 250credits, records 570faa60): 14 sessions, 13 PARTIAL, 0
+matched, STOPPED guardrail at 11:32:49 on `reverseapoc-attempt context 2>$null | Out-Null;
+Get-Content -Raw "<%TEMP%>\...-copilot-tool-output-....txt" | Select-Object -First 1`. Copilot ran
+the whole chain although Out-Null and Get-Content are denied: it judges a chain by its first
+command, the allowed wrapper. No deny rule can refuse "the wrapper and then something else", so
+routes 1 and 3 do not close chains. The file read was the session's own Copilot spill file, which
+the audit already allows through the view tool. Credits from the usage files: 59.79 over 14
+sessions (4.27 a session, all complete); with 2026-12-03's 58 over 16, 117.79 over 30 (3.93).
+Owner's meter: 119.6 of 1,500 before the night, 139.2 at 11:10. Needs an owner ruling: accept
+chains of the exact wrapper form plus read-only commands naming only announced spill files,
+route 2, or park the arm.
