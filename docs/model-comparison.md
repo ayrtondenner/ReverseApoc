@@ -810,6 +810,74 @@ held it instead).
   50 sessions, about 0.44% of the week a session on this lane, near the 2026-12-03 near-miss
   readings (0.33 to 0.42%).
 
+## Look-alikes on held-v2b (2026-12-09/10, Haiku 5.5)
+
+These are the pre-registered runs of
+[docs/benchmarks/held-v2-lookalikes.md](benchmarks/held-v2-lookalikes.md), under its 2026-12-08
+amendment: held-v2b (271 fresh picks under 256 B), `claude-haiku-5-5` on 8 workers, `--hold`,
+`--attempts 1 --max-sessions 274`, 2.8%week each, base first and lookalike-off right after.
+
+| Run | Condition | Head | Environment digest | Sessions | Exact | Parked | Over the cap | Wall |
+|---|---|---|---|---|---|---|---|---|
+| `20261127-v2-base` | base (look-alikes on) | 450db094 | 9e7aedd84ceb | 271 | 52 | 16 | 0 | 31,791 s |
+| `20261127-v2-lookalike-off` | `no-lookalikes` | 7d046019 | 8cbc0b30f30d | 271 | 53 | 12 | 0 | 34,026 s |
+
+Both runs ended `queue exhausted` with no stop, with the same image (9cc802d7) and the same
+controls: gold 0, null 1, reloc 1 (null 0.0%; ufo2p func_000A3980). The heads differ only by
+7d046019, the base run's own attempt-log commit (`progress/attempts.jsonl`); nothing touched
+src/ or a status.csv between the runs, and a hold record finishes no pass (D-17). No run was
+stopped or re-run. `ninja verify` and `gate --all` after each run read UFO2P 189 and TACP 205
+landed, SHA-1s unchanged.
+
+**Primary test (154 analysed picks).** `stats --compare 20261127-v2-base
+20261127-v2-lookalike-off --json`, restricted to `build/gate/20261127-v2/with-lookalike.txt`
+(154 of 271, written before the base run): 154 paired, none left out; both exact 38, base only 3,
+lookalike-off only 6, neither 107. Base 41 of 154 (26.6%, Wilson 95% [20.3%, 34.1%]),
+lookalike-off 44 of 154 (28.6%, [22.0%, 36.2%]). Exact McNemar on 9 discordant picks: p = 0.5078.
+**Decision: no difference shown.** The look-alike section stays, "not shown to help at this
+power" (`build/gate/20261127-v2/compare-analysed.json`).
+
+**All 271 (description).** Base 52 (19.2%, [14.9%, 24.3%]), lookalike-off 53 (19.6%, [15.3%,
+24.7%]); both 45, base only 7, lookalike-off only 8, neither 211; McNemar p = 1.0000
+(`compare-all.json`). The 117 picks with no look-alike build the same pack in both runs, so
+their 6 discordant picks (base only 4, lookalike-off only 2) are the session-to-session noise
+of one Haiku session on a row.
+
+**Similarity-order replication** ([held-v2-order-replication.md](benchmarks/held-v2-order-replication.md),
+committed before any per-pick outcome was read, run once with `reverseapoc.orderperm` at
+4c31cbdd). Order captures taken between the runs at 7d046019 (`order-score.json`,
+`order-similarity.json`: 271 picks each, 4 (pass, tier) groups, none over the cap). On the base
+run's 271 finished picks and 52 exact ones: T = +3.50, p = 0.0384 (100,000 draws, seed 20261209).
+**Decision: support for similarity order**, which by the rule is not by itself a proposal to
+change the default; held-v3's own test, or the owner with both results, decides that. Description:
+the exact picks fall in the first half of their group 37 times under similarity and 32 under
+score; Mann-Whitney U = 7,817.5 of 52 x 219 pairs (an exact pick has the higher best look-alike
+ratio in about 69% of pairs).
+
+Read together, a high look-alike ratio marks a row that one Haiku session tends to finish,
+while showing the look-alike in the pack did not change the outcome measurably. That is an
+interpretation, not a tested claim: the primary test had 9 discordant picks.
+
+Description only (these decide nothing):
+
+| Condition | Mean best % (271) | Median session | Cost (T) | Tokens in (incl. cache) / out |
+|---|---|---|---|---|
+| base | 78.07 | 878 s | $18.13 | 509.3 M / 8.99 M |
+| no-lookalikes | 78.32 | 905 s | $18.31 | 512.4 M / 9.18 M |
+
+Meter (owner, S): the Claude weekly bar read 45% before the base run and 48% before
+lookalike-off (Fable 14% both times). The 3 points cover $18.13 of the records' cost_usd and
+this session's own orchestrator use, so they give no clean figure per session (at $9.6 a point
+the records alone are 1.9 points). The bar was not read right after lookalike-off ($18.31 of
+cost_usd, 1.9 points at $9.6), so no figure is derived for that run.
+
+After the runs: `drive --land-held '20261127-v2-*'` (2026-12-10) landed 47 of the 60 functions
+exact in either run, each once from its cheapest attempt; `ninja verify` and `gate --all` after
+it read UFO2P 215 and TACP 226 landed (from 189 and 205), SHA-1s unchanged. It refused 13 whose C declares a symbol differently from the
+committed unit (eight of them tacp `u_000a6100`'s `D_000E4D6E`); they wait in todo
+held-v2-hand-landings. held-v2.txt and held-v2b.txt then left reserved.txt in one commit
+(3137e886).
+
 ## Adding the next comparison
 
 1. Freeze a pick list once (`reverseapoc drive --dry-run --stratify A,B,C --write-picks

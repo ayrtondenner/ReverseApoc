@@ -57,3 +57,13 @@ dropped held-v2 picks). The pre-registered analysed list is written before any r
 --order similarity --dry-run` at 9464928a: the picks whose best look-alike ratio reaches the
 pack's floor (0.6). 154 of 271: under 64 B 29 of 31, 64-127 B 91 of 118, 128-255 B 34 of 122.
 Waiting on the owner's go and a Claude bar reading; then the base run, then look-alike-off.
+
+## Results (2026-12-10): done
+
+Both runs ran from one commit back to back with no stop (20261127-v2-base at 450db094,
+20261127-v2-lookalike-off at 7d046019, the base run's own log commit). Primary test on the 154
+analysed picks: 41 vs 44 exact, discordant 3 vs 6, McNemar p = 0.5078, no difference shown; the
+look-alike section stays. The similarity-order replication (held-v2-order-replication.md) gave
+T = +3.50, p = 0.0384, support for similarity order. `--land-held` landed 47 of 60 (13 refused,
+todo held-v2-hand-landings); held-v2 and held-v2b left reserved.txt (3137e886). Results:
+docs/model-comparison.md "Look-alikes on held-v2b (2026-12-09/10, Haiku 5.5)".
