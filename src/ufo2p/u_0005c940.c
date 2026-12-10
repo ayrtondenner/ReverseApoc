@@ -39,7 +39,6 @@ INCLUDE_ASM(func_0005CAD0);
 INCLUDE_ASM(func_0005CC00);
 INCLUDE_ASM(func_0005CCF0);
 INCLUDE_ASM(func_0005CD00);
-INCLUDE_ASM(func_0005CD90);
 INCLUDE_ASM(func_0005CDC0);
 INCLUDE_ASM(func_0005CE00);
 INCLUDE_ASM(func_0005CE50);
@@ -78,6 +77,31 @@ s16 func_0005D1B0(s16 a, s16 b, s16 c)
 
 INCLUDE_ASM(func_0005D210);
 INCLUDE_ASM(func_0005DAA0);
+
+struct unk_000A {
+    /* 0x00 */ u16 field_00;
+    /* 0x02 */ s16 field_02;
+    /* 0x04 */ s16 field_04;
+    /* 0x06 */ s16 field_06;
+    /* 0x08 */ s16 field_08;
+}; /* size: 0x0A */
+extern struct unk_000A D_0017DF1C[];
+
+struct unk_000A *func_0005CD90(void)
+{
+    s16 *p;
+    s16 n;
+
+    p = (s16 *)D_0017DF1C;
+    for (n = 10; n < 0x96; ++n) {
+        if (*p == 0)
+            break;
+        p += 5;
+    }
+    if (n == 0x96)
+        p = 0;
+    return (struct unk_000A *)p;
+}
 
  /* size: 0x276 */
 
