@@ -74,3 +74,10 @@ call. Options:
 Recommendation: **B**, or **A** if no Copilot night is planned this week. The sessions do
 matching work either way, so the credits are not spent only on the test. C would close the
 todo on recorded data alone, and the todo was opened because recorded data missed live types.
+
+## Done (2026-12-10): a full Copilot night with no audit stop
+
+Run 20261210-copilot-night-b (option A in substance: a Copilot-only Haiku drive, canary
+20261210-canary-copilot-deny first) ran 55 sessions and ended queue exhausted with no audit stop,
+on Copilot CLI 1.0.111. The earlier night of the same day stopped on a shell chain, not an event
+type (todo copilot-shell-spellings).

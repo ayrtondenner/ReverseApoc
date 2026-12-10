@@ -93,3 +93,12 @@ Any other redirect or pipe, the cut on an attempt-dir file, or any other command
 Replaying run 20261210-copilot-night's stopping session (tacp func_00092D10 attempt 1) through the
 new audit: 0 strays. If a later night stops on yet another shape, the recommendation is to park the
 arm (option 3) rather than widen again. Next: re-run the Copilot night on the remaining budget.
+
+## Done (2026-12-10): run 20261210-copilot-night-b, 55 sessions, no guardrail stop
+
+Copilot-only drive at 81ebcbf5 (option 1 audit, deny rules, prompt line), 4 workers, 215credits:
+ENDED queue exhausted at 17:16:32 (the lane ran out of rows; 82 over the pack cap), 55 sessions,
+53 PARTIAL, 2 GAVE_UP, 0 matched, records 79a74e37. `ninja verify` and `gate --all` after it:
+UFO2P 215, TACP 226 landed, SHA-1s unchanged. Credits from the usage files: 179.44 over 55 (3.26 a
+session, all complete). quota.toml was re-measured to 3.9 the same day (e099ebb4); with this night
+the three nights give 297.23 credits over 85 sessions (3.50).
