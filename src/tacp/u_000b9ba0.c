@@ -28,7 +28,21 @@ INCLUDE_ASM(func_000B9F70);
 INCLUDE_ASM(func_000BA060);
 INCLUDE_ASM(func_000BA150);
 INCLUDE_ASM(func_000BA240);
-INCLUDE_ASM(func_000BA320);
+extern char D_000E4D7C[];
+void func_00035C40(void);
+void func_000BA340(void);
+void func_0003D0B0(void);
+void func_00011E00(char *);
+
+/* void: the callee's result is the caller's; the tail jump leaves EAX as the argument. */
+void func_000BA320(void)
+{
+    func_00035C40();
+    func_000BA340();
+    func_0003D0B0();
+    func_00011E00(D_000E4D7C);
+}
+
 INCLUDE_ASM(func_000BA340);
 INCLUDE_ASM(func_000BA640);
 INCLUDE_ASM(func_000BA6A0);
