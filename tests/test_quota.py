@@ -126,8 +126,8 @@ def test_the_copilot_entry_is_measured_and_needs_no_backends_arm():
     entry = table[COPILOT]
     assert not entry.estimate and "usage files" in entry.source
     assert entry.plan.credit_usd == Decimal("0.01")
-    assert entry.per_session == {quota.CREDITS: Decimal("3.9")}
-    assert entry.read.isoformat() == "2026-12-10" and "30 sessions" in entry.source
+    assert entry.per_session == {quota.CREDITS: Decimal("3.5")}
+    assert entry.read.isoformat() == "2026-12-10" and "85 sessions" in entry.source
     assert "glm-5.3" in backends.load_arms() and "glm-5.3" not in table
 
 
@@ -231,13 +231,13 @@ def test_terra_takes_either_window():
 
 
 def test_a_plan_credit_converts_dollars_and_credits():
-    """Copilot Pro: 3.9 credits a session at $0.01 a credit (re-measured 2026-12-10), so $1 buys
-    25 sessions and 100
-    credits buy 25; the line carries its measured rate (6 of 123, 2026-11-14)."""
+    """Copilot Pro: 3.5 credits a session at $0.01 a credit (re-measured 2026-12-10), so $1 buys
+    28 sessions and 100
+    credits buy 28; the line carries its measured rate (6 of 123, 2026-11-14)."""
     table = load_quota()
     dollars = size(COPILOT, parse_budget("$1"), table, max_sessions=None)
-    assert (dollars.sessions, dollars.per_session) == (25, Decimal("0.039"))
-    assert size(COPILOT, parse_budget("100credits"), table, max_sessions=None).sessions == 25
+    assert (dollars.sessions, dollars.per_session) == (28, Decimal("0.035"))
+    assert size(COPILOT, parse_budget("100credits"), table, max_sessions=None).sessions == 28
     assert "6 of 123" in dollars.line()
 
 
@@ -328,9 +328,9 @@ def test_spent_reads_each_records_figure_in_the_budgets_unit():
     table = load_quota()
     copilot = [_rec(credits=3.0), _rec(credits=2.0), _rec(credits=None)]
     spent = quota.spent(table[COPILOT], quota.CREDITS, copilot, "r1")
-    assert (spent.run, spent.sessions, spent.amount) == ("r1", 3, Decimal("8.9"))
-    assert "2 by their credits" in spent.how and "1 at 3.9credits per session" in spent.how
-    assert quota.spent(table[COPILOT], quota.USD, copilot, "r1").amount == Decimal("0.089")
+    assert (spent.run, spent.sessions, spent.amount) == ("r1", 3, Decimal("8.5"))
+    assert "2 by their credits" in spent.how and "1 at 3.5credits per session" in spent.how
+    assert quota.spent(table[COPILOT], quota.USD, copilot, "r1").amount == Decimal("0.085")
     week = quota.spent(table[HAIKU], quota.WEEK, [_rec(9.6), _rec(19.2)], "r1")
     assert week.amount == Decimal("3") and "cost_usd at $9.6 a point" in week.how
     terra = quota.spent(table[TERRA], quota.FIVE_HOUR, [_rec(), _rec()], "r1")
@@ -341,15 +341,15 @@ def test_spent_reads_each_records_figure_in_the_budgets_unit():
 
 def test_a_resumed_budget_buys_only_what_is_left_and_says_so():
     """100 credits on Copilot Haiku with 50.6 already spent by the run's 23 sessions: 49.4 left
-    buy 12 sessions at 3.9 credits each, and the line and the doc name the earlier spend."""
+    buy 14 sessions at 3.5 credits each, and the line and the doc name the earlier spend."""
     table = load_quota()
     spent = quota.spent(table[COPILOT], quota.CREDITS, [_rec(credits=2.2)] * 23, "r1-x")
     sizing = size(COPILOT, parse_budget("100credits"), table, max_sessions=None, spent=spent)
-    assert (sizing.sessions, sizing.by_budget) == (12, 12)
+    assert (sizing.sessions, sizing.by_budget) == (14, 14)
     assert sizing.left == Budget(Decimal("49.4"), quota.CREDITS)
     line = sizing.line()
     for words in ("100credits", "50.6credits spent earlier by 23 sessions of run r1-x",
-                  "49.4credits left", "12 sessions"):
+                  "49.4credits left", "14 sessions"):
         assert words in line, (words, line)
     doc = sizing.doc()
     assert doc["spent"] == {"run": "r1-x", "sessions": 23, "amount": "50.6",

@@ -164,8 +164,8 @@ rate_source = "cascade nights 2026-11-12 to 2026-11-13 (small sample)"
 
 [arms."copilot-haiku-5-5"]
 plan = "copilot-pro"
-credits = 3.9
-source = "usage files (totalNanoAiu): 30 sessions, the 2026-12-03 Copilot Haiku nights (58 credits over 16) and run 20261210-copilot-night (59.79 credits over 14, all complete), 117.79 credits, mean 3.93; owner's meter 119.6 of 1,500 before the 2026-12-10 night. Was 2.2 (123 sessions to 2026-11-14, 273.6 credits)"
+credits = 3.5
+source = "usage files (totalNanoAiu): 85 sessions, the 2026-12-03 Copilot Haiku nights (58 credits over 16), run 20261210-copilot-night (59.79 over 14) and run 20261210-copilot-night-b (179.44 over 55), 297.23 credits, mean 3.50; owner's meter 119.6, 186.5 and 365.9 of 1,500 around the 2026-12-10 nights (night-b moved it 179.4, the files 179.44). Was 3.9 that morning and 2.2 (123 sessions to 2026-11-14)"
 read = 2026-12-10
 matched = 6
 sessions = 123
