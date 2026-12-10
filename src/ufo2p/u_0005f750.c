@@ -8,7 +8,6 @@
 #include "common.h"
 
 INCLUDE_ASM(func_0005F750);
-INCLUDE_ASM(func_0005F7E0);
 INCLUDE_ASM(func_0005F830);
 INCLUDE_ASM(func_0005F9B0);
 INCLUDE_ASM(func_0005FB50);
@@ -64,6 +63,32 @@ struct pos_5fbd0 func_0004CD70(s16, s16, s16, s16);
 s16 func_00073000(struct unit_5fbd0 *, int);
 void func_0006BD50(void);
 s16 func_0005FD80(s16, int);
+extern signed char D_0016EC29;
+extern signed char D_0016EC44;
+extern u8 D_0016EC27[];
+extern u8 D_0016EC28[];
+
+void func_0005F7E0(void)
+{
+    s32 i;
+    s32 j;
+    u8 tmp;
+
+    if (D_0016EC29 != -100) {
+        D_0016EC29 = -100;
+    }
+    if (D_0016EC44 != -100) {
+        D_0016EC44 = -100;
+    }
+    i = 0;
+    j = 0;
+    do {
+        i++;
+        tmp = D_0016EC28[j];
+        j += 0x1c;
+        D_0016EC27[i] = tmp;
+    } while (i < 0x1b);
+}
 
 s16 func_0005FBD0(s16 idx)
 {
