@@ -919,8 +919,9 @@ the owner has no other use for. This is the same scoped runtime exception as Cod
   measured night, see todo drive-worker-throughput) and `max_ai_credits = 30` (Copilot's minimum
   per-session cap; a soft cap, one response may pass it). The capture spent 0.437 credits on
   three model calls. A matching Haiku session measured 2.2 credits (123 sessions on 2026-11-14,
-  the records' `credits`, within 10% of the account meter), so the month's 1,500 credits cover
-  about 680 Haiku sessions and far fewer Sonnet ones (Sonnet 5.5's rates are 20 times Haiku's).
+  the records' `credits`, within 10% of the account meter), re-measured at 3.9 on 2026-12-10 (30
+  sessions of 2026-12-03 and 2026-12-10, 117.79 credits), so the month's 1,500 credits cover about
+  380 Haiku sessions and far fewer Sonnet ones (Sonnet 5.5's rates are 20 times Haiku's).
 - **Status (2026-11-16).** Copilot Haiku 5.5 ran 123 sessions on 2026-11-14 and matched 6. It is
   out of drives after run `20261114-opus-sonnet` stopped on `view {path, forceReadLargeFiles}`.
   The 2026-11-16 schema review above made that shape known, and the arm is back in drives.
