@@ -13,7 +13,6 @@ INCLUDE_ASM(func_000B48D0);
 INCLUDE_ASM(func_000B4990);
 INCLUDE_ASM(func_000B4A50);
 INCLUDE_ASM(func_000B4B20);
-INCLUDE_ASM(func_000B4BE0);
 
 extern signed char D_000E0B88;
 extern signed char D_000E0B89;
@@ -54,6 +53,30 @@ int func_000B4B80(int x)
         break;
     }
     return ret;
+}
+
+extern char D_001C3648[];
+extern char D_001C364A[];
+extern char D_001C364C[];
+extern char D_001C364E[];
+extern int D_0013095C;
+
+void func_000B4BE0(void)
+{
+    int i;
+    int v;
+
+    i = 0;
+    v = 0;
+    do {
+        i += 8;
+        *(char *)(D_001C364E + i) = (char)v;
+        *(short *)(D_001C3648 + i) = (short)v;
+        *(short *)(D_001C364A + i) = (short)v;
+        *(short *)(D_001C364C + i) = (short)v;
+    } while (i != 0x640);
+    v = 0;
+    D_0013095C = v;
 }
 
 struct unk_009E {
