@@ -7,7 +7,51 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_000A61D0);
+extern int D_000E4C18;
+extern short D_000E4D6E;
+extern char D_000E6CC0[];
+extern char D_001EBDDC[];
+void func_0003D0B0(void);
+void func_000A72F0(void);
+void func_000A73D0(void);
+int func_000AF990(int, int, int, int, int);
+extern char D_000E6CC0[];
+extern char D_001EBDDC[];
+int func_000AF990(int, int, int, int, int);
+extern char D_000E6CC0[];
+extern char D_000E6CC0[];
+extern char D_000E6CC0[];
+extern char D_000E6CC0[];
+extern char D_000E6CC0[];
+extern char D_000E6CC0[];
+extern char D_000E6CC0[];
+extern char D_000E6CC0[];
+extern char D_001EBDDC[];
+int func_000AF990(int, int, int, int, int);
+
+void func_000A61D0(void)
+{
+    int lim;
+    short one;
+
+    lim = D_000E4C18 - 1;
+    if (lim >= 8) {
+        lim = 8;
+    }
+    if (D_000E4D6E < lim) {
+        one = 1;
+        D_000E4D6E = D_000E4D6E + 1;
+        func_0003D0B0();
+        func_000A73D0();
+        func_000A72F0();
+        *(short *)D_000E6CC0 = one;
+    } else {
+        func_000AF990(185, -11, -1, -1, 0);
+    }
+    if (*(int *)D_001EBDDC != 0) {
+        *(int *)D_001EBDDC = -1;
+    }
+}
 INCLUDE_ASM(func_000A6250);
 INCLUDE_ASM(func_000A62C0);
 INCLUDE_ASM(func_000A6300);
@@ -24,9 +68,6 @@ void func_00027841(int, int, int, int, int);
 void func_000260A0(void);
 void func_000267BB(char *);
 void func_0002673F(void);
-void func_0003D0B0(void);
-extern char D_001EBDDC[];
-extern char D_000E6CC0[];
 extern char D_000E4D7C[];
 extern char D_000E6C38[];
 extern char D_000E6CD6[];
@@ -64,8 +105,6 @@ void func_000A6100(void)
 
 extern char D_000E6D4E[];
 extern char D_00284CEE[];
-extern char D_000E6CC0[];
-extern char D_001EBDDC[];
 
 /* void: EAX holds only the toggled word at ret; callers not read. */
 void func_000A6580(void)
@@ -89,7 +128,6 @@ struct unk_0010 {
 extern char D_000E6D42[];
 extern char D_001B24AC[];
 extern struct unk_0010 *func_00021180(void);
-int func_000AF990(int, int, int, int, int);
 
 /* int with no return: the matched callers in this unit read EAX through int func_000A65D0(int, int). */
 int func_000A65D0(int a, int b)
@@ -115,7 +153,6 @@ int func_000A65D0(int a, int b)
 
 int func_000A65D0(int, int);
 extern char D_00284CEE[];
-extern char D_000E6CC0[];
 
 int func_000A6640(void)
 {
@@ -130,7 +167,6 @@ int func_000A6640(void)
 
 int func_000A65D0(int, int);
 extern char D_00284CEE[];
-extern char D_000E6CC0[];
 
 int func_000A6670(void)
 {
@@ -144,7 +180,6 @@ int func_000A6670(void)
 
 int func_000A65D0(int, int);
 extern char D_00284CEE[];
-extern char D_000E6CC0[];
 
 void func_000A66A0(void)
 {
@@ -155,7 +190,6 @@ void func_000A66A0(void)
 
 int func_000A65D0(int, int);
 extern char D_00284CEE[];
-extern char D_000E6CC0[];
 extern unsigned char D_0027A0EA;
 extern unsigned char D_0027A0EB;
 extern unsigned char D_0027A0EC;
@@ -198,7 +232,6 @@ void func_000A67B0(void)
 }
 int func_000A65D0(int, int);
 extern char D_00284CEE[];
-extern char D_000E6CC0[];
 
 int func_000A6820(void)
 {
@@ -212,7 +245,6 @@ int func_000A6820(void)
 
 int func_000A65D0(int, int);
 extern char D_00284CEE[];
-extern char D_000E6CC0[];
 
 int func_000A6850(void)
 {
@@ -226,7 +258,6 @@ int func_000A6850(void)
 
 int func_000A65D0(int, int);
 extern char D_00284CEE[];
-extern char D_000E6CC0[];
 
 int func_000A6880(void)
 {
@@ -240,7 +271,6 @@ int func_000A6880(void)
 
 int func_000A65D0(int, int);
 extern char D_00284CEE[];
-extern char D_000E6CC0[];
 
 int func_000A68B0(void)
 {
@@ -293,8 +323,6 @@ extern char D_000E6D42[];
 extern char D_000E6D44[];
 extern char D_001B24AC[];
 extern char D_00109EFE[];
-extern char D_001EBDDC[];
-int func_000AF990(int, int, int, int, int);
 
 int func_000A69C0(void)
 {
