@@ -7,8 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_0002E540);
-
 struct unk_0034 {
     /* 0x00 */ void (*cb)(void);
     /* 0x04 */ s32 e;
@@ -30,6 +28,11 @@ struct unk_0034 {
 }; /* size: 0x34 */
 
 extern struct unk_0034 D_00141CA8[];
+extern struct unk_0034 D_00142668[];
+extern short D_000D4CD6;
+extern short D_000D4CD8;
+extern short D_000D4CDA;
+extern short D_000D4CDC;
 extern short D_00183B00;
 extern short D_00183B02;
 extern unsigned short D_00183AF2;
@@ -50,6 +53,35 @@ struct unk_0034 *func_0002E600(int a, int b, int c, int d, int e, int f, signed 
         p->unk_1C = 0;
     }
     return p;
+}
+
+void func_0002EC30(s32 a, s32 b, s32 c, s32 d, s32 e);
+
+void func_0002E540(void)
+{
+    s32 sv[3];
+    struct unk_0034 *p;
+    s32 d8;
+    s32 busy;
+
+    sv[0] = D_000D4CD6;
+    sv[1] = D_000D4CDA;
+    sv[2] = D_000D4CDC;
+    d8 = D_000D4CD8;
+    for (p = D_00141CA8; p < D_00142668; p++) {
+        busy = p->unk_20 != 0;
+        if (busy && p->unk_1C == 0) {
+            if (p->unk_20 == 2 || p->unk_20 == 3) {
+                func_0002EC30(p->a, p->b, p->c, p->d, p->f);
+            } else {
+                func_0002EC30(p->a, p->b, p->c, p->d, p->e);
+            }
+        }
+    }
+    D_000D4CD6 = sv[0];
+    D_000D4CDA = sv[1];
+    D_000D4CD8 = d8;
+    D_000D4CDC = sv[2];
 }
 
 INCLUDE_ASM(func_0002E640);
