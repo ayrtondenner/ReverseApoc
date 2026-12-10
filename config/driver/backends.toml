@@ -41,9 +41,11 @@ harness = "claude"
 backend = "anthropic"
 model = "claude-haiku-5-5"
 sends_disassembly = true
-# 8 since 2026-11-24 (owner ruling): the throughput ladder flattened at ~30 sessions an hour from
-# 8 workers on; the gate inside the landing lock is the cap (todo drive-worker-throughput)
-max_workers = 8
+# 8 from 2026-11-24 (owner ruling): the throughput ladder flattened at ~30 sessions an hour from
+# 8 workers on; the gate inside the landing lock was the cap (todo drive-worker-throughput).
+# 10 again since 2026-12-09 (owner ruling), for the measured night at 8 and 10 workers after
+# the landing-lock change; pass --arm claude-haiku-5-5=8 for the old knee
+max_workers = 10
 
 [arms."claude-sonnet-5-5"]
 harness = "claude"
