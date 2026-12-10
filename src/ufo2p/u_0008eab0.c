@@ -7,7 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_0008EAB0);
 INCLUDE_ASM(func_0008EB50);
 INCLUDE_ASM(func_0008ECA0);
 INCLUDE_ASM(func_0008F370);
@@ -95,6 +94,23 @@ void func_0008EB00(void)
     if (p < D_00170E9C) {
         do {
             if (p->field_0C != 0 && p->field_1D == 0) {
+                p->field_00->field_20 = 0;
+                p->field_04->field_20 = 0;
+                p->field_0C = 0;
+            }
+            p++;
+        } while (p < D_00170E9C);
+    }
+}
+
+void func_0008EAB0(void)
+{
+    struct unk_002E *p;
+
+    p = D_00170CD0;
+    if (p < D_00170E9C) {
+        do {
+            if (p->field_0C != 0 && p->field_1D == 1) {
                 p->field_00->field_20 = 0;
                 p->field_04->field_20 = 0;
                 p->field_0C = 0;
