@@ -10,7 +10,6 @@
 INCLUDE_ASM(func_00069C30);
 INCLUDE_ASM(func_0006A730);
 INCLUDE_ASM(func_0006AD60);
-INCLUDE_ASM(func_0006AF70);
 
 struct unk_049C {
     /* 0x000 */ u8 b[0x49C];
@@ -57,4 +56,26 @@ int func_00069750(short idx)
         flag = 1;
     }
     return flag;
+}
+
+extern short D_000E4C20;
+extern int D_001ED2F4;
+extern int D_001ED2CC;
+extern unsigned char D_0027A0EA;
+
+void func_0006AFB0(void);
+void func_0006B7E0(int mode);
+void func_0006C750(void);
+void func_00024640(void);
+
+void func_0006AF70(void)
+{
+    if (D_000E4C20 == 0) {
+        func_0006AFB0();
+        func_0006B7E0(0);
+        func_0006C750();
+        if (D_001ED2F4 == 1 && D_001ED2CC == 1 && D_0027A0EA == 0) {
+            func_00024640();
+        }
+    }
 }
