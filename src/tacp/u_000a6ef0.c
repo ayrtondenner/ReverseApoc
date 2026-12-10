@@ -48,7 +48,20 @@ int func_000A71A0(void)
 INCLUDE_ASM(func_000A7200);
 INCLUDE_ASM(func_000A72F0);
 INCLUDE_ASM(func_000A73D0);
-INCLUDE_ASM(func_000A7440);
+extern char D_000E4D7C[];
+
+void func_00035C40(void);
+void func_000A7490(void);
+void func_0003D0B0(void);
+int func_00011E00(char *);
+
+int func_000A7440(void)
+{
+    func_00035C40();
+    func_000A7490();
+    func_0003D0B0();
+    return func_00011E00(D_000E4D7C);
+}
 
 extern int D_0027EFD8;
 extern short D_00284CEE;
