@@ -7,7 +7,20 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_00021B30);
+extern signed char D_001D3428[][28];
+extern signed char D_002818B8;
+extern signed char D_001D3428[][28];
+
+u8 func_00021B30(short a, short b)
+{
+    u8 result;
+
+    result = 0;
+    if (((signed char *)D_001D3428)[b + a * 28] <= D_002818B8) {
+        result = 1;
+    }
+    return result;
+}
 INCLUDE_ASM(func_00021BB0);
 INCLUDE_ASM(func_00021E30);
 INCLUDE_ASM(func_00021FD0);
@@ -25,7 +38,6 @@ INCLUDE_ASM(func_00023890);
 INCLUDE_ASM(func_00023940);
 INCLUDE_ASM(func_00023A40);
 
-extern signed char D_001D3428[][28];
 
 /* Fills the 28x28 grid D_001D3428: 100 on the diagonal, 0xD3 in row 7, 0 in column 7, else 0x9C. */
 void func_00021A90(void)
@@ -90,7 +102,6 @@ s16 func_00023130(s16 n)
     return r % (n + 1);
 }
 
-extern signed char D_001D3428[][28];
 extern signed char D_002818B9;
 
 int func_00021B70(short a, short b)
