@@ -8,7 +8,31 @@
 #include "common.h"
 
 INCLUDE_ASM(func_00071740);
-INCLUDE_ASM(func_00071940);
+extern char D_00160FDA[];
+extern char D_00161104[];
+extern char D_0016114C[];
+extern u8 D_000D5060;
+extern void (*D_001392B4)(void);
+extern void func_000738F0(void);
+
+void func_00071940(void)
+{
+    u8 mode;
+    u8 cur;
+    s32 i;
+
+    mode = D_000D5060;
+    for (i = 0; i < 0xC4E0; i += 0x276) {
+        if (*(s16 *)(D_00160FDA + i) != -1 && *(s16 *)(D_00161104 + i) == 0) {
+            cur = *(u8 *)(D_0016114C + i);
+            if (cur == mode) {
+                D_001392B4 = func_000738F0;
+                break;
+            }
+        }
+    }
+    D_000D5060 = mode;
+}
 INCLUDE_ASM(func_00071990);
 INCLUDE_ASM(func_00071AF0);
 INCLUDE_ASM(func_00071CB0);
@@ -27,7 +51,6 @@ extern s32 D_0016EF42[];
 
 /* 180 records of 0xCE bytes; the flag fields are read at +0x21, +0x23 and +0x7D. */
 extern u8 slot_table_records[];
-extern void (*D_001392B4)(void);
 void func_00080A10(void);
 
 void func_00071900(void)
