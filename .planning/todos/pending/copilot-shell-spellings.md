@@ -83,3 +83,13 @@ sessions (4.27 a session, all complete); with 2026-12-03's 58 over 16, 117.79 ov
 Owner's meter: 119.6 of 1,500 before the night, 139.2 at 11:10. Needs an owner ruling: accept
 chains of the exact wrapper form plus read-only commands naming only announced spill files,
 route 2, or park the arm.
+
+## Owner ruling 2026-12-10: option 1, the exact chain shape and nothing broader
+
+Built test-first (test_copilot_audit_passes_the_wrapper_chain_that_reads_its_own_spill): an exact
+wrapper form may end in ` 2>$null`, ` | Out-Null` or both (in that order), and a Get-Content read
+shape of an announced spill of the session's own may be cut by `| Select-Object -First|-Last N`.
+Any other redirect or pipe, the cut on an attempt-dir file, or any other command is still a stray.
+Replaying run 20261210-copilot-night's stopping session (tacp func_00092D10 attempt 1) through the
+new audit: 0 strays. If a later night stops on yet another shape, the recommendation is to park the
+arm (option 3) rather than widen again. Next: re-run the Copilot night on the remaining budget.

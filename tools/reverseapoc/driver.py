@@ -1937,9 +1937,24 @@ _COPILOT_PATH_READ = re.compile(rf"(?:Test-Path|Get-Content(?: -Raw)?) {_QUOTED_
                                 rf"|Get-Content {_QUOTED_PATH} -Raw")  # fmt: skip
 
 
+# Owner ruling 2026-12-10 (run 20261210-copilot-night): an exact wrapper form may discard its
+# output, and a Get-Content read of an announced spill may be cut to its first or last lines.
+_COPILOT_DISCARD = re.compile(r"(?: 2>\$null)?(?: \| Out-Null)?\Z")
+_COPILOT_SPILL_CUT = re.compile(r"(Get-Content.*) \| Select-Object -(?:First|Last) [0-9]{1,6}")
+
+
+def _copilot_spill_cut(part: str, spills: Container[str]) -> bool:
+    """`part` is a Get-Content read shape of an announced spill, cut by `Select-Object`."""
+    cut = _COPILOT_SPILL_CUT.fullmatch(part)
+    if cut is None:
+        return False
+    read = _COPILOT_PATH_READ.fullmatch(cut.group(1))
+    return read is not None and next(group for group in read.groups() if group) in spills
+
+
 def _copilot_read_only(part: str, attempt_dir: Path | None, spills: Container[str]) -> bool:
     """`part` is one of the ruling's exact shapes; a path it reads is the session's own."""
-    if _COPILOT_NO_PATH.fullmatch(part):
+    if _COPILOT_NO_PATH.fullmatch(part) or _copilot_spill_cut(part, spills):
         return True
     read = _COPILOT_PATH_READ.fullmatch(part)
     if read is None:
@@ -1965,12 +1980,14 @@ def _copilot_part_stray(part: str, attempt_dir: Path | None = None,
                         spills: Container[str] = frozenset()) -> str | None:  # fmt: skip
     """Night 20261114-lanesC4: Copilot may chain wrapper calls with `;`; each part must itself
     be `reverseapoc-attempt <exact form>` (an empty part, or any other text, is a stray), or
-    (owner ruling 2026-12-03) one of `_copilot_read_only`'s shapes."""
+    (owner ruling 2026-12-03) one of `_copilot_read_only`'s shapes. Owner ruling 2026-12-10:
+    the wrapper's form may end in `_COPILOT_DISCARD` (` 2>$null`, ` | Out-Null`, or both)."""
     if _copilot_read_only(part, attempt_dir, spills):
         return None
     head, _, rest = part.partition(" ")
     if head != COPILOT_WRAPPER:
         return f"has a part that is not the session's wrapper `{COPILOT_WRAPPER}`"
+    rest = rest[:_COPILOT_DISCARD.search(rest).start()]  # always matches: empty at the end
     if _help_only(rest):
         return None
     return _command_stray(" ".join((*hooks.ATTEMPT_PREFIX, rest)))

@@ -847,6 +847,46 @@ def test_copilot_audit_passes_exact_read_only_shapes(tmp_path):
     assert driver.copilot_command_strays([f"Get-Content '{notes}'"])  # no attempt dir: unknown
 
 
+def test_copilot_audit_passes_the_wrapper_chain_that_reads_its_own_spill(tmp_path):
+    """Owner ruling 2026-12-10 (run 20261210-copilot-night stopped on `reverseapoc-attempt
+    context 2>$null | Out-Null; Get-Content -Raw "<spill>" | Select-Object -First 1`; Copilot
+    judges a chain by its first command, the allowed wrapper): an exact wrapper form may discard
+    its output (` 2>$null`, ` | Out-Null`, both, in that order), and a Get-Content read of an
+    announced spill of the session's own may be cut by `| Select-Object -First|-Last N`. Nothing
+    broader: no other redirect or pipe, the cut only on a spill (not an attempt-dir file), and
+    only after Get-Content."""
+    attempt = tmp_path / "attempt-1"
+    attempt.mkdir()
+    notes = attempt / "notes.md"
+    wrapper = session.COPILOT_WRAPPER
+    ok = (f'{wrapper} context 2>$null | Out-Null; Get-Content -Raw "{SPILL}" | Select-Object '
+          "-First 1",
+          f"{wrapper} check 2>$null", f"{wrapper} context | Out-Null",
+          f'Get-Content -Raw "{SPILL}" | Select-Object -First 1',
+          f"Get-Content '{SPILL}' | Select-Object -Last 20",
+          f'Get-Content "{SPILL}" -Raw | Select-Object -First 300')  # fmt: skip
+    for command in ok:
+        assert driver.copilot_command_strays([command], attempt_dir=attempt,
+                                             spills={SPILL}) == [], command  # fmt: skip
+    bad = (f"{wrapper} context | Out-File x", f"{wrapper} context > x", f"{wrapper} context 2> x",
+           f"{wrapper} context | Out-Null 2>$null",
+           f"{wrapper} context 2>$null | Out-Null | Out-Null",
+           f"{wrapper} context 2>$null; Remove-Item x", f"{wrapper} nope 2>$null",
+           f"{wrapper} context *>$null", f"{wrapper} context 2>$null| Out-Null",
+           f'Get-Content -Raw "{notes}" | Select-Object -First 1',
+           f'Get-Content -Raw "{SPILL}" | Select-Object -First $n',
+           f'Get-Content -Raw "{SPILL}" | Select-Object -First 1 | Out-File x',
+           f'Get-Content -Raw "{SPILL}" | Select-Object -Skip 1',
+           f'Get-Content -Raw "{SPILL}" | Select-Object -First',
+           f'Test-Path "{SPILL}" | Select-Object -First 1', "Get-Date | Select-Object -First 1",
+           f'Get-Content -Raw "{SPILL}" | Select-String x')  # fmt: skip
+    for command in bad:
+        assert driver.copilot_command_strays([command], attempt_dir=attempt,
+                                             spills={SPILL}), command  # fmt: skip
+    cut = f'Get-Content -Raw "{SPILL}" | Select-Object -First 1'
+    assert driver.copilot_command_strays([cut], attempt_dir=attempt)  # not announced: unknown
+
+
 def test_copilotjson_a_file_tool_ignores_keys_no_cli_schema_has():
     """Nights 20261114-nearmiss7 and -lanesC3: create carried `file_path: "x"` and
     `description: "Create check-note.json"`, which the CLI drops; it wrote through `path`.
