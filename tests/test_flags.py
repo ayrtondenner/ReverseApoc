@@ -1735,6 +1735,32 @@ def _bad_variant(a: Approval) -> dict:
     return {}
 
 
+HELD = "held-made-up.txt"  # a reserved set's picks file under config/benchmarks/
+
+
+def _reserve(*starts: int):
+    """A refusal preparer: config/benchmarks/reserved.txt naming HELD, which holds the ufo2p
+    rows at `starts` (owner ruling 2026-12-09)."""
+
+    def prepare(a: Approval) -> dict:
+        bench = a.repo / "config" / "benchmarks"
+        bench.mkdir(parents=True, exist_ok=True)
+        picks = "".join(f"ufo2p 0x{start:08X}\n" for start in starts)
+        (bench / HELD).write_text(picks, encoding="utf-8", newline="\n")
+        (bench / "reserved.txt").write_text(f"# made up\n{HELD}\n", encoding="utf-8",
+                                            newline="\n")  # fmt: skip
+        return {}
+
+    return prepare
+
+
+def _reserve_defined_sibling(a: Approval) -> dict:
+    """F-0001's candidate also defines F50, a partial sibling HELD holds: its gate would
+    match F50 too."""
+    _requeue(a, c_text(F30, F50, tag="hit"))
+    return _reserve(0x61F50)(a)
+
+
 NOT_REGATED = dict(status="proposed", regate_exit=-1, regate_variant="empty",
                    regate_cflags_sha256="", regate_log="")  # fmt: skip
 
@@ -1751,6 +1777,12 @@ def _init_line(model: str) -> str:
 
 
 REFUSALS = {
+    # owner ruling 2026-12-09 (todo reserved-rows-in-landings): a reserved row, the target or a
+    # sibling the landed C defines, is never matched by a landing; the refusal names the set
+    "reserved target": ({}, None, _reserve(0x61F30),
+                        rf"ufo2p 0x00061F30 is a row of the reserved set {HELD}"),
+    "reserved sibling": ({}, None, _reserve_defined_sibling,
+                         rf"ufo2p 0x00061F50 is a row of the reserved set {HELD}"),
     "proposed": (NOT_REGATED, None, None, "proposed"),
     "regate exit 1": (dict(regate_exit=1), None, None, "re-gate exit 1"),
     "changed candidate": ({}, None, _stale_candidate, "candidate"),
@@ -1793,6 +1825,14 @@ def test_approve_refusals(tmp_path, case):
     with pytest.raises(flags.FlagsError, match=match):
         a.approve(ids, **extra)
     assert a.head() == base and a.files() == before and a.gate.calls == []
+
+
+def test_approve_lands_beside_a_reserved_sibling_it_cannot_match(tmp_path):
+    """A reserved sibling the landed C leaves as INCLUDE_ASM (F50 here) is no match of the
+    landing's gate, so it does not refuse the landing."""
+    a = approve_repo(tmp_path)
+    _reserve(0x61F50)(a)
+    assert a.approve(["F-0001"]).landed == ("F-0001",)
 
 
 def _trailers(a: Approval) -> list[str]:

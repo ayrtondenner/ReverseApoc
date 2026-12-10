@@ -643,7 +643,42 @@ def test_a_target_with_its_own_rule_is_gated_under_it(repo):
     assert (t.reason, t.rule) == ("", "")
 
 
+HELD = "held-made-up.txt"  # a reserved set's picks file under config/benchmarks/
+RESERVED_WHY = (f"tacp 0x{B_START:08X} is a row of the reserved set {HELD} "
+                "(config/benchmarks/reserved.txt)")  # fmt: skip
+
+
+def reserve_target(repo: Path) -> None:
+    """Owner ruling 2026-12-09: a committed reserved set, HELD, holding the twin's target."""
+    bench = repo / "config" / "benchmarks"
+    bench.mkdir(parents=True, exist_ok=True)
+    (bench / HELD).write_text(f"tacp 0x{B_START:08X}\n", encoding="utf-8", newline="\n")
+    (bench / "reserved.txt").write_text(f"{HELD}\n", encoding="utf-8", newline="\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "reserved")
+
+
+@pytest.mark.parametrize("rule", ["", OX_RULE], ids=["land", "propose"])
+def test_a_reserved_target_is_skipped_naming_its_set(repo, rule):
+    """Todo reserved-rows-in-landings (owner ruling 2026-12-09): a twin whose target is a row
+    of a reserved benchmark set is skipped at plan time with the set's name, so neither a
+    landing nor a proposal touches it."""
+    if rule:
+        with_source_rule(repo, rule)
+    reserve_target(repo)
+    (t,) = plan(repo).transfers
+    assert t.reason.startswith(RESERVED_WHY)
+    head = git(repo, "rev-parse", "HEAD")
+    container = Container(repo)
+    report = land(repo, container)
+    assert container.argvs == [] and (report.landed, report.failed, report.proposed) == ((),) * 3
+    assert not (repo / flags.QUEUE).exists()
+    assert git(repo, "rev-parse", "HEAD") == head and git(repo, "status", "--porcelain") == ""
+
+
 @pytest.mark.parametrize("case, line", [
+    ("reserved", f"  skipped   TACP.EXE {fname(B_START)} ({B_UNIT}) <- UFO2P.EXE "
+                 f"{fname(A_START)} ({A_UNIT}): {RESERVED_WHY}"),
     ("land", f"  candidate TACP.EXE {fname(B_START)} ({B_UNIT}) <- UFO2P.EXE {fname(A_START)} "
              f"({A_UNIT}), 3 renames: land"),
     ("propose", f"  candidate TACP.EXE {fname(B_START)} ({B_UNIT}) <- UFO2P.EXE {fname(A_START)} "
@@ -658,13 +693,15 @@ def test_the_dry_run_shows_the_path_of_each_twin(repo, capsys, case, line):
     if case == "skip":
         write_target(repo, B_SOURCE + "extern short D_00020008;\n")
         git(repo, "commit", "-qam", "clash")
+    if case == "reserved":
+        reserve_target(repo)
     argv = ["twins", "--dry-run", "--repo", str(repo), "--orig", str(repo / "orig"),
             "--manifest", str(repo / "config" / "targets.toml")]  # fmt: skip
     assert cli_main(argv) == 0
     out = capsys.readouterr().out
     assert line in out.splitlines() or any(o.startswith(line) for o in out.splitlines())
     counts = {"land": "(1 land, 0 propose)", "propose": "(0 land, 1 propose)",
-              "skip": "(0 land, 0 propose)"}  # fmt: skip
+              "skip": "(0 land, 0 propose)", "reserved": "(0 land, 0 propose)"}  # fmt: skip
     assert counts[case] in out
     assert git(repo, "status", "--porcelain") == ""
 

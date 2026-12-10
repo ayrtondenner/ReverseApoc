@@ -8222,6 +8222,17 @@ def reserved_keys(config_root: Path) -> frozenset[Key]:
     return frozenset().union(*reserved_sets(config_root).values())
 
 
+def reserved_reasons(config_root: Path) -> dict[Key, str]:
+    """Owner ruling 2026-12-09 (todo reserved-rows-in-landings): each reserved row with why no
+    landing (`flags approve`, `twins`) may match it, naming the sets that hold it. Releasing a
+    set is a commit to reserved.txt, never an option of those verbs."""
+    sets = reserved_sets(config_root)
+    return {key: (f"{key[0]} 0x{key[1]:08X} is a row of the reserved set "
+                  f"{', '.join(name for name, keys in sets.items() if key in keys)} "
+                  f"(config/{RESERVED_TXT}); a commit to that file releases it")
+            for key in frozenset().union(*sets.values())}  # fmt: skip
+
+
 def _same_file(a: Path, b: Path) -> bool:
     return os.path.normcase(str(Path(a).resolve())) == os.path.normcase(str(Path(b).resolve()))
 

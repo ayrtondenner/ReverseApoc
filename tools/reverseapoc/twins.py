@@ -29,6 +29,9 @@ What the 2026-11-28 diagnosis of the first run (1 of 16 landed) found, as the pl
   never gated under the default. `twins` files a batch proposal for the target unit under the
   source's rule instead (flags.propose_candidate, author `reverseapoc twins`, so an approved
   landing says MATCHED_BY), for `flags regate` and the owner's `flags approve`.
+- Reserved rows (owner ruling 2026-12-09): a target that is a row of a reserved benchmark set
+  (config/benchmarks/reserved.txt) is skipped with the reason naming the set, so it is neither
+  landed nor proposed; releasing the set is a commit to reserved.txt.
 
 `twins --dry-run` prints the counts and the planned transfers, each to land, to propose or
 skipped with its reason, and writes nothing. `twins` lands
@@ -520,10 +523,14 @@ class _Exes:
     inputs: Mapping[str, ExeInputs]
     codes: Mapping[str, Code]
     rules: Sequence[Rule]  # config/cflags.txt
+    reserved: Mapping[tuple[str, int], str]  # driver.reserved_reasons: (stem, start) -> why
 
 
 def _transfer(exes: _Exes, source: Member, target: Member) -> Transfer:
     a, b = exes.inputs[source.exe], exes.inputs[target.exe]
+    reserved = exes.reserved.get((b.stem, target.row.start))
+    if reserved:  # owner ruling 2026-12-09: no landing or proposal matches a reserved row
+        return Transfer(source, target, reserved)
     own_a, own_b = source.c_name, target.c_name
     path = unit_rule_path(a.stem, source.row.unit)
     if not (exes.repo / path).is_file():
@@ -579,7 +586,11 @@ def plan_twins(*, repo: Path, orig_dir: Path, manifest: Path) -> TwinsPlan:
         members.sort(key=lambda m: (order[m.exe], m.row.start))
     cross = [g for g in groups.values() if len({m.exe for m in g}) > 1]
     cross_rows = {name: sum(m.exe == name for g in cross for m in g) for name in names}
-    exes = _Exes(repo, inputs, codes, flags._Context(repo).rules)
+    try:
+        reserved = driver.reserved_reasons(config)
+    except driver.DriverError as exc:
+        raise TwinsError(str(exc)) from exc
+    exes = _Exes(repo, inputs, codes, flags._Context(repo).rules, reserved)
     attempt = functools.partial(_transfer, exes)
     transfers = tuple(_first_candidate(s, t, attempt) for s, t in _pairs(groups))
     return TwinsPlan(_counts(groups, names), len(cross), cross_rows, transfers)
