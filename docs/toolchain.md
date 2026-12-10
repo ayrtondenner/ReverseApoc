@@ -435,9 +435,13 @@ at once outside a locked build can probe at the same instant. `is_held` retries 
 10 ms apart, so a false refusal needs all three tries to collide.
 
 The pid is the one in the holder's own pid namespace: a container's pid when the build runs in
-the container. Two containers on one bind-mounted checkout, or the Windows host and a container,
-see each other's lock only if `flock` on Docker Desktop's bind mount reaches the other side.
-That is unverified. Until it is tested, do not run builds from both sides at once.
+the container. Tested on 2026-12-10 (Docker Desktop, WSL2 backend, one bind-mounted checkout):
+while one container held the lock (`reverseapoc build-lock sleep 60`), a second container's
+`build-lock` was refused naming the holder's container pid, but the same command on the Windows
+host ran. The two containers share the Docker VM's kernel; the host's msvcrt lock and the VM's
+`flock` do not see each other. So the lock guards container builds against container builds,
+which is how `ninja verify` and `gate` run here. Do not run a build on the host while one runs
+in the container.
 
 ## Getting the Watcom compilers
 

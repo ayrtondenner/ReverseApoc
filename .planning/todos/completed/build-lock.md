@@ -32,3 +32,9 @@ second build is refused with "another build in this checkout holds build/build.l
 **Open.** Whether `flock` on a Docker Desktop bind mount is seen by a second container, or by
 the Windows host, is untested. `ninja -j N verify` no longer passes `-j` to the nested ninja; use
 `ninja -j N verify-steps`, which takes no lock.
+
+## Cross-side test (2026-12-10)
+
+Container against container: refused, naming the holder's container pid (pid 9). Host against
+container: not seen, the host's `build-lock` ran while a container held it. docs/toolchain.md
+now says so; builds run in the container.
