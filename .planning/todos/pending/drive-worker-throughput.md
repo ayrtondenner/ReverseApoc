@@ -178,3 +178,20 @@ Next step: the measured night (Haiku at 8 and 10 workers, about 25 sessions each
 were busy, so about a third of the slots sat idle or waited (landing lock, per-unit claims,
 machine load: not yet told apart; the records' audit_wait, land_wait and launch_wait can tell).
 The measured Haiku night at 8 and 10 workers this todo waits on is still to run.
+
+## Measured night (2026-12-10): Haiku at 8 and 10 workers after the landing-lock change
+
+Two back-to-back drives on the tier queue, 0.25%week each (owner ruling: Haiku max_workers back to
+10, 6e62ebe8). From the records' step_seconds (means per attempt):
+
+| Run | Sessions | Wall (first start to last finish) | Rate | Median session | land_wait | gate (gate_land) | audit_wait | launch_wait |
+|---|---|---|---|---|---|---|---|---|
+| 20261210-tput-w8 (8 workers, 900f8748) | 21 | 59.7 min | 21.1/h | 1,054 s | 6.3 s | 98 s (84 s) | 23 s | 24 s |
+| 20261210-tput-w10 (10 workers, e064f5a2) | 25 | 65.3 min | 23.0/h | 1,237 s | 8.8 s | 170 s (141 s) | 39 s | 19 s |
+
+Both 0 matched; each budget stopped its arm (meter 0.259 and 0.278 %week, about 0.011 a session).
+The landing lock is no longer the cap: land_wait is 6 to 9 s, against the 75 to 86 s lock hold
+that capped nights at about 40 an hour. The new limit is the machine: at 10 workers the gate runs
+73% longer and sessions 17% longer, for about 9% more sessions an hour. Short lanes (two or three
+waves), so the rates are indicative. Suggestion to the owner: keep max_workers 10, run Haiku at 8
+by default.
