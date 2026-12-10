@@ -5,8 +5,5 @@
 # One benchmark file name per line, relative to config/benchmarks/ (such as held-v2.txt); `#`
 # starts a comment. A named file that is missing, or a name that is not a plain file name,
 # refuses the drive. Release a set by deleting its line in a commit.
-held-v2.txt
-# held-v2b (2026-12-08): held-v2 less its three picks matched since the freeze; the held pair
-# runs over it. held-v2.txt stays listed: its other rows are all held-v2b's, which a --hold
-# night over held-v2b queues, and both lines are released together after --land-held.
-held-v2b.txt
+# held-v2.txt and held-v2b.txt were released together on 2026-12-10, after the held pair's
+# runs (20261127-v2-base, 20261127-v2-lookalike-off) and `drive --land-held '20261127-v2-*'`.

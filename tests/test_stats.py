@@ -2005,10 +2005,12 @@ def test_no_held_v2_pick_is_on_the_hand_off_board():
     assert set(_listed(HELD_V2)) & board == set()
 
 
-def test_held_v2_is_reserved():
+def test_held_v2_is_released():
+    """Reserved from 2026-11-25 until its runs ended; released after `drive --land-held
+    '20261127-v2-*'` (2026-12-10), as the pre-registration says."""
     from reverseapoc import driver
 
-    assert driver.read_picks(HELD_V2) <= driver.reserved_keys(REPO_ROOT / "config")
+    assert "held-v2.txt" not in driver.reserved_sets(REPO_ROOT / "config")
 
 
 # held-v2b (2026-12-08, the pre-registration's "Ineligible picks" rule): held-v2 without the
@@ -2070,11 +2072,13 @@ def test_no_held_v2b_pick_is_on_the_hand_off_board():
     assert set(_listed(HELD_V2B)) & board == set()
 
 
-def test_held_v2b_is_reserved():
+def test_held_v2b_is_released():
+    """Released with held-v2 in one commit after `drive --land-held '20261127-v2-*'`
+    (2026-12-10): no row of either set is reserved any more."""
     from reverseapoc import driver
 
-    assert "held-v2b.txt" in driver.reserved_sets(REPO_ROOT / "config")
-    assert driver.read_picks(HELD_V2B) <= driver.reserved_keys(REPO_ROOT / "config")
+    assert "held-v2b.txt" not in driver.reserved_sets(REPO_ROOT / "config")
+    assert not driver.read_picks(HELD_V2B) & driver.reserved_keys(REPO_ROOT / "config")
 
 
 # ---- todo drive-worker-throughput: the driver's steps per attempt (`stats --run`) ----
