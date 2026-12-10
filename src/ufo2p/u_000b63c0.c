@@ -20,4 +20,23 @@ void func_000B63C0(void)
 }
 
 INCLUDE_ASM(func_000B63F0);
-INCLUDE_ASM(func_000B6660);
+extern char D_000D4C83[];
+extern char D_000D4CB2[];
+extern char D_00135814[];
+extern int is_level_update_enabled;
+extern char D_002486C4[];
+extern char D_002486C8[];
+
+void func_000C3756(int a, int b, int c);
+
+void func_000B6660(int pct)
+{
+    int scaled;
+
+    if (*(char *)(D_000D4C83) == 0 || *(char *)(D_000D4CB2) == 0 ||
+        *(char *)(D_00135814) == 0 || is_level_update_enabled == 0) {
+        return;
+    }
+    scaled = pct * 100 / 85;
+    func_000C3756(*(int *)(D_002486C4), *(int *)(D_002486C8), scaled);
+}
