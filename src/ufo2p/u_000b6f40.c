@@ -11,7 +11,12 @@ INCLUDE_ASM(func_000B6F40);
 INCLUDE_ASM(func_000B7010);
 INCLUDE_ASM(func_000B7070);
 INCLUDE_ASM(func_000B7170);
-INCLUDE_ASM(func_000B71C0);
+extern void func_0005CCF0(s32 arg);
+
+void func_000B71C0(s16 arg)
+{
+    func_0005CCF0((s32)arg);
+}
 
 extern int func_000B7070(int arg);
 extern int D_00135838;
