@@ -7,7 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_00039E80);
 INCLUDE_ASM(func_00039E90);
 
 struct unk_0034 {
@@ -21,6 +20,13 @@ extern struct unk_0034 D_001ED294[];
 extern int D_002CCA84;
 extern int D_002CCA94;
 extern int D_002CCAA4;
+
+/* Argument in eax, stored straight to D_002CCA84; nothing reads eax after the store, so
+ * the argument is the callers' to decide. */
+void func_00039E80(int a)
+{
+    D_002CCA84 = a;
+}
 
 /* The array form makes p's init and both compares address constants (imm32 fixups), which
  * allocates zero to ebx and p to edx and leaves eax untouched, as in the matched ufo2p
