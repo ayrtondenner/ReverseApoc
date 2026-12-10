@@ -7,7 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_00021A90);
 INCLUDE_ASM(func_00021B30);
 INCLUDE_ASM(func_00021BB0);
 INCLUDE_ASM(func_00021E30);
@@ -25,6 +24,29 @@ INCLUDE_ASM(func_00023720);
 INCLUDE_ASM(func_00023890);
 INCLUDE_ASM(func_00023940);
 INCLUDE_ASM(func_00023A40);
+
+extern signed char D_001D3428[][28];
+
+/* Fills the 28x28 grid D_001D3428: 100 on the diagonal, 0xD3 in row 7, 0 in column 7, else 0x9C. */
+void func_00021A90(void)
+{
+    short i;
+    short j;
+
+    for (i = 0; i < 28; i++) {
+        for (j = 0; j < 28; j++) {
+            if (i == j) {
+                D_001D3428[i][j] = 100;
+            } else if (i == 7) {
+                D_001D3428[i][j] = 0xd3;
+            } else if (j == 7) {
+                D_001D3428[i][j] = 0;
+            } else {
+                D_001D3428[i][j] = 0x9c;
+            }
+        }
+    }
+}
 
 int rand(void);
 
