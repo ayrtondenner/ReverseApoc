@@ -7,12 +7,28 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_00051D00);
 INCLUDE_ASM(func_00051D40);
 void func_0008A1E0(void);
 void func_0005EDF0(void);
 void func_00051DA0(void);
 extern int D_000E12F8;
+extern short D_00183A58;
+extern short D_00183A42;
+extern short D_0018396C[];
+void func_000734F0(int a, int b);
+
+/*
+ * The guard is a 16-bit compare on D_00183A58; the call argument is the word at
+ * D_0018396C indexed by D_00183A42. edx carries -1 into the first call and 1 into the second.
+ */
+void func_00051D00(void)
+{
+    if (D_00183A58 != 0) {
+        func_000734F0(D_0018396C[D_00183A42], -1);
+        func_0005EDF0();
+        D_000E12F8 = 1;
+    }
+}
 
 /*
  * The original ends with no ret: the last statement calls func_00051DA0, defined right
