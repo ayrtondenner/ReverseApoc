@@ -40,7 +40,30 @@ INCLUDE_ASM(func_0005CC00);
 INCLUDE_ASM(func_0005CCF0);
 INCLUDE_ASM(func_0005CD00);
 INCLUDE_ASM(func_0005CDC0);
-INCLUDE_ASM(func_0005CE00);
+s32 func_0005CE00(s32 p1, s32 p2, s32 p3, s32 p4, s32 p5, volatile s32 p6)
+{
+    if ((s16)p4 > (s16)p1)
+        p4 = p4 - p1;
+    else
+        p4 = p1 - p4;
+    if ((s16)p5 > (s16)p2) {
+        p5 = p5 - p2;
+        p2 = p5;
+    } else
+        p2 = p2 - p5;
+    p5 = p6;
+    if ((s16)p3 < (s16)p5) {
+        p1 = p5 - p3;
+        p3 = p1;
+    } else
+        p3 = p3 - p5;
+    p1 = p4;
+    if ((s16)p2 > (s16)p4)
+        p1 = p2;
+    if ((s16)p3 > (s16)p1)
+        p1 = p3;
+    return p1;
+}
 INCLUDE_ASM(func_0005CE50);
 INCLUDE_ASM(func_0005CEB0);
 INCLUDE_ASM(func_0005D070);
