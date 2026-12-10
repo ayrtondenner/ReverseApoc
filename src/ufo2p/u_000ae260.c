@@ -19,7 +19,33 @@ INCLUDE_ASM(func_000AF7A0);
 INCLUDE_ASM(func_000AF8F0);
 INCLUDE_ASM(func_000AFB10);
 INCLUDE_ASM(func_000AFF10);
-INCLUDE_ASM(func_000AFF70);
+struct unk_0030 {
+    /* 0x00 */ u8 pad_00[2];
+    /* 0x02 */ u8 tag;
+    /* 0x03 */ u8 id;
+    /* 0x04 */ u8 data[0x2C];
+};
+extern struct unk_0030 D_002390F8[];
+
+int func_000AFF70(int a)
+{
+    struct unk_0030 *p;
+    int i;
+    int found;
+
+    p = D_002390F8;
+    found = 0;
+    i = 0;
+    do {
+        if (p->tag == 0x33 && p->id == a) {
+            found = 1;
+            break;
+        }
+        i++;
+        p++;
+    } while (i < 0x2EE);
+    return found;
+}
 INCLUDE_ASM(func_000AFFB0);
 INCLUDE_ASM(func_000B0040);
 
