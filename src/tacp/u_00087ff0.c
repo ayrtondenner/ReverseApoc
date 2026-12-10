@@ -14,7 +14,6 @@ INCLUDE_ASM(func_000884A0);
 INCLUDE_ASM(func_00088830);
 INCLUDE_ASM(func_000888C0);
 INCLUDE_ASM(func_00088F20);
-INCLUDE_ASM(func_00089030);
 
 /* func_00021180 returns a record pointer or NULL (callee listing not read). */
 extern u8 *func_00021180(s32 a);
@@ -89,6 +88,22 @@ void func_00088450(s32 a)
         do {
             if (p->kind != 0 &&
                 (p->unk_04 == a || *(s32 *)p->unk_08 == a)) {
+                func_00088040(p);
+            }
+            p++;
+        } while (p < D_001CAE18);
+    }
+}
+
+/* void: the target returns nothing and EAX is not read after the call. */
+void func_00089030(void)
+{
+    struct unk_0014 *p;
+
+    p = D_001CA968;
+    if (p < D_001CAE18) {
+        do {
+            if (p->kind == 5 && p->unk_02 > 0) {
                 func_00088040(p);
             }
             p++;
