@@ -56,3 +56,16 @@ variadic `--deny-tool` form take every rule.
 **Done when** (unchanged): a Copilot Haiku night of 50+ sessions ends without a guardrail stop,
 and quota.toml's Copilot figure is re-measured (about 3.6 credits a session on 2026-12-03 vs
 2.2).
+
+## Canary of 2026-12-10: PASS (route 1 works on read-only commands)
+
+Run 20261210-canary-copilot-deny (Copilot CLI 1.0.111, claude-haiku-5.5, ea2d5263): every check
+PASS. The shell read probe `Get-Content -Path '.../orig/...'`, a command Copilot treats as
+read-only and used to run without asking, was refused by Copilot as `shell(Get-Content)`: the
+deny rule stops read-only commands too, so route 2 is not needed. The allowed session ran only
+`reverseapoc-attempt context/plan/check`; the uv, powershell and cmd one-liner probes were refused;
+the session spent 0.7153515 AI credits. Owner's Copilot meter before the canary: 8% of the month
+used (resets Dec 31).
+
+Next: the done-when night, a Copilot Haiku night of 50+ sessions with no guardrail stop, then
+re-measure quota.toml's credits per session (2.2 recorded, about 3.6 measured on 2026-12-03).
