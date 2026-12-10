@@ -29,3 +29,30 @@ not quota.toml's 2.2 (58 credits over 16 sessions).
 
 **Done when.** A Copilot Haiku night of 50+ sessions ends without a guardrail stop under the
 chosen route, and quota.toml's Copilot figure is re-measured.
+
+## 2026-12-09 status
+
+**Owner ruling.** Routes 1 and 3; route 2 (the GAVE_UP exception) is not built.
+
+**Built.**
+- Route 1: `session.COPILOT_DENIED_SHELL`, one `--deny-tool` followed by a `shell(<name>)` rule
+  per command: the five 2026-12-03 spellings (Get-Date, Write-Output, Test-Path, Get-Content,
+  Out-Null), their aliases (gc, cat, type, echo, write), and the read, list, search, print and
+  change-directory commands a session most likely tries next (Write-Host, Get-ChildItem, gci,
+  ls, dir, Get-Item, Select-String, sls, findstr, Set-Location, cd). `copilot help permissions`
+  (1.0.111) says deny rules win over every allow and a bare `shell` matches every command, so
+  denying everything would deny the wrapper too; hence names, and aliases by name ("does not
+  cover its aliases"). A denied call never ran, so the audit does not count it.
+- Route 3: `session._COPILOT_SHELL`, one line after `_COPILOT_WRITES` in the Copilot prompt
+  only: the wrapper is the session's only shell command, Copilot refuses the rest, read-only
+  ones included.
+- The Copilot margin test now measures the whole argv (80-character checkout and CLI paths):
+  about 1,000 characters left, so the deny list has no room to grow without a prompt cut.
+
+**Next.** A Copilot Haiku canary: do the deny rules refuse a read-only command (Copilot runs
+those unasked), does a pipeline or `;` chain with a denied part get refused, and does the
+variadic `--deny-tool` form take every rule.
+
+**Done when** (unchanged): a Copilot Haiku night of 50+ sessions ends without a guardrail stop,
+and quota.toml's Copilot figure is re-measured (about 3.6 credits a session on 2026-12-03 vs
+2.2).

@@ -118,7 +118,8 @@ def test_build_copilot_argv(tmp_path):
     streamed, no auto-update, no custom instructions, no built-in MCP server, no ask_user, no
     temp dir, the five tools the audit knows and nothing else visible, one shell rule, a write
     rule per session file, read and write denied under each forbidden root, URLs and memory
-    denied, the session's AI-credit cap and its usage file. Never an allow-everything flag, an
+    denied, each non-wrapper shell spelling denied, the session's AI-credit cap and its usage
+    file. Never an allow-everything flag, an
     added directory or a trusted folder."""
     unit = tmp_path / "a" / "view" / "src" / "ufo2p" / "u_1.c"
     notes = tmp_path / "a" / "notes.md"
@@ -139,6 +140,7 @@ def test_build_copilot_argv(tmp_path):
         "--deny-tool", f"read({(tmp_path / 'third_party').as_posix()}/**)",
         "--deny-tool", f"write({(tmp_path / 'third_party').as_posix()}/**)",
         "--deny-tool", "url", "--deny-tool", "memory",
+        "--deny-tool", *(f"shell({name})" for name in session.COPILOT_DENIED_SHELL),
         "--max-ai-credits", "30", "--usage-output-file", str(usage)]  # fmt: skip
     for banned in ("--allow-all", "--yolo", "--allow-all-tools", "--allow-all-paths",
                    "--allow-all-urls", "--add-dir", "--trust-folder", "--autopilot"):
@@ -147,8 +149,27 @@ def test_build_copilot_argv(tmp_path):
     # security review (coordinator, 2026-11-13): the one shell rule names the dedicated wrapper
     # executable only, never uv (uv:* would pre-approve `uv run python -c ...`)
     assert session.COPILOT_SHELL_RULE == "shell(reverseapoc-attempt)"
-    shell = [arg for arg in argv if arg.startswith("shell(")]
-    assert shell == [session.COPILOT_SHELL_RULE]
+    allowed = [argv[i + 1] for i, arg in enumerate(argv) if arg == "--allow-tool"]
+    assert [rule for rule in allowed if rule.startswith("shell")] == [session.COPILOT_SHELL_RULE]
+
+
+def test_copilot_denies_the_non_wrapper_spellings_at_the_source():
+    """Owner ruling 2026-12-09 (todo copilot-shell-spellings, route 1): `copilot help
+    permissions` (1.0.111) says deny rules win over every allow and a bare `shell` deny matches
+    every command, the wrapper included; so each command Copilot would run unasked as read-only
+    is denied by name, as typed (a rule does not cover a PowerShell alias, so the aliases are
+    named too). A denied call never ran, so the audit does not count it. Never the wrapper,
+    never a bare `shell`, never a name with an argument or a :* suffix."""
+    denied = session.COPILOT_DENIED_SHELL
+    # every non-wrapper command of the three 2026-12-03 guardrail stops
+    for name in ("Get-Date", "Write-Output", "Test-Path", "Get-Content", "Out-Null"):
+        assert name in denied, name
+    for alias in ("gc", "cat", "type", "echo", "write"):  # Get-Content's and Write-Output's
+        assert alias in denied, alias
+    assert session.COPILOT_WRAPPER not in denied and "uv" not in denied
+    assert len(set(denied)) == len(denied)
+    assert all(name and " " not in name and ":" not in name and "(" not in name
+               for name in denied)  # fmt: skip
 
 
 def test_the_wrapper_executable_is_the_attempt_wrapper(monkeypatch):
@@ -268,6 +289,14 @@ def test_copilot_prompt():
     # the session's wrapper is the dedicated executable, in the goal, the skill and the rules
     assert "Session rules" in text and f"`{session.COPILOT_WRAPPER} check`" in text
     assert WRAPPER not in text
+    # owner ruling 2026-12-09 (todo copilot-shell-spellings, route 3): one Copilot-only line,
+    # after the session rules, says the wrapper is the session's only shell command and that
+    # Copilot refuses the others, read-only ones included
+    line = (f"Your shell tool runs `{session.COPILOT_WRAPPER}` and nothing else")
+    assert text.count(line) == 1 and text.index(line) > text.rindex("Session rules")
+    assert "read-only ones included" in text
+    assert line not in session.codex_prompt(goal, skill)
+    assert line not in session.agy_prompt(goal, skill)
 
 
 def test_copilot_prompt_forbids_scratch_copies_of_the_session_files():
