@@ -10,9 +10,15 @@
 INCLUDE_ASM(func_00032980);
 INCLUDE_ASM(func_000329D0);
 INCLUDE_ASM(func_00032B60);
-INCLUDE_ASM(func_00032B70);
 void *memset(void *dst, int c, unsigned n);
 extern char D_00284C85[];
+extern short D_002CCE0A;
+
+/* movsx eax, word ptr [D_002CCE0A]; ret: the 16-bit global widened to int. */
+int func_00032B70(void)
+{
+    return D_002CCE0A;
+}
 
 void func_00032B80(void)
 {
