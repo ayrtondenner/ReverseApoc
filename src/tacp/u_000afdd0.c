@@ -30,4 +30,16 @@ void func_000B01D0(void)
     return;
 }
 INCLUDE_ASM(func_000B0200);
-INCLUDE_ASM(func_000B0470);
+extern s8 D_000E4B76;
+extern s8 D_000E4C0E;
+extern s8 D_002AC9F4;
+extern int D_00335B04;
+extern int D_00335B28;
+void func_000C644A(int, int, int);
+
+void func_000B0470(int param_1)
+{
+    if (D_000E4B76 != 0 && D_000E4C0E != 0 && D_002AC9F4 != 0 && D_002AC9F8 != 0) {
+        func_000C644A(D_00335B04, D_00335B28, (param_1 * 100) / 0x55);
+    }
+}
