@@ -25,7 +25,49 @@ INCLUDE_ASM(func_00021BB0);
 INCLUDE_ASM(func_00021E30);
 INCLUDE_ASM(func_00021FD0);
 INCLUDE_ASM(func_00022110);
-INCLUDE_ASM(func_00022210);
+struct tacrec_entry {
+    /* 0x000 */ s16 id; /* TACREC_ID_FREE when the record is free */
+    /* 0x002 */ u8 unread_002[0x49A]; /* lit: layout gap up to the 0x49C stride */
+};
+extern struct tacrec_entry tacrec_table[];
+short func_00022140(short index, short mode);
+extern short D_000E6D46;
+extern short D_000E6CC0;
+void func_00060080(short index, int mode);
+void func_0005FC20(struct tacrec_entry *rec);
+struct unk_049C {
+    /* 0x000 */ u8 pad_000[0x26];
+    /* 0x026 */ s16 word_026;
+    /* 0x028 */ u8 pad_028[0x3C];
+    /* 0x064 */ s16 word_064;
+    /* 0x066 */ u8 pad_066[0x1A];
+    /* 0x080 */ s16 word_080;
+    /* 0x082 */ u8 pad_082[0x41A];
+};
+
+void func_00022210(int index)
+{
+    struct unk_049C *rec;
+    short total;
+    short ready;
+
+    rec = (struct unk_049C *)&tacrec_table[index];
+    ready = rec->word_080 >= rec->word_064;
+    total = func_00022140((short)index, 0);
+    if (total != 0) {
+        if (total >= rec->word_064) {
+            func_00060080((short)((struct tacrec_entry *)rec - tacrec_table), -1);
+        } else {
+            rec->word_064 = rec->word_064 - total;
+            if (!ready) {
+                func_0005FC20((struct tacrec_entry *)rec);
+            }
+            if (rec->word_026 == D_000E6D46) {
+                D_000E6CC0 = 1;
+            }
+        }
+    }
+}
 INCLUDE_ASM(func_000222A0);
 INCLUDE_ASM(func_000225E0);
 INCLUDE_ASM(func_00022670);
@@ -263,10 +305,7 @@ int func_00022060(struct unk_00D0 *p)
 #define TACREC_ID_FREE -1
 
 /* One 0x49C-byte record of the table tacrec_table (the stride of every index into it). */
-struct tacrec_entry {
-    /* 0x000 */ s16 id; /* TACREC_ID_FREE when the record is free */
-    /* 0x002 */ u8 unread_002[0x49A]; /* lit: layout gap up to the 0x49C stride */
-}; /* size: 0x49C */
+ /* size: 0x49C */
 
 /*
  * The same 0x49C-byte record seen from tacrec_count_live_slots: the caller at 0x0003C90F passes a
@@ -282,7 +321,6 @@ struct tacrec_slots {
     /* 0x280 */ u8 slot_is_used[TACREC_SLOT_COUNT];
 }; /* size: 0x286 (at least) */
 
-extern struct tacrec_entry tacrec_table[];
 
 /* func_00022140: sum the record's mode bytes for mode `mode`; the record is tacrec_table[index]. */
 short func_00022140(short index, short mode)
