@@ -13,7 +13,6 @@ INCLUDE_ASM(func_00034450);
 INCLUDE_ASM(func_00034C40);
 INCLUDE_ASM(func_00034CE0);
 INCLUDE_ASM(func_00034D90);
-INCLUDE_ASM(func_00034DC0);
 INCLUDE_ASM(func_00034DD0);
 INCLUDE_ASM(func_00034E20);
 INCLUDE_ASM(func_00035740);
@@ -27,3 +26,12 @@ INCLUDE_ASM(func_00035C40);
 INCLUDE_ASM(func_00036590);
 INCLUDE_ASM(func_000366B0);
 INCLUDE_ASM(func_000369A0);
+
+/* Callee of the tail jump: takes its one argument in eax (__watcall). */
+int func_000C23D2(const char *file_path);
+
+/* Original: mov eax, 0xe; jmp func_000C23D2. The Ghidra draft calls the thunk with 0xe. */
+int func_00034DC0(void)
+{
+    return func_000C23D2((const char *)0xe);
+}
