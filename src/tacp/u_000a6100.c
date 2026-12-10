@@ -62,7 +62,40 @@ INCLUDE_ASM(func_000A6400);
 INCLUDE_ASM(func_000A6440);
 INCLUDE_ASM(func_000A6480);
 INCLUDE_ASM(func_000A64C0);
-INCLUDE_ASM(func_000A6500);
+extern char D_000E6CCC[];
+extern char D_001EC594[];
+extern char D_001ED294[];
+void func_000A7200(void);
+struct unk_0034 {
+    /* 0x00 */ s32 handler;
+    /* 0x04 */ u8 pad_04[0x1C];
+    /* 0x20 */ s32 active;
+    /* 0x24 */ u8 pad_24[0x10];
+};
+
+void func_000A6500(void)
+{
+    struct unk_0034 *p;
+    struct unk_0034 *end;
+
+    *(u8 *)D_000E6CCC = *(u8 *)D_000E6CCC + 1;
+    if (*(u8 *)D_000E6CCC == 3) {
+        *(u8 *)D_000E6CCC = 0;
+    }
+    func_0003D0B0();
+    if (*(int *)D_001EBDDC != 0) {
+        *(int *)D_001EBDDC = -1;
+    }
+    p = (struct unk_0034 *)D_001EC594;
+    end = (struct unk_0034 *)D_001ED294;
+    for (; p < end; p++) {
+        if (p->active != 0 && p->handler == (s32)func_000A6500) {
+            p->active = 0;
+        }
+    }
+    func_000A7200();
+    *(short *)D_000E6CC0 = 1;
+}
 
 void func_00027841(int, int, int, int, int);
 void func_000260A0(void);
