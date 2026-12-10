@@ -47,7 +47,22 @@ INCLUDE_ASM(func_000A0880);
 INCLUDE_ASM(func_000A0A40);
 INCLUDE_ASM(func_000A12B0);
 INCLUDE_ASM(func_000A1990);
-INCLUDE_ASM(func_000A1B30);
+struct unk_000C {
+    /* 0x00 */ s32 pad_00[2];
+    /* 0x08 */ s32 key;
+}; /* size: 0x0C */
+
+/* Compares the key at +8 of both arguments: -1 if a < b, 0 if equal, else 1. */
+s32 func_000A1B30(struct unk_000C *a, struct unk_000C *b)
+{
+    if (a->key < b->key) {
+        return -1;
+    }
+    if (a->key == b->key) {
+        return 0;
+    }
+    return 1;
+}
 INCLUDE_ASM(func_000A1B60);
 INCLUDE_ASM(func_000A28C0);
 INCLUDE_ASM(func_000A2B80);
