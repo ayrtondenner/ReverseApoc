@@ -36,6 +36,7 @@ from . import (
     flags,
     handoff,
     leakage,
+    leakage_run,
     lift,
     locate,
     mechanics,
@@ -3311,6 +3312,22 @@ def _cmd_leakage_sample(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_leakage_run(args: argparse.Namespace) -> int:
+    """Exit 0 every prompt answered or transient, 1 stopped (budget, limit, init), 2 refused."""
+    try:
+        arms = backends.load_arms()
+        chosen = [arms[name] for name in args.arm]
+        claude = driver._which("claude")
+        result = leakage_run.run_probe(args.dir, chosen, max_usd=args.max_usd, claude=claude)
+    except (leakage_run.RunError, backends.ArmError, OSError, ValueError) as exc:
+        print(f"reverseapoc leakage run: error: {exc}", file=sys.stderr)
+        return EXIT_TOOL
+    print(f"sent {result.sent}, skipped {result.skipped}, spent "
+          f"${leakage_run.spent(args.dir):.4f}"
+          + (f"; stopped: {result.stopped}" if result.stopped else ""))  # fmt: skip
+    return 1 if result.stopped else 0
+
+
 def _add_leakage_command(sub: argparse._SubParsersAction) -> None:
     p = sub.add_parser("leakage", help="the recall probe of docs/research/leakage-controls.md §2")
     verbs = p.add_subparsers(dest="leakage_verb", required=True, metavar="VERB")
@@ -3324,6 +3341,17 @@ def _add_leakage_command(sub: argparse._SubParsersAction) -> None:
                    help="a positive control (H4), given three times; default: the three "
                    "registered in leakage.POSITIVES")
     s.set_defaults(func=_cmd_leakage_sample)
+    r = verbs.add_parser(
+        "run",
+        help="send each prompt of a sampled probe once per Claude-login arm, one tool-less turn "
+        "each, and record the answers under DIR/answers/; spends quota",
+    )
+    r.add_argument("--dir", type=Path, required=True, metavar="DIR", help="leakage sample's --out")
+    r.add_argument("--arm", type=_arm_name, action="append", required=True, metavar="NAME",
+                   help="a Claude-login arm of backends.toml, in run order; repeat it")
+    r.add_argument("--max-usd", type=_positive_float, required=True, metavar="USD",
+                   help="stop before a call once the records under DIR cost this much")
+    r.set_defaults(func=_cmd_leakage_run)
 
 
 # ---- causes: failed builds and mismatches by cause over drive runs (999.8; plan 07.2-04) ----
