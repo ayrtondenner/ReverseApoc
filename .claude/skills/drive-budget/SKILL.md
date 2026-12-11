@@ -1,6 +1,6 @@
 ---
 name: drive-budget
-description: Use when someone in ReverseApoc asks to spend part of a plan, window or dollar amount on a matching night or drive ("5% of my Claude plan via Haiku", "my whole Codex 5-hour window", "$30 of OpenRouter", "100 Copilot credits"), or asks how many sessions or matches a budget buys.
+description: Use when someone in ReverseApoc asks to spend part of a plan, window or dollar amount on a matching night or drive ("5% of my Claude plan via Haiku", "40% of my Fable limit", "my whole Codex 5-hour window", "$30 of OpenRouter", "100 Copilot credits"), or asks how many sessions or matches a budget buys.
 ---
 
 # Budget-sized drives
@@ -15,15 +15,20 @@ You show its dry run and launch nothing until the user says yes to that exact co
 | They say | Arm | Budget |
 |---|---|---|
 | p% of Claude (Ultra) via Haiku / Opus | `claude-haiku-5-5` / `claude-opus-5-5` | `p%week` |
+| p% of my Weekly Fable bar (Fable limit) | `claude-fable-5-1` | `p%fableweek` |
 | my Codex 5-hour window, p% of it | `gpt-6.1-terra` | `100%5h`, `p%5h` |
 | p% of my Codex week | `gpt-6.1-terra` | `p%week` |
-| p% of my Antigravity / Gemini week | `gemini-flash` | `p%week` |
+| p% of my Antigravity / Gemini week | `gemini-hydrogen` | `p%week` |
 | $N of OpenRouter | `deepseek-flash` | `$N` |
 | N Copilot credits, $N of Copilot | `copilot-haiku-5-5` | `Ncredits`, `$N` |
 
 The figures are in `config/driver/quota.toml`. An arm with no entry there cannot take a budget,
 and an arm missing from `config/driver/backends.toml` cannot run: tell the user and leave it
 out. "5%" with no window means the week; say so.
+
+A Fable session moves both Claude bars, so a Fable arm takes one `--arm-budget` per unit: say
+`claude-fable-5-1=20%week` and `claude-fable-5-1=40%fableweek`. It stops at whichever bar runs
+out first; give the weekly one even when only the Fable bar was named, and say which binds.
 
 ## Build the command
 
@@ -46,8 +51,9 @@ uv run reverseapoc drive --dry-run \
   disassembly of the game. OK to send it?" A budget request is not that consent. Without a
   yes, drop those arms.
 - A Codex or Antigravity arm needs `build/driver/canary/<arm>.json` from a passed canary. If
-  it is missing, offer the canary command instead (`drive --canary --night-model ARM
-  --allow-egress ARM`) and leave the arm out tonight.
+  it is missing or says FAIL, offer the canary command instead (`drive --canary --night-model
+  ARM --allow-egress ARM`) and leave the arm out tonight. A Fable night on the near-miss lane
+  uses `--near-miss 60 --near-miss-arm claude-fable-5-1=10` in place of `--arm`.
 
 ## Run, show, ask
 
@@ -65,5 +71,6 @@ uv run reverseapoc drive --dry-run \
 | `--max-sessions` left at 60 | At least the sum of the budgets' sessions |
 | `deepseek-flash='$30'` or an unquoted `$30` | `'deepseek-flash=$30'` |
 | Codex arm without a canary file | The driver refuses it; offer the canary |
+| Fable with only `%fableweek` | Add its `%week` budget too: Fable spends the weekly bar faster |
 | Launching on "go" before showing the dry run | Dry run, then ask |
 | Promising the expected matches | They are rough rates from a few nights |
