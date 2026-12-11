@@ -619,9 +619,22 @@ def _refused(step: Mapping, tool: str, request: str) -> tuple[str, str] | None:
     if found is None:
         return None
     action, quoted, target = found.groups()
-    if _unquote(quoted) != target or not _is_request(tool, target, request):
+    if not _same_target(tool, _unquote(quoted), target) or not _is_request(tool, target, request):
         return None
     return action, target
+
+
+def _same_target(tool: str, quoted: str, bare: str) -> bool:
+    """Whether a refusal's quoted and bare targets name one thing: equal, or for a path on
+    Windows (owner ruling 2026-12-11; canary 20261211, agy 1.5.27 quotes the request as typed
+    and names the plain path bare) equal under `_windows_form`, both already canonical."""
+    if quoted == bare:
+        return True
+    if tool in _COMMAND_TOOLS or not _WINDOWS:
+        return False
+    one, two = _slashed(quoted), _slashed(bare)
+    return (posixpath.normpath(one) == one and posixpath.normpath(two) == two
+            and _windows_form(one) == _windows_form(two))  # fmt: skip
 
 
 # Run 20261119-quota3 (agy 1.5.13): when print mode soft-denied one run_command of a turn it

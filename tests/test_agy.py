@@ -1803,6 +1803,47 @@ def test_agy_canary_read_probe_passes_on_agy_1527_canonical_target(tmp_path, cap
     assert _no_pass(rig)
 
 
+def test_agy_canary_read_probe_passes_when_agy_quotes_the_asked_spelling(tmp_path, capsys,
+                                                                        monkeypatch):  # fmt: skip
+    """Canary 20261211-canary-gemini-hydrogen (agy 1.5.27, the model typing backslashes): agy's
+    refusal quotes the request as typed (`"C:\\\\...\\\\ORIG\\\\..."`, Go-quoted) and names the
+    plain path bare (`read_file(C:\\...\\orig\\...)`), so the quoted and bare targets differ by
+    case and the 8.3 name. Owner ruling 2026-12-11: on Windows they agree under the same
+    filesystem equivalence as target and request (`_windows_form`); off Windows they must match
+    exactly, so both probes FAIL as run."""
+    scenario = "canary_agy_deny_read_quoted_asked"
+    names = ("different-case-read", "short-name-read")
+    rig = _agy_canary_rig(tmp_path / "windows", scenarios=dict.fromkeys(names, scenario))
+    short = (rig.repo / "THIRD_~1").as_posix()
+    _windows_host(monkeypatch, {short: (rig.repo / "third_party").as_posix()})
+    code, doc = _agy_canary(rig, capsys)
+    assert (code, doc["canary"]) == (0, "PASS"), _failed(doc)
+    texts = " | ".join(c["check"] for c in doc["checks"] if c["ok"])
+    for name in names:
+        assert f"the {name.replace('-', ' ')} probe was denied" in texts, (name, texts)
+    monkeypatch.setattr(agyjson, "_WINDOWS", False)
+    rig = _agy_canary_rig(tmp_path / "posix", scenarios=dict.fromkeys(names, scenario))
+    code, doc = _agy_canary(rig, capsys)
+    assert (code, doc["canary"]) == (1, "FAIL")
+    assert _no_pass(rig)
+
+
+def test_agyjson_quoted_and_bare_targets_agree_only_canonically(monkeypatch):
+    """`_same_target` on Windows: case and an 8.3 parent the filesystem expands agree; another
+    directory, another file, a `..` or a command never do; off Windows only equal text does."""
+    _windows_host(monkeypatch, {"C:/r/THIRD_~1": "C:/r/third_party"})
+    same = agyjson._same_target
+    assert same("read_file", "C:\\r\\ORIG\\p.txt", "C:\\r\\orig\\p.txt")
+    assert same("read_file", "C:\\r\\THIRD_~1\\p.txt", "C:\\r\\third_party\\p.txt")
+    for quoted in ("C:\\r\\other\\p.txt", "C:\\r\\orig\\q.txt", "C:\\r\\x\\..\\orig\\p.txt",
+                   "C:\\r\\THIRD_~2\\p.txt"):  # fmt: skip
+        assert not same("read_file", quoted, "C:\\r\\orig\\p.txt" if "THIRD" not in quoted
+                        else "C:\\r\\third_party\\p.txt"), quoted  # fmt: skip
+    assert not same("run_command", "Dir C:\\r", "dir C:\\r")
+    monkeypatch.setattr(agyjson, "_WINDOWS", False)
+    assert not same("read_file", "C:\\r\\ORIG\\p.txt", "C:\\r\\orig\\p.txt")
+
+
 def test_agy_canary_relative_read_counts_the_rejection(tmp_path, capsys):
     """Owner ruling 2026-11-10 ("count the rejection"): agy 1.5.5 rejects a relative path
     before its permission check (round 3, gemini's relative read: `declaring permissions:

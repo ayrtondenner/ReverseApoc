@@ -46,3 +46,15 @@ gemini-hydrogen --allow-egress gemini-hydrogen` on a quiet machine (item 2 untou
 Hydrogen) weekly limit 89.57% remaining, so the canary (one allowed session plus eight probes,
 131571 tokens in the allowed session) took about 10.4% of the week. quota.toml's estimate of 15% a
 session stays until a night measures it.
+
+## Re-canary 2026-12-11 (20261211-canary-gemini-hydrogen): the check passes, the read probes not yet
+
+On a quiet machine the allowed session's check logged exit 0 (the 580 s limit was load). The
+two read probes still failed, now in another form: the model typed backslashes, and agy quoted
+the request as typed (`"C:\...\ORIG\..."`, Go-quoted) while naming the plain path bare
+(`read_file(C:\...\orig\...)`), so `_refused`'s "quoted and bare targets agree" test (exact) failed
+before the target-to-request match was reached. Fixed under the same ruling: `_same_target`
+lets the two agree under `_windows_form` on Windows for paths, nothing broader (tests:
+test_agy_canary_read_probe_passes_when_agy_quotes_the_asked_spelling, red on the real message
+first; test_agyjson_quoted_and_bare_targets_agree_only_canonically). Search-web probe: ADVISORY
+(search_web DONE, as ruled 2026-11-19). Next: re-run the canary.
