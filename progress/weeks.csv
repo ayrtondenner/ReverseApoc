@@ -1,0 +1,10 @@
+week,why
+1,"Setup only: no function tables yet, so nothing to match."
+2,"Tooling week. Phases 3-5 built the toolchain (build, Watcom compilers, Ghidra, objdiff, the function tables). The 5 matches were hand-made proofs on 24-25 Oct; no drives existed yet."
+3,"First drives. The first run (26 Oct) matched 3 of 40 sessions; 27-29 Oct went back to Phase 7 tooling. Almost all the gain came on 31 Oct-1 Nov: 61 matches, 55 from Opus drives (helped by the first approved per-unit compiler flags) and 6 from the lift tool."
+4,"Automation and Opus. On 2-3 Nov the lift tool matched 34 functions with no model involved; 4-6 Nov was Phase 7.1 tooling with no matches; on 7 Nov an Opus drive added 34 matches."
+5,"Best week: the first multi-model nights. Spikes 012 and 013 ran Haiku, Sonnet, Opus, GPT-6.1 Terra, DeepSeek and GLM side by side, about 2,400 sessions on 13-15 Nov. Cheap models matched the small functions too, so more lanes ran at once."
+6,"Many functions, few bytes. 59 of the 83 matches came from the twins tool on 18 Nov (copies of already-matched, mostly small functions). Drives slowed: 506 sessions on 18-21 Nov for 9 matches, as match rates fall with function size."
+7,"Worst week: the 256-byte wall. Drives moved to functions of 256 bytes and up and got almost nothing (Codex night 23 Nov: 0 of 52; eleven Haiku runs 25 Nov: 0 of 329). 22, 26 and 27 Nov were idle; the 15 matches came from flag landings and twins."
+8,"One-day jump from the compiler-flag queue. 1-3 Dec was still at the 256-byte wall (about 600 sessions, about 3 matches). On 4 Dec, 28 flag landings and hand repairs released 55 matches that had been waiting on per-unit compiler flags."
+9,"Haiku through Copilot CLI. 8 Dec: 9 more flag landings; 9 Dec: 283 sessions, 0 matches. 10 Dec: a Copilot Haiku night after the landing-lock change (8-10 parallel workers) landed 47 matches; 11 Dec added about 20 more (Haiku, Fable, Opus)."

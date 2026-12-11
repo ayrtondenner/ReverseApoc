@@ -47,8 +47,10 @@ DIR/progress-shield-{functions,fuzzy}-<stem>.json per EXE, DIR/progress.svg (the
 squarified treemap, EXE > unit > function), DIR/favicon.svg (the project logo, the page's icon) and
 DIR/index.html (the progress page, served at the Pages root: per EXE the three figures, its bar and
 function strip, the mosaic inline and, when --config sits in a git checkout, the progress-over-days
-charts of the three figures re-derived from its history, and the provenance split of the matches
-from its commit trailers; a shallow clone gets a note instead; plus the hand-off board
+charts of the three figures re-derived from its history, the `Progress by week` table of the
+same walk (one row per Monday-to-Sunday project week, its Why column from progress/weeks.csv)
+and the provenance split of the matches from its commit trailers; a shallow clone gets a note
+instead; plus the hand-off board
 of config/handoff.csv and the newest cold-rebuild record of progress/verifications.jsonl,
 when they have rows);
 --report PATH objdiff's report.json (D-28), one unit per unit holding game/thunk rows plus one
@@ -903,6 +905,10 @@ def exclude_assembler(progress: Progress, asm_starts: Iterable[tuple[str, int]])
 TIMELINE_FILES = (FUNCTIONS_CSV, UNITS_CSV, STATUS_CSV)
 ATTEMPTS_JSONL = Path("progress") / "attempts.jsonl"
 LEARNINGS_MD = Path("docs") / "learnings.md"
+WEEKS_CSV = Path("progress") / "weeks.csv"  # the owner's note per project week, by hand
+WEEKS_COLUMNS = ("week", "why")
+DAYS_PER_WEEK = 7
+_WEEK_CELL = re.compile(r"[1-9][0-9]*")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _LEARNING = re.compile(r"## ([0-9]{4}-[0-9]{2}-[0-9]{2}): (.+)")
 _SUBJECT = re.compile(r"([a-z]+)(?:\(([^)]*)\))?!?: ")  # a conventional-commit prefix
@@ -978,13 +984,35 @@ class Day:
 
 
 @dataclass(frozen=True)
+class Week:
+    """One project week, Monday to Sunday (week 1 holds the first commit's day): each EXE's
+    totals at its end (on `last`, the timeline's last day when the week has not ended; None
+    before the EXE's tables exist) and the hand-written note of progress/weeks.csv."""
+
+    number: int
+    start: str  # the Monday, YYYY-MM-DD
+    end: str  # the Sunday
+    last: str  # the last day counted: `end`, or the timeline's last day
+    totals: tuple[Totals | None, ...]
+    why: str = ""
+
+    @property
+    def combined(self) -> Totals | None:
+        """The EXEs' totals summed, None while no EXE has tables."""
+        present = [t for t in self.totals if t is not None]
+        return sum(present, Totals()) if present else None
+
+
+@dataclass(frozen=True)
 class Timeline:
-    """The days from the first commit's to the last logged one, EXE figures in EXES order; no
-    days and a note when the history cannot be read (a shallow clone)."""
+    """The days from the first commit's to the last logged one, EXE figures in EXES order, and
+    the same span as project weeks; no days, no weeks and a note when the history cannot be read
+    (a shallow clone)."""
 
     labels: tuple[str, ...]
     days: tuple[Day, ...] = ()
     note: str = ""
+    weeks: tuple[Week, ...] = ()
 
 
 def parse_runs(text: str, path: Path = ATTEMPTS_JSONL) -> tuple[RunLog, ...]:
@@ -1283,6 +1311,15 @@ def _figure(totals: Iterable[Totals | None], name: str) -> tuple[float | None, .
     return tuple(None if t is None else getattr(t, name) for t in totals)
 
 
+def _week(monday: datetime.date, offset: int, totals: tuple[Totals | None, ...]) -> Week:
+    """The week holding the day `offset` days after week 1's Monday, counted to that day."""
+    number = offset // DAYS_PER_WEEK + 1
+    start = monday + datetime.timedelta(days=(number - 1) * DAYS_PER_WEEK)
+    end = start + datetime.timedelta(days=DAYS_PER_WEEK - 1)
+    day = monday + datetime.timedelta(days=offset)
+    return Week(number, start.isoformat(), end.isoformat(), day.isoformat(), totals)
+
+
 def build_timeline(snapshots: Sequence[Snapshot], commits: Iterable[LoggedCommit],
                    runs: Iterable[RunLog], learnings: Iterable[tuple[str, str]],
                    asm: Iterable[tuple[str, int]]) -> Timeline:  # fmt: skip
@@ -1291,7 +1328,9 @@ def build_timeline(snapshots: Sequence[Snapshot], commits: Iterable[LoggedCommit
     figures at the day's end, carried over days without a snapshot, the strict figure's change
     from the day before, the biggest driver and a summary. `snapshots` are first-parent order,
     oldest first; `asm` the (stem, start) of the signed asm rows, moved out of every day as the
-    page moves them out (D-23). A table the reader refuses is a ProgressError naming
+    page moves them out (D-23). The same days grouped into project weeks, Monday to Sunday from
+    the week holding the first day, each with the figures of its last day (the timeline's last
+    day for a week not yet over). A table the reader refuses is a ProgressError naming
     `<sha>:config/<stem>/<file>`."""
     labels = tuple(label for _stem, label in EXES)
     figures = _day_figures(snapshots, asm)
@@ -1309,17 +1348,21 @@ def build_timeline(snapshots: Sequence[Snapshot], commits: Iterable[LoggedCommit
         if dates[0] <= day <= dates[-1]:
             logs.setdefault(day, _DayLog()).learnings.append(title)
     days = []
+    weeks: dict[int, Week] = {}
+    monday = first - datetime.timedelta(days=first.weekday())
     current: tuple[Totals | None, ...] = (None,) * len(EXES)
     for index in range((last - first).days + 1):
         date = (first + datetime.timedelta(days=index)).isoformat()
         before, current = current, figures.get(date, current)
+        week = _week(monday, first.weekday() + index, current)
+        weeks[week.number] = week  # the week's last day so far wins: its figures at its end
         log = logs.get(date, _DayLog())
         strict = _figure(current, "percent")
         deltas = tuple(_delta(now, then) for now, then
                        in zip(strict, _figure(before, "percent"), strict=True))  # fmt: skip
         days.append(Day(date, index, strict, _figure(current, "functions_percent"),
                         _figure(current, "fuzzy_percent"), deltas, _driver(log), _summary(log)))
-    return Timeline(labels, tuple(days))
+    return Timeline(labels, tuple(days), weeks=tuple(weeks.values()))
 
 
 def _git(repo: Path, args: Sequence[str], data: bytes | None = None) -> bytes:
@@ -1442,6 +1485,30 @@ def load_timeline(repo: Path, asm: Iterable[tuple[str, int]]) -> Timeline | None
     return build_timeline(_snapshots(repo), _logged_commits(repo),
                           parse_runs(_repo_text(repo / ATTEMPTS_JSONL), ATTEMPTS_JSONL),
                           parse_learnings(_repo_text(repo / LEARNINGS_MD)), asm)  # fmt: skip
+
+
+def read_weeks(path: Path, weeks: Sequence[Week]) -> tuple[Week, ...]:
+    """`weeks` with the why of each progress/weeks.csv row filled in; a week without a row, or
+    every week when the file is absent, keeps an empty why. A wrong header, a week number that
+    is not a positive whole number, appears twice or lies past the last week is a ProgressError
+    naming the row."""
+    path = Path(path)
+    if not path.exists():
+        return tuple(weeks)
+    notes: dict[int, str] = {}
+    for number, rec in enumerate(_records(path, WEEKS_COLUMNS), start=1):
+        cell = rec["week"]
+        if not _WEEK_CELL.fullmatch(cell):
+            raise ProgressError(f"{path}: data row {number}: week {cell!r} is not a positive "
+                                "whole number")  # fmt: skip
+        week = int(cell)
+        if week in notes:
+            raise ProgressError(f"{path}: data row {number}: week {week} appears twice")
+        if week > len(weeks):
+            raise ProgressError(f"{path}: data row {number}: week {week} is past the last "
+                                f"project week, {len(weeks)}")  # fmt: skip
+        notes[week] = rec["why"]
+    return tuple(dataclasses.replace(w, why=notes.get(w.number, "")) for w in weeks)
 
 
 # ---- the provenance split (todo progress-provenance-split) ----
@@ -2982,6 +3049,15 @@ def _timeline_css() -> list[str]:
         ".days .fig>*{padding-top:.75rem}",
         ".days .sub{color:var(--secondary)}",
         ".days .what{overflow-wrap:anywhere}",
+        # The weeks table: thirteen columns, so it scrolls sideways in its own box on a phone.
+        ".wk-scroll{margin-top:.5rem;overflow-x:auto}",
+        ".wk-scroll:focus-visible{outline:2px solid var(--ink);outline-offset:2px}",
+        ".wk{border-collapse:collapse;font-size:.875rem;font-variant-numeric:tabular-nums}",
+        ".wk th,.wk td{padding:0 .75rem .375rem 0;text-align:left;vertical-align:top}",
+        ".wk thead th{font-weight:600}",
+        ".wk tbody th{font-weight:400}",
+        ".wk td{white-space:nowrap}",
+        ".wk td:last-child{white-space:normal;min-width:20rem}",
     ]
 
 
@@ -3046,6 +3122,72 @@ def _timeline_html(timeline: Timeline | None) -> list[str]:
     return [*lines, f'<p class="caption">{_xml(TIMELINE_CAPTION)}</p>',
             '<ul class="legend">', *keys, "</ul>", *charts,
             *_days_table_html(timeline), "</section>"]  # fmt: skip
+
+
+WEEKS_HEADING = "Progress by week"
+WEEKS_CAPTION = (
+    "One row per project week, Monday to Sunday, week 1 holding the first commit's day: the "
+    "figures at the end of each week, re-derived from the history the way the charts above "
+    "are; the Why column comes from progress/weeks.csv.")
+WEEKS_COLUMNS_SHOWN = ("Project week", "Dates", None, "Combined (by bytes)",
+                       "Points gained vs previous week", "Matched bytes", "Bytes added",
+                       "Functions matched", "Added", "Share of functions", "Fuzzy",
+                       "Why")  # fmt: skip  # None: one column per EXE
+NO_FIGURE = "—"  # a cell before the EXE tables exist
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+STRICT_DECIMALS, SHARE_DECIMALS = 3, 2  # the strict figures and points; functions and fuzzy
+
+
+def _day_month(date: datetime.date, *, month: bool = True) -> str:
+    return f"{date.day} {MONTHS[date.month - 1]}" if month else str(date.day)
+
+
+def _week_dates(week: Week) -> str:
+    """The week's span as 7–13 Dec or 26 Oct–1 Nov, with ", to 11 Dec" for a week not yet over."""
+    start, end, last = (datetime.date.fromisoformat(d) for d in (week.start, week.end, week.last))
+    text = f"{_day_month(start, month=start.month != end.month)}–{_day_month(end)}"
+    return text if last == end else f"{text}, to {_day_month(last)}"
+
+
+def _week_figures(now: Totals | None, before: Totals | None) -> list[str]:
+    """The combined columns: points gained is the difference of the shown (rounded) figures, so
+    the column adds up down the table; the first measured week compares to nothing (0)."""
+    if now is None:
+        return [NO_FIGURE] * 8
+    shown = round(now.percent, STRICT_DECIMALS)
+    then = round(before.percent, STRICT_DECIMALS) if before else 0.0
+    points = round(shown - then, STRICT_DECIMALS) + 0.0  # + 0.0: no "-0.000"
+    old_bytes, old_functions = ((before.matched_bytes, before.matched_functions) if before
+                                else (0, 0))  # fmt: skip
+    return [f"{now.percent:.{STRICT_DECIMALS}f}%", f"{points:+.{STRICT_DECIMALS}f}%",
+            f"{now.matched_bytes:,}", f"{now.matched_bytes - old_bytes:+,}",
+            f"{now.matched_functions:,}", f"{now.matched_functions - old_functions:+,}",
+            f"{now.functions_percent:.{SHARE_DECIMALS}f}%",
+            f"{now.fuzzy_percent:.{SHARE_DECIMALS}f}%"]  # fmt: skip
+
+
+def _week_row(week: Week, before: Totals | None) -> str:
+    exes = [NO_FIGURE if t is None else f"{t.percent:.{STRICT_DECIMALS}f}%" for t in week.totals]
+    cells = [_week_dates(week), *exes, *_week_figures(week.combined, before), week.why]
+    return (f'<tr><th scope="row">{week.number}</th>'
+            + "".join(f"<td>{_xml(cell)}</td>" for cell in cells) + "</tr>")
+
+
+def _weeks_html(timeline: Timeline | None) -> list[str]:
+    """The `Progress by week` section, oldest week first; nothing without weeks (no checkout, a
+    shallow clone or a history the walk could not read: the charts' section says why)."""
+    if timeline is None or not timeline.weeks:
+        return []
+    names = [_short(label) for label in timeline.labels]
+    head = "".join(f'<th scope="col">{_xml(name)}</th>' for column in WEEKS_COLUMNS_SHOWN
+                   for name in (names if column is None else [column]))  # fmt: skip
+    befores = (None, *(w.combined for w in timeline.weeks[:-1]))
+    body = [_week_row(week, before) for week, before in zip(timeline.weeks, befores, strict=True)]
+    return ['<section class="weeks" aria-labelledby="weeks">',
+            f'<h2 id="weeks">{WEEKS_HEADING}</h2>', f'<p class="caption">{_xml(WEEKS_CAPTION)}</p>',
+            '<div class="wk-scroll" tabindex="0" role="region" aria-labelledby="weeks">',
+            '<table class="wk">', f"<thead><tr>{head}</tr></thead>", "<tbody>", *body,
+            "</tbody>", "</table>", "</div>", "</section>"]  # fmt: skip
 
 
 PROVENANCE_HEADING = "Who made the matches"
@@ -3170,7 +3312,8 @@ def render_html(progress: Progress, commit: str | None = None,
     without it the page has no such section and no rule of it. Given `provenance`
     (load_provenance), the `Who made the matches` section comes first after the keys, then the
     `Hand-off board` when `handoff` (read_handoff) has rows; `verification`
-    (read_verification) adds the newest cold-rebuild record under the commit line. Signed asm
+    (read_verification) adds the newest cold-rebuild record under the commit line. Given a
+    `timeline` with weeks, the `Progress by week` table follows its charts. Signed asm
     rows that exclude_assembler moved out are stated per EXE, drawn as assembler ticks and
     library cells, and keyed under the strip's key (D-23)."""
     assembler = any(exe.assembler_rows for exe in progress.exes)
@@ -3195,6 +3338,7 @@ def render_html(progress: Progress, commit: str | None = None,
               *_handoff_html(handoff),
               *_mechanics_html(mechanics),
               *_timeline_html(timeline),
+              *_weeks_html(timeline),
               "<h2>The mosaic</h2>",
               '<p class="caption">One cell per function, grouped by EXE and unit and sized by '
               "bytes; large units carry their name.</p>",
@@ -3330,6 +3474,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         found = derive_mechanics(args.config, progress)
         shown = exclude_assembler(progress, found.assembler) if found else progress
         timeline = _timeline(args.config, found) if args.out is not None else None
+        if timeline is not None and timeline.weeks:  # outside _timeline: a bad file fails the run
+            repo = Path(args.config).resolve().parent
+            timeline = dataclasses.replace(
+                timeline, weeks=read_weeks(repo / WEEKS_CSV, timeline.weeks))
         derived = _Derived(progress, shown, found, timeline)
         if args.out is not None:
             derived = dataclasses.replace(

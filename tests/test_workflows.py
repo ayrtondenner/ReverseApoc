@@ -21,7 +21,8 @@ GITIGNORE = REPO_ROOT / ".gitignore"
 # with (todos long-tail-handoff-board, cold-rebuild-record).
 PATHS = ("config/*/status.csv", "config/*/functions.csv", "config/*/units.csv",
          "config/mechanics.toml", "config/mechanics-members.csv", "config/asm-functions.csv",
-         "config/handoff.csv", "progress/verifications.jsonl", "config/targets.toml",
+         "config/handoff.csv", "progress/verifications.jsonl", "progress/weeks.csv",
+         "config/targets.toml",
          "tools/progress.py",
          "decomphub.progress.json", "docs/assets/logo/reverseapoc-mark.svg",
          ".github/workflows/pages.yml")  # fmt: skip
