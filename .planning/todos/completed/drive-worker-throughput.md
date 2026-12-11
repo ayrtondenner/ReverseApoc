@@ -195,3 +195,9 @@ that capped nights at about 40 an hour. The new limit is the machine: at 10 work
 73% longer and sessions 17% longer, for about 9% more sessions an hour. Short lanes (two or three
 waves), so the rates are indicative. Suggestion to the owner: keep max_workers 10, run Haiku at 8
 by default.
+
+## Owner ruling 2026-12-11: Haiku runs at 8 by default
+
+Keep backends.toml's max_workers at 10, run Haiku nights at `--arm claude-haiku-5-5=8` by default
+(10 only when cost per hour matters less than sessions per hour). The landing lock is no longer
+the cap; the machine is. Done.

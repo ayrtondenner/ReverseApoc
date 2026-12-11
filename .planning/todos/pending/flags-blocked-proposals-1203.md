@@ -137,3 +137,12 @@ Owner rulings of 2026-12-09, tooling on branch d34-flags (landings after the hel
   (`flags reject`), naming the owner proposal that replaces it.
 - F-0127 gets no new gate rule: func_000AB240 is queued for matching instead.
 - The rest stay blocked as listed above.
+
+## 2026-12-11: F-0007 and F-0124 landed as owner proposals
+
+On the owner's instruction Claude Code ran the owner-only verbs (signed `ayrtondenner via Claude
+Code`): F-0007 and F-0124 rejected and replaced by owner proposals F-0140 (tacp u_0001f9e0, -4r
+-ox, func_000213A0, landed 3c13e800) and F-0141 (ufo2p u_0005e910, -4r -oneatx, func_0005F110 and
+func_0005F3E0 plus the waived rewrite of func_0005F3B0 quoting the 2026-12-09 ruling, landed
+6fa62aca). Nit: F-0141's commit lists func_0005F3B0 under both "keeps" and "rewrites". F-0127:
+func_000AB240 queued (todo match-func-000AB240). The rest stay blocked as listed.

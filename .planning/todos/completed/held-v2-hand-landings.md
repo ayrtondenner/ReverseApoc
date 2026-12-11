@@ -62,3 +62,10 @@ Not written: no landing record went into progress/attempts.jsonl for the 12 hand
 The driver writes those records and no tool writes one for a hand landing. The commits carry
 the attempts' model (Claude Haiku 5.5) as first co-author plus `Matched-By: reverseapoc
 drive`, as a flags landing of driver-written C does.
+
+## Done (2026-12-11): func_000827B0 under F-0142
+
+Owner instruction 2026-12-11: Claude Code filed and approved the unit rule. F-0142 (owner
+proposal, ufo2p u_00081a60 under wcc386@10.6 -4r -oneatx -s -fpi, evidence the exact attempt of
+20261127-v2-base) regated exit 0 as written and landed in e28a005e. All 13 functions refused by
+`--land-held` are now matched.
