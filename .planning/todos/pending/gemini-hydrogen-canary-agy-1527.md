@@ -29,6 +29,19 @@ gemini-hydrogen` on a quiet machine.
 **Done when.** build/driver/canary/gemini-hydrogen.json says PASS for the installed agy, or the
 owner drops the Gemini arm.
 
+**2026-12-11: owner ruling and fix (item 1).** Ruling: a denial whose target equals the
+step's request after Windows case-folding and 8.3 short-name expansion, resolved through the
+filesystem and never by string guessing, is the step's own denial; nothing broader (another
+directory, a `..` the request did not have, another file name). Built test-first in
+agyjson._is_request: on Windows (`_WINDOWS`) a canonical target (no `..`) also matches when
+`_windows_form` of both sides agree: the parent directory through GetLongPathNameW
+(`_long_dir`, the path unchanged when it does not exist), then ntpath.normcase. Off Windows the
+match stays exact. driver._agy_names is unchanged: the request must still be the asked
+spelling. Tests in tests/test_agy.py use the canary's exact 1.5.27 messages (made-up root),
+the negatives, the posix host, a real 8.3 name (Windows only) and the canary rig on a new
+fixture `canary_agy_deny_read_canonical`. Still to do: re-run `drive --canary --night-model
+gemini-hydrogen --allow-egress gemini-hydrogen` on a quiet machine (item 2 untouched).
+
 **Quota reading.** Owner's `agy` meter after the canary, 2026-12-09: Gemini models group (Gemini 4
 Hydrogen) weekly limit 89.57% remaining, so the canary (one allowed session plus eight probes,
 131571 tokens in the allowed session) took about 10.4% of the week. quota.toml's estimate of 15% a

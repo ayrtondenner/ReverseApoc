@@ -58,7 +58,8 @@ the CLI's docs (RESEARCH) and the owner's canary proves them.
   denied for write_file(<target>). Matches user-configured deny rule.`; the action fits the
   step's tool, the quoted and bare targets agree, and the target is the step's own request (a
   command as written; a path as agy canonicalizes it, round 3: slashes forward and `..`
-  folded, case kept).
+  folded, case kept; on Windows, owner ruling 2026-12-11 for agy 1.5.27, also that form
+  case-folded with its parent directory's 8.3 short names expanded by the filesystem).
 - Network (quick 261119-bhm): `NETWORK_TOOLS` names agy's network tools, each with the
   permission kind of `NETWORK_ACTIONS` that denies it, or None (search_web: no kind can);
   `init_problems` refuses a network-looking init tool the settings' deny rules do not cover;
@@ -81,6 +82,7 @@ the CLI's docs (RESEARCH) and the owner's canary proves them.
 from __future__ import annotations
 
 import json
+import ntpath
 import os
 import posixpath
 import re
@@ -569,12 +571,40 @@ def _slashed(text: str) -> str:
     return text.replace("\\", "/")
 
 
+_WINDOWS = os.name == "nt"
+_LONG_PATH_MAX = 32768  # characters: the longest extended-length Windows path, its NUL included
+
+
+def _long_dir(path: str) -> str:
+    """GetLongPathNameW of an existing directory: its 8.3 short-name segments expanded by the
+    filesystem; the path as given when that fails (it does not exist). Windows only."""
+    import ctypes
+
+    buffer = ctypes.create_unicode_buffer(_LONG_PATH_MAX)
+    size = ctypes.windll.kernel32.GetLongPathNameW(path, buffer, _LONG_PATH_MAX)
+    return buffer.value if 0 < size < _LONG_PATH_MAX else path
+
+
+def _windows_form(path: str) -> str:
+    """A canonical slashed path as Windows names it: its parent directory's short names
+    expanded through the filesystem (`_long_dir`), then case-folded (ntpath.normcase)."""
+    parent, name = posixpath.split(path)
+    return ntpath.normcase(ntpath.join(_long_dir(parent), name))
+
+
 def _is_request(tool: str, target: str, request: str) -> bool:
     """Whether a denial's target is the step's own request: a command as written; a path as
-    agy canonicalizes it (round 3: slashes forward and `..` folded, case kept)."""
+    agy canonicalizes it (round 3: slashes forward and `..` folded, case kept), or on Windows
+    (owner ruling 2026-12-11, agy 1.5.27) that form case-folded with the parent directory's
+    8.3 short names expanded by the filesystem, the target already canonical
+    (`_windows_form`; nothing broader)."""
     if tool in _COMMAND_TOOLS:
         return target == request
-    return _slashed(target) == posixpath.normpath(_slashed(request))
+    slashed, asked = _slashed(target), posixpath.normpath(_slashed(request))
+    if slashed == asked:
+        return True
+    return (_WINDOWS and posixpath.normpath(slashed) == slashed
+            and _windows_form(slashed) == _windows_form(asked))  # fmt: skip
 
 
 def _refused(step: Mapping, tool: str, request: str) -> tuple[str, str] | None:
