@@ -142,15 +142,19 @@ DRIVER_PARTS = ("build", "driver")
 HOLD_RUN_MARKER = "HELD"
 # Todo held-context-ablations (owner ruling 2026-11-24): `drive --pack-variant NAME`, each
 # turning one factor of a session off or on; the driver names them in the session's
-# REVERSEAPOC_PACK_VARIANTS (comma-separated) and the pack honours the two pack ones:
+# REVERSEAPOC_PACK_VARIANTS (comma-separated) and the pack honours the three pack ones:
 # NO_LOOKALIKES leaves the look-alikes out, NO_CARRY the earlier notes, records, give-ups and
-# best C. An EFFORT_PREFIX one is the session's `claude --effort` level (EFFORTS, the CLI's).
+# best C, NO_STRUCT_SHAPES (held-v3, owner ruling 2026-12-11) the Struct shapes section,
+# heading and all. An EFFORT_PREFIX one is the session's `claude --effort` level (EFFORTS, the
+# CLI's).
 PACK_VARIANT_ENV = "REVERSEAPOC_PACK_VARIANTS"
 NO_LOOKALIKES = "no-lookalikes"
 NO_CARRY = "no-carry"
+NO_STRUCT_SHAPES = "no-struct-shapes"
 EFFORT_PREFIX = "effort-"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")  # `claude --help`, Claude Code 2.1.311
-PACK_VARIANTS = (NO_LOOKALIKES, NO_CARRY, *(EFFORT_PREFIX + level for level in EFFORTS))
+PACK_VARIANTS = (NO_LOOKALIKES, NO_CARRY, NO_STRUCT_SHAPES,
+                 *(EFFORT_PREFIX + level for level in EFFORTS))
 CONTAINER_RUN = ("docker", "compose", "run", "--rm", "-T")
 CONTAINER_CHECK = ("build", "uv", "run", "--frozen", "reverseapoc", "check")
 CONTAINER_PREFIX = "reverseapoc-attempt-"  # + 8 hex of the attempt dir + -NNNN (M7, 06-23)
@@ -2142,7 +2146,8 @@ def make_pack(
     left under the repo's build/structs/<exe>/, with the other EXEs' matched rows as look-alike
     candidates (_other_candidates: roots.orig and roots.manifest, `src` and `config`). Pass
     `calls` to reuse one CallIndex across functions. Todo held-context-ablations: `variants`
-    NO_CARRY packs no earlier notes, NO_LOOKALIKES no look-alikes (no other EXE is loaded)."""
+    NO_CARRY packs no earlier notes, NO_LOOKALIKES no look-alikes (no other EXE is loaded),
+    NO_STRUCT_SHAPES no Struct shapes section (structs.json is not read)."""
     status = {entry.start: entry.status for entry in read_status(status_path(config, data.stem))}
     starts = {other.start for other in data.rows if other.kind in CLAIMABLE_KINDS}
     hints = contextpack.read_hints(contextpack.hints_path(config, data.stem), starts)
@@ -2156,12 +2161,14 @@ def make_pack(
         notes=(None if NO_CARRY in variants
                else earlier_notes(roots.repo, data.stem, placeholder(row))), calls=calls,
         hint=hints.get(row.start), signatures=table,
-        shapes=_struct_shapes(roots.repo, data.stem),
+        shapes=None if NO_STRUCT_SHAPES in variants else _struct_shapes(roots.repo, data.stem),
         others=({} if NO_LOOKALIKES in variants
                 else _other_candidates(data, src=src, config=config, roots=roots)),
     )  # fmt: skip
     if NO_LOOKALIKES in variants:
         inputs["lookalikes"] = ()
+    if NO_STRUCT_SHAPES in variants:
+        inputs["struct_shapes"] = None
     return contextpack.build_pack(**inputs)
 
 

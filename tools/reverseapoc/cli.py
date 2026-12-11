@@ -2382,10 +2382,11 @@ def _add_harness_flags(p: argparse.ArgumentParser) -> None:
                    default=None, metavar="NAME",
                    help="repeatable, for the held context ablations: no-lookalikes packs no "
                    "look-alikes, no-carry no earlier best C, give-ups, notes or records, "
-                   "effort-LEVEL (one of " + ", ".join(attempt.EFFORTS) + ") runs each claude "
-                   "session with --effort LEVEL (Claude-login arms only); named in the STARTED "
-                   "record's environment and its digest; refused with --canary, --land-held "
-                   "and --session readability; default: none, the full pack and the CLI's "
+                   "no-struct-shapes no Struct shapes section, effort-LEVEL (one of "
+                   + ", ".join(attempt.EFFORTS) + ") runs each claude session with --effort "
+                   "LEVEL (Claude-login arms only); named in the STARTED record's environment "
+                   "and its digest; refused with --canary, --land-held and --session "
+                   "readability; default: none, the full pack and the CLI's "
                    "own effort")  # fmt: skip
     p.add_argument("--land-held", type=_run_name, nargs="+", default=None, metavar="RUN",
                    help="land each function a hold run checked exactly, once, from the "
