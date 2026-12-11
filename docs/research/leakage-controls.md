@@ -268,6 +268,14 @@ Still to build before the run: the runner, a drive session kind per harness with
 that sends each prompt once and stores the answer, and the scorer of 2.5 (parse, objdiff per
 answer, T_raw and T_alpha, verdicts and flags a-c).
 
+**Built 2026-12-11 (owner ruling: up to 15% of the Claude week).** The three positive controls
+are `leakage.POSITIVES` (Q_rsqrt, R_PointToAngle, P_Random), and sample.csv now also lists each
+row's unit and committed name. `leakage run` is the runner for the Claude-login arms only, one
+tool-less `claude -p` turn per prompt; the other harnesses still need the drive session kind of
+2.7. `leakage objdiff` (container) and `leakage score` are the scorer of 2.5. The run plan,
+budget and the readings the code fixes are pre-registered, as a draft pending the owner's go, in
+[docs/benchmarks/leakage-probe.md](../benchmarks/leakage-probe.md).
+
 ### 2.4 Prompts
 
 Every prompt is one turn: no tools, no files, no repo, no pack, no earlier answer. Temperature at
