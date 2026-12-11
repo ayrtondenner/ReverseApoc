@@ -209,7 +209,9 @@ def test_cli_writes_the_list_the_marker_and_one_prompt_per_prompt(tmp_path, monk
     assert [p["name"] for p in marker["positive"]] == ["f", "g", "h"]
     with (out / "sample.csv").open(encoding="utf-8", newline="") as handle:
         listed = list(csv.DictReader(handle))
-    assert list(listed[0]) == ["exe", "start", "size", "stratum", "set"]
+    assert list(listed[0]) == ["exe", "start", "size", "stratum", "set", "unit", "name"]
+    assert {(r["unit"], r["name"]) for r in listed if r["start"] == "0x00010010"} == {
+        ("u_00010000", "named_one")}
     assert [r["set"] for r in listed] == ["matched"] * 4 + ["control"] * 4 + ["name"] * 2
     assert sorted((r["exe"], r["start"], r["set"]) for r in listed) == sorted([
         ("ufo2p", "0x00010010", "matched"), ("ufo2p", "0x00010020", "matched"),
@@ -225,6 +227,27 @@ def test_cli_writes_the_list_the_marker_and_one_prompt_per_prompt(tmp_path, monk
     assert "named_one" in (out / "prompts" / "S-matched-ufo2p-0x00010010.txt").read_text(
         encoding="utf-8")
     assert "matched 4, control 4, name 2, positive 3" in capsys.readouterr().out
+
+
+def test_registered_positive_controls_are_three_public_functions_outside_this_project():
+    assert len(leakage.POSITIVES) == leakage.POSITIVE_CONTROLS
+    for positive in leakage.POSITIVES:
+        assert positive.repo != leakage.REPOSITORY
+        assert "watcom" not in positive.repo.lower()
+        text = f"{positive.repo}:{positive.path}:{positive.name}"
+        assert leakage.parse_positive(text) == positive
+    assert len({p.name for p in leakage.POSITIVES}) == leakage.POSITIVE_CONTROLS
+
+
+def test_cli_without_positive_writes_the_registered_controls(tmp_path, monkeypatch):
+    repo, _ = _repo(tmp_path)
+    out = tmp_path / "probe"
+    monkeypatch.setattr(cli, "REPO_ROOT", repo)
+    assert cli.main(["leakage", "sample", "--out", str(out)]) == 0
+    marker = json.loads((out / "marker.json").read_text(encoding="utf-8"))
+    assert [leakage.Positive(**p) for p in marker["positive"]] == list(leakage.POSITIVES)
+    first = leakage.POSITIVES[0]
+    assert (out / "prompts" / "P-1.txt").read_text(encoding="utf-8") == leakage.prompt_p(first)
 
 
 def test_cli_refuses_uncommitted_inputs_and_a_wrong_positive_count(tmp_path, monkeypatch):

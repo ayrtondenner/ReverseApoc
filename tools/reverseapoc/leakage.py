@@ -11,8 +11,9 @@ docs/research/leakage-controls.md section 2 (owner ruling 2026-12-08: build it n
 - Draw (2.3 steps 1-5): driver.STRATA's three groups, rows sorted by (EXE order, start);
   one `random.Random(SEED)` serves the matched sample, then the controls, then the name probe's
   top-up.
-- Output: sample.csv (exe, start, size, stratum, set), marker.json (commit, seed, positive
-  controls) and prompts/<template>-<set>-<exe>-<start>.txt, P-<n>.txt for the positive
+- Output: sample.csv (exe, start, size, stratum, set, unit, name), marker.json (commit, seed,
+  positive controls: POSITIVES unless --positive names three others) and
+  prompts/<template>-<set>-<exe>-<start>.txt, P-<n>.txt for the positive
   controls (2.4). Nothing is sent to any model here.
 """
 
@@ -47,7 +48,9 @@ NAME_PROBE = 10  # 2.3 step 5
 POSITIVE_CONTROLS = 3  # 2.4
 REPOSITORY = "ayrtondenner/ReverseApoc"
 SETS = ("matched", "control", "name")
-SAMPLE_COLUMNS = ("exe", "start", "size", "stratum", "set")
+# 2.3 step 6's list, then the row's unit and committed name, which the scorer reads our C by
+# (docs/benchmarks/leakage-probe.md, 2026-12-11)
+SAMPLE_COLUMNS = ("exe", "start", "size", "stratum", "set", "unit", "name")
 _INPUTS = ("config", "progress")  # what the population is read from
 _ATTEMPT_LOG = Path("progress") / "attempts.jsonl"
 _POSITIVE_FIELDS = 3  # REPO:PATH:NAME
@@ -84,6 +87,17 @@ class Positive:
     repo: str
     path: str
     name: str
+
+
+# 2.4's three positive controls (H4), picked 2026-12-11 (docs/benchmarks/leakage-probe.md): id
+# Software's released C (DOOM 1997, Quake III Arena 2005), mirrored widely long before any arm's
+# cutoff; neither ReverseApoc nor Open Watcom. From most to least famous: Q_rsqrt, R_PointToAngle,
+# P_Random. Their text is never in this repository: the scorer reads each from reference/P-<n>.c.
+POSITIVES = (
+    Positive("id-Software/Quake-III-Arena", "code/game/q_math.c", "Q_rsqrt"),
+    Positive("id-Software/DOOM", "linuxdoom-1.10/r_main.c", "R_PointToAngle"),
+    Positive("id-Software/DOOM", "linuxdoom-1.10/m_random.c", "P_Random"),
+)
 
 
 def stratum(size: int) -> int:
@@ -277,7 +291,7 @@ def _sample_csv(sample: Sample) -> str:
     writer.writerow(SAMPLE_COLUMNS)
     for which, rows in zip(SETS, (sample.matched, sample.controls, sample.names), strict=True):
         writer.writerows((r.exe, f"0x{r.start:08X}", r.size, driver.STRATA_NAMES[stratum(r.size)],
-                          which) for r in rows)  # fmt: skip
+                          which, r.unit, r.name) for r in rows)  # fmt: skip
     return buf.getvalue()
 
 

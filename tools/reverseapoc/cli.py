@@ -3295,7 +3295,8 @@ def _add_handoff_command(sub: argparse._SubParsersAction) -> None:
 def _cmd_leakage_sample(args: argparse.Namespace) -> int:
     """Exit 0 written, 2 when an input cannot be read, is uncommitted, or an argument is bad."""
     try:
-        positives = [leakage.parse_positive(text) for text in args.positive]
+        positives = ([leakage.parse_positive(text) for text in args.positive]
+                     or list(leakage.POSITIVES))  # fmt: skip
         sample = leakage.write_probe(REPO_ROOT, args.out, positives)
     except (leakage.LeakageError, LibMatchError, stats.StatsError, StatusError,
             FunctionsError, OSError) as exc:  # fmt: skip
@@ -3320,7 +3321,8 @@ def _add_leakage_command(sub: argparse._SubParsersAction) -> None:
     )
     s.add_argument("--out", type=Path, required=True, metavar="DIR", help="e.g. build/leakage")
     s.add_argument("--positive", action="append", default=[], metavar="REPO:PATH:NAME",
-                   help="a positive control (H4), given three times; none leaves them unpicked")
+                   help="a positive control (H4), given three times; default: the three "
+                   "registered in leakage.POSITIVES")
     s.set_defaults(func=_cmd_leakage_sample)
 
 
