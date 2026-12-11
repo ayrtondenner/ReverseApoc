@@ -12,7 +12,6 @@ INCLUDE_ASM(func_00093BE0);
 INCLUDE_ASM(func_00093C04);
 INCLUDE_ASM(func_00093C0C);
 INCLUDE_ASM(func_00093C70);
-INCLUDE_ASM(func_00095010);
 INCLUDE_ASM(func_00095080);
 INCLUDE_ASM(func_000953B0);
 
@@ -98,5 +97,37 @@ void func_00094F30(int a, int b)
                 }
             }
         }
+    }
+}
+
+extern int D_002A1578;
+extern int D_002A157C;
+extern int D_002A1580[];
+extern int D_002A1670[];
+
+/* Pushes the pair (a, b) into a 60-entry ring unless it is already there. */
+void func_00095010(int a, int b)
+{
+    int i;
+    int k;
+    int miss;
+
+    i = D_002A157C;
+    k = 0;
+    for (;;) {
+        miss = a != D_002A1580[i] || b != D_002A1670[i];
+        if (miss == 0 || k >= D_002A1578) {
+            break;
+        }
+        i++;
+        k++;
+        if (i == 60) {
+            i = 0;
+        }
+    }
+    if (k == D_002A1578) {
+        D_002A1578++;
+        D_002A1580[i] = a;
+        D_002A1670[i] = b;
     }
 }
