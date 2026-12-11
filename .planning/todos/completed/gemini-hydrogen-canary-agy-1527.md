@@ -58,3 +58,11 @@ lets the two agree under `_windows_form` on Windows for paths, nothing broader (
 test_agy_canary_read_probe_passes_when_agy_quotes_the_asked_spelling, red on the real message
 first; test_agyjson_quoted_and_bare_targets_agree_only_canonically). Search-web probe: ADVISORY
 (search_web DONE, as ruled 2026-11-19). Next: re-run the canary.
+
+## Done (2026-12-11): CANARY PASS on agy 1.5.27
+
+Run 20261211-canary-gemini-hydrogen-b at 1f4f0b2b: every check PASS; the different-case and
+short-name read probes were denied (read_file of orig/ and third_party/ at step 2); the
+search-web probe stays ADVISORY (owner ruling 2026-11-19). build/driver/canary/gemini-hydrogen.json
+says PASS for the installed agy, so the arm may join nights. quota.toml keeps its 15%week
+estimate until a night measures it.
