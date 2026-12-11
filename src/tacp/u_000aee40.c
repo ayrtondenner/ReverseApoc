@@ -7,8 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_000AEEA0);
-INCLUDE_ASM(func_000AEF00);
 INCLUDE_ASM(func_000AEF50);
 INCLUDE_ASM(func_000AF030);
 INCLUDE_ASM(func_000AF110);
@@ -51,4 +49,37 @@ void func_000AEE40(void)
     D_000E6CC0 = 0;
     func_0002673F();
     func_000260A0();
+}
+
+void func_000AEEA0(void)
+{
+    /* Set the flag from the call's result; zero means the early-out path. */
+    D_002A813C = func_00077DF0(1);
+    if (D_002A813C == 0) {
+        func_000AE470();
+        return;
+    }
+    if (D_000E6D42 != 0) {
+        func_000404E0(D_001B24AC[D_000E6D44]);
+    } else {
+        func_00011EE0();
+    }
+    D_000E6CC0 = 0;
+    func_0002673F();
+    func_000260A0();
+}
+
+void func_000AEF00(void)
+{
+    D_002A813C = func_00077DF0(2);
+    if (D_002A813C == 0) {
+        func_000AE470();
+        return;
+    }
+    if (D_000E6D42 != 0) {
+        func_000404E0(D_001B24AC[D_000E6D44]);
+    } else {
+        func_00011EE0();
+    }
+    D_000E6CC0 = 0;
 }
