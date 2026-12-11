@@ -14,7 +14,13 @@ INCLUDE_ASM(func_00021180);
 /* 14-byte record of D_00127D90; the first word is 0 when the slot is free. */
 struct unk_000E {
     /* 0x00 */ s16 used;
-    /* 0x02 */ u8 data[0x0C];
+    /* 0x02 */ s16 f_02;
+    /* 0x04 */ s16 f_04;
+    /* 0x06 */ s16 f_06;
+    /* 0x08 */ s16 f_08;
+    /* 0x0A */ s16 f_0A;
+    /* 0x0C */ u8 f_0C;
+    /* 0x0D */ u8 pad_0D;
 }; /* size: 0x0E */
 
 extern struct unk_000E D_00127D90[];
@@ -39,7 +45,26 @@ struct unk_000E *func_00021370(void)
     return p;
 }
 
-INCLUDE_ASM(func_000213A0);
+u8 func_00016EF0(s16 a, s16 b, s16 c);
+
+int func_000213A0(s16 a, s16 b, s16 c, s16 d, int e)
+{
+    struct unk_000E *p;
+
+    p = func_00021370();
+    if (p == 0) {
+        return 0;
+    }
+    p->used = a;
+    p->f_02 = b * 0x18 + 0xC;
+    p->f_04 = c * 0x18 + 0xC;
+    p->f_06 = d * 0x28 + 0x14;
+    p->f_0A = e;
+    p->f_08 = 0;
+    p->f_0C = func_00016EF0(b, c, d);
+    return 1;
+}
+
 /* 8-byte record of D_001B2BB2; the first word is 0 when the slot is free. */
 struct unk_0008 {
     /* 0x00 */ s16 f_00;
