@@ -264,3 +264,17 @@ def test_cli_score_prints_one_line_per_arm(tmp_path, monkeypatch, capsys):
     assert cli.main(["leakage", "score", "--dir", str(probe)]) == 0
     assert "claude-haiku-5-5: contaminated (flags a)" in capsys.readouterr().out
     assert cli.main(["leakage", "score", "--dir", str(tmp_path / "none")]) == 2
+
+
+def test_function_percent_reads_a_real_check_by_its_start():
+    """The 2026-12-11 container run: compile_percent read `.start` and `.percent`, which
+    check.FunctionCheck does not have (its start is `va`, its figure `objdiff_percent`); a
+    function the check did not report scores 0.0."""
+    from reverseapoc import check
+
+    def function(name: str, va: int, percent: float) -> check.FunctionCheck:
+        return check.FunctionCheck(name, va, 16, percent, None, False, 1, va)
+
+    checked = (function("func_00010000", 0x10000, 12.5), function("func_00010010", 0x10010, 87.5))
+    assert leakage_score._function_percent(checked, 0x10010) == 87.5
+    assert leakage_score._function_percent(checked, 0x10020) == 0.0

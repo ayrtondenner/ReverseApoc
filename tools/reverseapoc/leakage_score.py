@@ -305,9 +305,15 @@ def compile_percent(work: Path) -> Callable[[str, str, int], float | None]:
                 unit_file=False, rule_path=check.unit_rule_path(inputs.stem, row.unit))  # fmt: skip
         except (ValueError, OSError):  # CheckError and CompilerError are ValueErrors
             return None
-        return next((f.percent for f in result.functions if f.start == start), 0.0)
+        return _function_percent(result.functions, start)
 
     return percent_of
+
+
+def _function_percent(functions: Sequence[check.FunctionCheck], start: int) -> float:
+    """The objdiff percent check reported for the function at `start` (its `va`); 0.0 when it
+    reported none."""
+    return next((f.objdiff_percent for f in functions if f.va == start), 0.0)
 
 
 def _objdiff(probe: Path) -> dict[tuple[str, str], float | None]:
