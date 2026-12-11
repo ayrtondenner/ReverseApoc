@@ -12,7 +12,6 @@ INCLUDE_ASM(func_00093BE0);
 INCLUDE_ASM(func_00093C04);
 INCLUDE_ASM(func_00093C0C);
 INCLUDE_ASM(func_00093C70);
-INCLUDE_ASM(func_00094EB0);
 INCLUDE_ASM(func_00095010);
 INCLUDE_ASM(func_00095080);
 INCLUDE_ASM(func_000953B0);
@@ -55,6 +54,26 @@ void func_00094E40(int arg)
         if (p->id != -1 && p->field_64 > 0 && p->field_20 == arg &&
             (p->field_24 == D_000E6D64 || D_000E6D66 != 0)) {
             p->field_412 = p->field_26;
+        }
+    }
+}
+
+/* The return value is not established by the listing. */
+void func_00094EB0(int arg)
+{
+    struct unk_049C *p;
+    int u;
+    s16 key;
+
+    for (p = tacrec_table; (char *)p < D_0011B360; p++) {
+        if (p->id != -1 && p->field_64 > 0 && p->field_20 == arg) {
+            key = p->field_24;
+            if (key == D_000E6D64 || D_000E6D66 != 0) {
+                key = p->field_412;
+                u = p->field_26;
+                p->field_26 = key;
+                p->field_412 = u;
+            }
         }
     }
 }
