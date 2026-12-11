@@ -7,7 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_00051D40);
 void func_0008A1E0(void);
 void func_0005EDF0(void);
 void func_00051DA0(void);
@@ -25,6 +24,23 @@ void func_00051D00(void)
 {
     if (D_00183A58 != 0) {
         func_000734F0(D_0018396C[D_00183A42], -1);
+        func_0005EDF0();
+        D_000E12F8 = 1;
+    }
+}
+
+extern short D_00183A56;
+extern short D_00183A40;
+extern short D_00183952[];
+
+/*
+ * Guarded pair of calls: when D_00183A56 is nonzero, pass -1 and the word at
+ * D_00183952[D_00183A40] to func_000734F0, then call func_0005EDF0 and store 1.
+ */
+void func_00051D40(void)
+{
+    if (D_00183A56 != 0) {
+        func_000734F0(-1, D_00183952[D_00183A40]);
         func_0005EDF0();
         D_000E12F8 = 1;
     }
