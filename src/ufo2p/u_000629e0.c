@@ -10,7 +10,6 @@
 INCLUDE_ASM(func_000629E0);
 INCLUDE_ASM(func_00062D00);
 INCLUDE_ASM(func_00062DB0);
-INCLUDE_ASM(func_00062F80);
 INCLUDE_ASM(func_00062FD0);
 INCLUDE_ASM(func_000633D0);
 INCLUDE_ASM(func_00063440);
@@ -34,4 +33,10 @@ void func_00062F00(void)
         func_00062FD0(0);
         D_000E732C = (func_0005CD00(5000) & 0xffff) + 0x1d4c;
     }
+}
+
+void func_00062F80(void)
+{
+    D_000E7328 = func_0005CD00(10000) & 0xffff;
+    D_000E732C = func_0005CD00(10000) & 0xffff;
 }
