@@ -652,6 +652,22 @@ def test_the_cli_hands_each_pack_variant_to_the_drive(monkeypatch):
     assert code == 0 and _one(seen).pack_variants == ("effort-high", "no-lookalikes")
 
 
+def test_no_struct_shapes_reaches_the_session_and_the_environment_digest(tmp_path,
+                                                                        monkeypatch):  # fmt: skip
+    """held-v3's struct-shapes factor: no-struct-shapes flows as no-lookalikes does, from the
+    cli to the drive's options, the STARTED environment and its digest, and the session env."""
+    code, seen = _cli_options(monkeypatch, "--run", "v3", "--pack-variant", "no-struct-shapes")
+    assert code == 0 and _one(seen).pack_variants == ("no-struct-shapes",)
+    rig = Rig(tmp_path)
+    plain = _environment(rig)
+    env = _environment(rig, pack_variants=("no-struct-shapes",))
+    assert env["variants"] == ["no-struct-shapes"] and env["digest"] != plain["digest"]
+    driver.validate_record({**_started_v3(), "environment": env, "controls": CONTROLS})
+    night = Night(tmp_path / "night", sessions=[Sess()], gate_exits=[1])
+    night.run(config={"attempts_per_function": 1, "pack_variants": ("no-struct-shapes",)})
+    assert _one(night.launched).env[attempt.PACK_VARIANT_ENV] == "no-struct-shapes"
+
+
 @pytest.mark.parametrize(("argv", "says"), [
     (["--pack-variant", "no-carry", "--pack-variant", "no-carry"], "given twice"),
     (["--pack-variant", "effort-high", "--pack-variant", "effort-low"], "one effort"),

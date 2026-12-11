@@ -301,7 +301,7 @@ def build_pack(
     callers: Sequence[Neighbour],
     callees: Sequence[Neighbour],
     externs: Sequence[str],
-    struct_shapes: str,
+    struct_shapes: str | None,
     common_h: str | None,
     draft: str | None,
     idioms: str | None,
@@ -325,13 +325,14 @@ def build_pack(
     says so in place: `cut (N items)` when nothing is left, `... N more cut` after the items
     it keeps. PackOverCap (a ContextPackError) when the required sections
     plus the pack's frame (title, preamble, headings, the short header) and the cut marks are
-    over the cap with every optional section (the earlier notes included) cut."""
+    over the cap with every optional section (the earlier notes included) cut. struct_shapes
+    None (pack variant no-struct-shapes, held-v3) leaves that section out, heading and all."""
     required = {
         TITLE_LISTING: _fenced(listing, "asm"),
         TITLE_UNIT: _fenced(unit_text, "c"),
         TITLE_CALLEES: _neighbours(callees),
         TITLE_EXTERNS: _lines([f"- {name}" for name in externs]),
-        TITLE_STRUCTS: struct_shapes,
+        **({} if struct_shapes is None else {TITLE_STRUCTS: struct_shapes}),
         TITLE_COMMON_H: _fenced(common_h, "c"),
         TITLE_IDIOMS: _fenced(idioms, "markdown"),
         TITLE_HINTS: _fenced(hint, "text"),  # the owner's word: never cut
@@ -462,7 +463,7 @@ class _Optional:
             TITLE_NOTES: _notes_body(self.notes, self.texts_cut, self.records_cut),
             TITLE_LOOKALIKES: _kept(lookalikes, len(self.lookalikes), "\n\n"),
         }
-        return tuple(Section(title, bodies[title]) for title in ORDER)
+        return tuple(Section(title, bodies[title]) for title in ORDER if title in bodies)
 
 
 # ---- definition heads, sliced from the original unit text (orchestrator ruling R2-3) ----

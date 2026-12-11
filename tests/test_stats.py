@@ -1960,18 +1960,31 @@ def _held_v2_census(root: Path, tried: set[tuple[str, int]]) -> list[tuple[str, 
     (picker._group_rows: role member with a member item, or role hub; all tiers are signed),
     not a held row of the signed asm list, not on the hand-off board, with no status.csv row
     and no attempt record, under _HELD_V2_BELOW bytes by functions.csv size."""
+    skip = tried | set(_status_rows(root))
+    sizes = reverseapoc.stats.read_sizes(root)
+    return sorted(key for key in _queued(root)
+                  if key not in skip and sizes[key] < _HELD_V2_BELOW)  # fmt: skip
+
+
+def _queued(root: Path) -> list[tuple[str, int]]:
+    """The config/mechanics-members.csv rows the tier queue serves (picker._group_rows: role
+    member with a member item, or role hub), less the held rows of the signed asm list and the
+    hand-off board, in the members file's order."""
     from reverseapoc import driver, mechanics
-    from reverseapoc.status import read_status
 
     mech, rows = mechanics.read_committed(root)
-    skip = mechanics.signed_held(root, mech) | driver.handoff_keys(root) | tried
-    skip |= {(exe, row.start) for exe in ("ufo2p", "tacp")
-             for row in read_status(root / exe / "status.csv")}  # fmt: skip
-    sizes = reverseapoc.stats.read_sizes(root)
+    skip = mechanics.signed_held(root, mech) | driver.handoff_keys(root)
     queued = [row for row in rows if row.role == mechanics.ROLE_HUB
               or (row.role == mechanics.ROLE_MEMBER and row.member_items)]  # fmt: skip
-    return sorted(key for key in ((row.exe, row.address) for row in queued)
-                  if key not in skip and sizes[key] < _HELD_V2_BELOW)  # fmt: skip
+    return [key for key in ((row.exe, row.address) for row in queued) if key not in skip]
+
+
+def _status_rows(root: Path) -> dict[tuple[str, int], str]:
+    """Each config/<exe>/status.csv row's status by (exe, start)."""
+    from reverseapoc.status import read_status
+
+    return {(exe, row.start): row.status for exe in ("ufo2p", "tacp")
+            for row in read_status(root / exe / "status.csv")}  # fmt: skip
 
 
 def _held_v2_at_base(root: Path) -> list[tuple[str, int]]:
@@ -2079,6 +2092,127 @@ def test_held_v2b_is_released():
 
     assert "held-v2b.txt" not in driver.reserved_sets(REPO_ROOT / "config")
     assert not driver.read_picks(HELD_V2B) & driver.reserved_keys(REPO_ROOT / "config")
+
+
+# ---- held-v3 (docs/benchmarks/held-v3-structs-outline-order.md, owner rulings 2026-12-11) ----
+# S: the held-v2b picks the held-v2 pair left unmatched, every one taken; L: never-attempted
+# rows of 256 to 1023 B, a seeded sample sized so each of the two runs costs at most
+# _HELD_V3_RUN_CENTS hundredths of a %week at 1 (S) and 2 (L) hundredths a session.
+
+_HELD_V3_SEED = 20261209
+_HELD_V3_BASE = "HEAD"  # the freeze amendment sets the freeze commit here
+_HELD_V2_RUNS = ("20261127-v2-base", "20261127-v2-lookalike-off")
+_HELD_V3_LARGE = (256, 1024)  # L: functions.csv size, bytes, from and below
+_HELD_V3_RUN_CENTS = 500  # 5.0%week a run, 10% for base and structs-off together
+_HELD_V3_CENTS = (1, 2)  # hundredths of a %week per session, S and L
+
+
+def _held_v3_strata(queued: list[tuple[str, int]], sizes: dict, status: dict,
+                    records: list[dict], v2b: frozenset) -> tuple[list, list]:  # fmt: skip
+    """S and L, each sorted. S: a queued held-v2b row under 256 B, not matched, with no exact
+    record in a held-v2 run and no attempt record of any other run. L: a queued row of
+    _HELD_V3_LARGE size with no status.csv row and no attempt record."""
+    from reverseapoc import driver
+
+    attempts = [r for r in records if r.get("kind") == "attempt"]
+    tried = {(r["exe"], int(r["start"], 16)) for r in attempts}
+    out_of_s = {(r["exe"], int(r["start"], 16)) for r in attempts
+                if r.get("run") not in _HELD_V2_RUNS
+                or r["outcome"] in (driver.MATCHED, driver.HOLD_EXACT)}  # fmt: skip
+    low, high = _HELD_V3_LARGE
+    small = sorted(key for key in queued if key in v2b and sizes[key] < low
+                   and status.get(key) != "matched" and key not in out_of_s)  # fmt: skip
+    large = sorted(key for key in queued if low <= sizes[key] < high
+                   and key not in status and key not in tried)  # fmt: skip
+    return small, large
+
+
+def _held_v3_sample(small: list, large: list) -> list[tuple[str, int]]:
+    """Every S row, then the L sample: random.Random(_HELD_V3_SEED).sample(large, n) with n
+    the most L sessions a run's budget leaves after S's, each part sorted."""
+    import random
+
+    per_s, per_l = _HELD_V3_CENTS
+    n = min(len(large), max(0, _HELD_V3_RUN_CENTS - per_s * len(small)) // per_l)
+    return sorted(small) + sorted(random.Random(_HELD_V3_SEED).sample(sorted(large), n))
+
+
+def _held_v3_budget(small: int, large: int) -> Decimal:
+    """A run's --arm-budget in %week: its sessions' cost rounded up to the next 0.1."""
+    per_s, per_l = _HELD_V3_CENTS
+    return Decimal(-(-(per_s * small + per_l * large) // 10)) / 10
+
+
+def _held_v3_at(root: Path, commit: str) -> tuple[list, list, list]:
+    """S, L and the draw from `commit`'s config, attempt log and held-v2b.txt."""
+    from reverseapoc import driver
+
+    for name in _HELD_V2_CONFIG:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_bytes(_show(commit, f"config/{name}"))
+    (root / "held-v2b.txt").write_bytes(_show(commit, "config/benchmarks/held-v2b.txt"))
+    records = [json.loads(line) for line in
+               _show(commit, "progress/attempts.jsonl").decode("utf-8").splitlines() if line]
+    small, large = _held_v3_strata(_queued(root), reverseapoc.stats.read_sizes(root),
+                                   _status_rows(root), records,
+                                   driver.read_picks(root / "held-v2b.txt"))  # fmt: skip
+    return small, large, _held_v3_sample(small, large)
+
+
+def _v3_attempt(key: tuple[str, int], run: str, outcome: str = "GAVE_UP") -> dict:
+    return {"kind": "attempt", "exe": key[0], "start": f"0x{key[1]:08X}", "run": run,
+            "outcome": outcome}  # fmt: skip
+
+
+def test_held_v3_strata_follow_the_population_rules():
+    from reverseapoc import driver
+
+    s = [("ufo2p", 0x10000 + i) for i in range(6)]
+    big = [("tacp", 0x20000 + i) for i in range(6)]
+    off_queue = ("ufo2p", 0x30000)
+    sizes = {**dict.fromkeys(s, 100), off_queue: 100, big[0]: 255, big[1]: 256, big[2]: 1023,
+             big[3]: 1024, big[4]: 600, big[5]: 600}  # fmt: skip
+    status = {s[1]: "matched", s[2]: "partial", big[4]: "partial"}
+    records = [_v3_attempt(s[2], "20261127-v2-base"),  # a held-v2 failure: still S
+               _v3_attempt(s[3], "20261127-v2-lookalike-off", driver.HOLD_EXACT),
+               _v3_attempt(s[4], "20261212-night"),  # a non-held-v2 record
+               _v3_attempt(big[5], "20261212-night")]  # fmt: skip
+    v2b = frozenset([*s, off_queue, big[0]])
+    small, large = _held_v3_strata([*s, *big], sizes, status, records, v2b)
+    assert small == [big[0], s[0], s[2], s[5]]  # sorted: tacp before ufo2p
+    assert large == [big[1], big[2]]
+
+
+def test_held_v3_sample_takes_every_s_row_and_fills_the_budget_with_l():
+    small = [("ufo2p", 0x10000 + i) for i in range(210)]
+    large = [("tacp", 0x20000 + i) for i in range(300)]
+    drawn = _held_v3_sample(list(reversed(small)), large)
+    n = (500 - 210) // 2
+    assert drawn[:210] == small and len(drawn) == 210 + n == 355
+    import random
+
+    assert drawn[210:] == sorted(random.Random(20261209).sample(large, n))
+    assert _held_v3_budget(210, n) == Decimal("5.0")
+    assert _held_v3_budget(211, 144) == Decimal("5.0")
+    assert _held_v3_budget(3, 1) == Decimal("0.1")
+    assert _held_v3_sample(small, large[:10]) == small + large[:10]  # L smaller than n
+    assert _held_v3_sample(small * 3, large) == sorted(small * 3)  # S alone over the budget
+
+
+def test_held_v3_draw(tmp_path, capsys):
+    """The draw at _HELD_V3_BASE, printed as the picks file's rows with the counts and budget
+    (`uv run --frozen pytest -q -s tests/test_stats.py -k held_v3_draw`); a clone without that
+    commit (a shallow CI checkout) skips."""
+    if reverseapoc.stats.is_shallow(REPO_ROOT):
+        pytest.skip("shallow clone: the base commit may be missing")
+    small, large, drawn = _held_v3_at(tmp_path, _HELD_V3_BASE)
+    n_l = len(drawn) - len(small)
+    assert drawn[:len(small)] == small and set(drawn[len(small):]) <= set(large)
+    assert _held_v3_budget(len(small), n_l) <= Decimal("5.0")
+    with capsys.disabled():
+        print(f"\n# held-v3 draw at {_HELD_V3_BASE}: |S| {len(small)}, |L| {len(large)}, "
+              f"L drawn {n_l}, budget {_held_v3_budget(len(small), n_l):.1f}%week a run")
+        print("\n".join(f"{exe} 0x{start:08X}" for exe, start in drawn))
 
 
 # ---- todo drive-worker-throughput: the driver's steps per attempt (`stats --run`) ----

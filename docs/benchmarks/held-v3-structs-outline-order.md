@@ -1,22 +1,26 @@
-# Pre-registration: struct shapes, the control-flow outline and similarity order on held-v3 (draft of 2026-12-09)
+# Pre-registration: struct shapes and similarity order on held-v3 (draft of 2026-12-09, amended 2026-12-11)
 
-Drafted on 2026-12-09, before any run of held-v3 and before held-v3 exists. It is the
-pre-registration of the held A/B named in three todos:
-`struct-shapes-across-functions`, `structure-first-large-functions` and
-`similarity-first-picking`. It becomes binding when the owner commits it with the rulings of
-"Open before running" settled. Once the first run below has started, this file is not edited. A
-deviation goes into the results section of [model-comparison.md](../model-comparison.md) with its
-reason, and this file stays as it was. Amendments made before the first run are added at the
-end, dated, as in [held-v1b-ablations.md](held-v1b-ablations.md) and
-[held-v2-lookalikes.md](held-v2-lookalikes.md).
+Drafted on 2026-12-09, before any run of held-v3 and before held-v3 exists, and amended in place
+on 2026-12-11 with the owner's rulings (listed at the end). It is the pre-registration of the
+held A/B named in two todos, `struct-shapes-across-functions` and `similarity-first-picking`.
+The third factor of the 2026-12-09 draft, the control-flow outline (todo
+`structure-first-large-functions`), is deferred (see "Deferred: the control-flow outline"). The
+file name keeps the draft's for the links to it.
+
+It becomes binding when the owner commits it with the items of "Open before running" settled.
+Once the first run below has started, this file is not edited. A deviation goes into the
+results section of [model-comparison.md](../model-comparison.md) with its reason, and this file
+stays as it was. Amendments made before the first run are added at the end, dated, as in
+[held-v1b-ablations.md](held-v1b-ablations.md) and [held-v2-lookalikes.md](held-v2-lookalikes.md).
 
 Placeholders, filled in by the amendment that freezes held-v3: `2026MMDD` (the run-id label),
-`<C>` (the run commit), `|S|`, `|L|` and `|A|` (pick counts), `<B_all>` and `<B_L>` (budgets).
+`<C>` (the run commit), `<F>` (the freeze commit), `|S|` and `n_L` (pick counts), `<N>` (= |S| +
+n_L, the `--max-sessions`) and `<B>` (the budget per run).
 
-## Why one document for three features
+## Why one document for two features
 
-The three features are measured by one design: one held set, one base run and two single-factor
-variant runs, with the ordering question answered from the base run alone.
+The two features are measured by one design: one held set, one base run and one single-factor
+variant run, with the ordering question answered from the base run alone.
 
 - **Similarity order needs no run of its own.** In a hold run with `--attempts 1` and
   `--max-sessions` at the pick count, every pick gets one session whatever the order, and its
@@ -27,152 +31,145 @@ variant runs, with the ordering question answered from the base run alone.
   one run that gives every pick its session (score order, the default), with the queue position
   of each pick under both orders taken from dry runs at the run commit. Any full-coverage base
   run serves; this one is the base run below.
-- **Struct shapes and the outline can share the base.** Both are pack sections, switched off one
-  at a time against the same full pack. The outline exists only for rows of 256 B and up
-  (`structure.MIN_SIZE`, tools/reverseapoc/structure.py:29), so its variant runs over the large
-  stratum only; struct shapes apply to every size, so their variant runs over the whole set. The
-  large stratum's base run then serves both factors. Separate pre-registrations would need two
-  base runs over the large stratum, about 5% of the Claude week more (see "Budget"), and would
-  give the ordering analysis no cheaper data.
-- **What sharing costs.** The three tests share a base run, so a fault or drift in that run
-  touches all three. They are treated as one family: the decisions use Holm-adjusted p over the
-  three tests (an owner ruling below; held-v1b decided each factor alone and reported Holm as
-  description).
+- **Struct shapes need the base and one variant run.** The section is switched off against the
+  same full pack. Struct shapes apply to every size, so the variant runs over the whole set.
+- **What sharing costs.** The two tests share a base run, so a fault or drift in that run
+  touches both. They are one family: the decisions use Holm-adjusted p over the two tests (owner
+  ruling 2026-12-11; held-v1b decided each factor alone and reported Holm as description).
 
 ## What is measured
 
-Three single factors. Everything else (arm, skill text, prompts, cflags, image, matched set,
-look-alikes, the check's `shape:` line) is the same in every run.
+Two single factors. Everything else (arm, skill text, prompts, cflags, image, matched set,
+look-alikes, the control-flow outline, the check's `shape:` line) is the same in every run.
 
-| Factor | On (base) | Off | Switch at 450db094 |
+| Factor | On (base) | Off | Switch |
 |---|---|---|---|
-| Struct shapes (todo struct-shapes-across-functions) | the pack's Struct shapes section, from build/structs/<exe>/structs.json | the section says none | **none.** `attempt.PACK_VARIANTS` (tools/reverseapoc/attempt.py:149-153) holds only `no-lookalikes`, `no-carry` and `effort-<level>`; the section is always built (contextpack.py:1301, `structs.section`, structs.py:641). Proposed variant: `no-struct-shapes` (Open item 1) |
-| Control-flow outline (todo structure-first-large-functions) | the pack's Control-flow outline section, for rows of 256 B and up | the section says none | **none.** `_outline` (contextpack.py:1216, called at :1311) has no variant. Proposed variant: `no-outline` (Open item 2) |
-| Similarity order (todo similarity-first-picking) | n/a: measured from the base run | | **exists:** `drive --order score|similarity` (tools/reverseapoc/cli.py:2326, `picker.ORDERS` at picker.py:338-340; refused only with `--session readability` and `--land-held`, cli.py:2219). Used here only in dry runs |
+| Struct shapes (todo struct-shapes-across-functions) | the pack's Struct shapes section, from build/structs/<exe>/structs.json | the pack has no Struct shapes section, heading and all; structs.json is not read | `drive --pack-variant no-struct-shapes` (`attempt.NO_STRUCT_SHAPES`, built 2026-12-11 at fd156543). It reaches the session's `REVERSEAPOC_PACK_VARIANTS`, the pack cache key and the STARTED record's environment and digest as `no-lookalikes` does |
+| Similarity order (todo similarity-first-picking) | n/a: measured from the base run | | **exists:** `drive --order score|similarity` (tools/reverseapoc/cli.py, `picker.ORDERS`; refused only with `--session readability` and `--land-held`). Used here only in dry runs |
 
-- **The outline factor is the pack section only.** The check's `shape:` line (attempt.py:828)
-  and the skill's six-shapes rule at 256 B and up that reads it (measured by the three-shapes A/B,
-  model-comparison.md 2026-11-19) stay in both conditions. Removing the line would change the
-  session's stop rule as well, so the A/B would no longer test one thing. The skill text
-  (SKILL.md line 139) names the outline section in both conditions, as it names the look-alikes
-  section under `no-lookalikes`.
+- **The struct-shapes factor is the pack section only.** The skill text (watcom-decomp SKILL.md,
+  the **Struct shapes** bullet) names the section in both conditions, as it names the look-alikes
+  section under `no-lookalikes`. The headers `reverseapoc structs` writes are not touched.
 - **The order factor, as the owner ruled it (2026-11-28).** Pass order (D-08) stays first; the
   similarity order applies within each pass. The comparison is score order against similarity
   order within each group of the tier queue, by the dry runs' tier and pass.
 
 ## Picks
 
-Two frozen files, both under config/benchmarks/ and both reserved:
-
-- **held-v3.txt**: strata S and L below, listed sorted within each stratum, S first.
-- **held-v3-large.txt**: the L rows of held-v3.txt only, in the same order. The outline-off run
-  reads it, so that run spends no session on rows whose pack has no outline.
+One frozen file, config/benchmarks/held-v3.txt, reserved in config/benchmarks/reserved.txt in
+the commit that adds it: the S rows below, sorted, then the drawn L rows, sorted (by exe, then
+start, as held-v2's).
 
 ### Population
 
 Every row of config/mechanics-members.csv that the tier queue serves (role member with a member
 item, or role hub: `picker._group_rows`, the held-v2 census rule), that is not a held row of the
-signed asm list (`mechanics.signed_held`), not on config/handoff.csv and not matched in
-config/<exe>/status.csv at the freeze commit, and that falls in one of two strata by
-functions.csv size:
+signed asm list (`mechanics.signed_held`) and not on config/handoff.csv at the freeze commit, in
+one of two strata by functions.csv size:
 
 - **S, under 256 B: the held-v2b picks that neither held-v2 run matched.** The held-v2 census
   took every never-attempted queue row under 256 B, so no fresh row under 256 B is left outside
-  held-v2b (count below). After the held-v2 pair and its `--land-held`, the held-v2b rows that
-  are still not matched have had two hold sessions and no other. Their packs are fresh packs:
-  hold records stay out of later packs (D-17), so a pack carries no earlier notes, give-ups or
-  best C for them. A held-v2b row with any non-hold attempt record by the freeze is left out.
-  Rows that failed two sessions are expected to match less often than held-v2's fresh rows (see
-  "Power").
+  held-v2b. After the held-v2 pair and its `--land-held` (2026-12-10), the held-v2b rows that
+  neither run checked exactly have had two hold sessions and no other. Their packs are fresh
+  packs: hold records stay out of later packs (D-17), so a pack carries no earlier notes,
+  give-ups or best C for them. Left out: a row matched in status.csv, a row with an exact record
+  (MATCHED or HOLD_EXACT) in either held-v2 run (`20261127-v2-base`,
+  `20261127-v2-lookalike-off`; this covers the 13 the landing refused), and a row with any
+  attempt record of another run by the freeze. Rows that failed two sessions are expected to
+  match less often than held-v2's fresh rows (see "Power"). Every S row is taken.
 - **L, 256 to 1023 B: never attempted.** No config/<exe>/status.csv row and no attempt record in
   progress/attempts.jsonl at the freeze commit. Rows of 1 KB and up are left out: nothing at
-  1 KB or more has ever matched (model-comparison.md, "The difficulty curve"), and the todo names
-  256-1023 B.
+  1 KB or more has ever matched (model-comparison.md, "The difficulty curve"). L is sampled
+  (owner ruling 2026-12-11).
 
-The rows of 256 B and up that are partial in status.csv (293 at 256-1023 B) are left out. Their
-packs carry earlier work (carry), and held-v1c's partial rows gave 0 exact picks in every
-condition.
+The rows of 256 B and up that are partial in status.csv are left out. Their packs carry earlier
+work (carry), and held-v1c's partial rows gave 0 exact picks in every condition.
 
-**Counts at 450db094 (read-only count of the committed config and attempt log, 2026-12-09; the
-held asm rows not yet subtracted).** Under 256 B: 0 never-attempted queue rows outside held-v2b
-(4 rows at 64-127 B were tried and have no status.csv row; they are not never-attempted and not
-held-v2b, so they are out). held-v2b: 271. At 256-1023 B: 275 never attempted, 11 tried with no
-status.csv row, 293 partial, 24 matched, 1 on the board. At 1 KB and up: 158 never attempted.
-Nights between now and the freeze can only lower L.
+**Counts at 665cc7e1 (the draw helper below, read-only, 2026-12-11).** |S| = 211 (held-v2b's 271
+less the 60 exact in either held-v2 run; no S row had another run's record yet). |L| = 275.
+held-v2.txt and held-v2b.txt left reserved.txt on 2026-12-10 (3137e886), so normal nights can
+now try S and L rows until the freeze: the counts can only fall.
 
 ### Draw
 
-A census of both strata at the freeze commit, no sampling, as held-v2. No seed is needed. If the
-owner rules a sample instead (Open item 9), the draw is held-v1's: one Python
-`random.Random(20261209)` draws `sample(sorted(stratum), n)` from S, then from L, listed in that
-order.
+S is taken whole. L is sampled: one Python `random.Random(20261209)` draws
+`sample(sorted(L), n_L)`, with
 
-No `reverseapoc` command writes a held set: held-v1 and held-v2 were written by a one-off script
-and pinned by tests in tests/test_stats.py (`_held_v1_sample`, `_held_v2_census`). held-v3 follows
-that: a census helper `_held_v3_census(root, tried, v2b, v2_runs)` beside `_held_v2_census`,
-the files written from it at the freeze commit, and tests that
+  n_L = min(|L|, (500 - |S|) // 2)
 
-- reproduce both files from the freeze commit's config, attempt log and held-v2b.txt;
-- check that held-v3-large.txt is exactly the L rows of held-v3.txt, in its order;
-- check that no pick is on the hand-off board, and that both files are in reserved.txt.
+the most L sessions a run's 5.0%week leaves after S's sessions, at the per-session figures of
+"Budget" (1 and 2 hundredths of a %week). At 665cc7e1: n_L = (500 - 211) // 2 = 144, so 355
+picks.
 
-Each file's header states the population, the freeze commit, the per-stratum counts and its use
-(this document), as held-v2.txt's does.
+No `reverseapoc` command writes a held set: held-v1 and held-v2 were written by a one-off
+script and pinned by tests in tests/test_stats.py. held-v3 follows that with helpers beside
+`_held_v2_census`, written and tested on 2026-12-11:
 
-**Freeze timing.** The freeze commit is the same commit that releases held-v2.txt and
-held-v2b.txt from reserved.txt after their `--land-held`, so no normal night can queue an S row
-between the release and the reservation (Open item 12 covers reserving L earlier).
+- `_held_v3_strata(queued, sizes, status, records, v2b)`: S and L by the population rules;
+- `_held_v3_sample(small, large)`: S, then the seeded L sample, each sorted;
+- `_held_v3_budget(|S|, n_L)`: a run's budget, rounded up to the next 0.1;
+- `_held_v3_at(root, commit)`: all three from `commit`'s config (the held-v2 census files),
+  progress/attempts.jsonl and config/benchmarks/held-v2b.txt;
+- `test_held_v3_draw`: the draw at `_HELD_V3_BASE` (now `HEAD`), printed as the file's rows with
+  the counts and the budget.
+
+**The draw, one command, in the main checkout at the freeze commit `<F>`** (no drive running):
+
+```
+uv run --frozen pytest -q -s tests/test_stats.py -k held_v3_draw
+```
+
+Its rows go into held-v3.txt under a header that states the population, `<F>`, the seed, |S|,
+|L|, n_L and its use (this document), as held-v2.txt's does. The same commit adds held-v3.txt to
+reserved.txt, sets `_HELD_V3_BASE` to `<F>`, and adds tests that
+
+- reproduce the file from `<F>` with `_held_v3_at` (skipped in a shallow clone);
+- check that no pick is on the hand-off board and that the file is in reserved.txt.
 
 ### Eligibility and ineligible picks
 
 - **At the freeze:** the population rules above.
 - **Over the pack cap.** A pick whose pack is over `contextpack.PACK_CAP` (24,576 bytes) gets no
-  session (`pack over cap`, or skipped as known over the cap). It stays in the files and is left
-  out of every pair. The base dry run lists these picks before any session; they are named in the
-  results. At 256 B and up this may be most of L: on 2026-11-18, 38 of the first 40 unattempted
-  rows at 256 B and up were over the cap (model-comparison.md, "The 256 B night"). See the
-  outline launch rule below.
+  session (`pack over cap`, or skipped as known over the cap). It stays in the file and is left
+  out of every pair. The base dry run lists these picks before any session; they are named in
+  the results. At 256 B and up this may be most of the L sample: on 2026-11-18, 38 of the first
+  40 unattempted rows at 256 B and up were over the cap (model-comparison.md, "The 256 B
+  night"). Over-cap picks spend nothing, so the runs may spend well under `<B>`.
 - **Matched or on the board before or between runs** (hand work; twins and flags landings refuse
-  a reserved row since the change of todo `reserved-rows-in-landings`, built 2026-12-09 and
-  merged after the held-v2b pair, so this rule is a fallback). The drive then refuses the
-  file. Every run uses copies without those picks, named held-v3b.txt and held-v3b-large.txt,
-  frozen with the same tests and reserved. The dropped picks are named, and the sample is never
-  redrawn. A copy made after a run has started applies to the runs not yet started. The finished
-  runs' records of the dropped picks are left out of every pair.
+  a reserved row since todo `reserved-rows-in-landings`, so this rule is a fallback). The drive
+  then refuses the file. Every run uses a copy without those picks, named held-v3b.txt, frozen
+  with the same tests and reserved. The dropped picks are named, and the sample is never
+  redrawn. A copy made after a run has started applies to the run not yet started. The finished
+  run's records of the dropped picks are left out of every pair.
 
 ## Arm, repeats, budget
 
 - **Arm.** `claude-haiku-5-5` (Claude Code login), 8 workers (its `max_workers`), `--hold`, the
   CLI's default effort, after the Haiku canary passes on the installed CLI.
-- **Repeats.** k = 1: one session per pick and run (`--attempts 1`, `--max-sessions` = the file's
-  pick count).
+- **Repeats.** k = 1: one session per pick and run (`--attempts 1`, `--max-sessions <N>`).
 - **Budget per session.** 0.01%week under 256 B (quota.toml `week_percent`, as held-v2), and
   0.02%week at 256-1023 B: the 256 B night priced a Haiku session at about 0.018%week (1.508% for
   84 sessions, held-v1b-ablations.md amendment of 2026-11-25), rounded up.
-- **Budget per run.** 0.01 x |S| + 0.02 x |L| %week, rounded up to the next 0.1:
-  - base and structs-off: `<B_all>`;
-  - outline-off: `<B_L>` = 0.02 x |L|, rounded up.
-
-  At the 450db094 upper bounds (|S| at most 271, |L| at most 275), `<B_all>` is at most 8.3 and
-  `<B_L>` at most 5.5, so the matrix spends at most 22.1% of the Claude week. With about 230 S
-  rows and 250 L rows it is about 7.3 + 7.3 + 5.0 = 19.6%. Over-cap picks spend nothing.
-  Haiku's session cap from the budget is floor(budget / 0.01%week). That is above the pick count,
-  so `--max-sessions` binds, as in held-v2. The meter at $9.6 a point predicts less than the cap.
+- **Budget per run.** `<B>` = 0.01 x |S| + 0.02 x n_L %week, rounded up to the next 0.1
+  (`_held_v3_budget`); by the n_L rule it is at most 5.0. At 665cc7e1: 2.11 + 2.88 = 4.99, so
+  `<B>` = 5.0, and the two runs spend at most 10.0% of the Claude week (owner ruling 2026-12-11:
+  about 10% in total). Haiku's session cap from the budget is floor(`<B>` / 0.01%week), above
+  the pick count, so `--max-sessions` binds, as in held-v2. The meter at $9.6 a point predicts
+  less than the cap.
 - **When.** On the owner's go, with a Claude bar reading before and after each run. If a run
   would cross the weekly reset, the owner rules whether to start it or wait (Open item 10).
 
 ## Run matrix and order
 
-| Run id | Picks | Variants | Struct shapes | Outline (L rows) |
-|---|---|---|---|---|
-| `2026MMDD-v3-base` | held-v3.txt | none | on | on |
-| `2026MMDD-v3-structs-off` | held-v3.txt | `no-struct-shapes` | off | on |
-| `2026MMDD-v3-outline-off` | held-v3-large.txt | `no-outline` | on | off |
+| Run id | Picks | Variants | Struct shapes |
+|---|---|---|---|
+| `2026MMDD-v3-base` | held-v3.txt | none | on |
+| `2026MMDD-v3-structs-off` | held-v3.txt | `no-struct-shapes` | off |
 
 The ids carry 2026MMDD as a label and keep it if the runs start on another day.
 
-**Order.** Base, then structs-off, then outline-off, back to back from a clean main checkout at
-one commit `<C>`. In between there is:
+**Order.** Base, then structs-off, back to back from a clean main checkout at one commit `<C>`.
+In between there is:
 
 - no other drive;
 - no `--land-held`;
@@ -186,50 +183,39 @@ the struct section itself.
 
 1. `uv run reverseapoc structs UFO2P` and `uv run reverseapoc structs TACP`, then the sha256 of
    both build/structs/<exe>/structs.json files into `structs-sha256.txt`. They are not in the
-   environment digest (`ENVIRONMENT_FILES`, driver.py:9624), so this file is the record that the
-   three runs read the same shapes.
+   environment digest (`driver.ENVIRONMENT_FILES`), so this file is the record that the base run
+   read the shapes it names (Open item 5).
 2. Each drive command below once with `--dry-run` in place of `--hold`, with `--json`, saved as
-   `dry-base.json`, `dry-structs-off.json` and `dry-outline-off.json`. A dry run builds every
-   listed pick's pack under build/driver/<run>/dry-run/ and lists over-cap picks. Each dry run
-   must accept every pick of its file.
+   `dry-base.json` and `dry-structs-off.json`. A dry run builds every listed pick's pack under
+   build/driver/<run>/dry-run/ and lists over-cap picks. Each dry run must accept every pick of
+   the file.
 3. The two order dry runs:
 
    ```
-   uv run reverseapoc drive --dry-run --json --picks config/benchmarks/held-v3.txt --arm claude-haiku-5-5=8 --attempts 1 --max-sessions <|S|+|L|> --order score --run 2026MMDD-v3-order-score
-   uv run reverseapoc drive --dry-run --json --picks config/benchmarks/held-v3.txt --arm claude-haiku-5-5=8 --attempts 1 --max-sessions <|S|+|L|> --order similarity --run 2026MMDD-v3-order-similarity
+   uv run reverseapoc drive --dry-run --json --picks config/benchmarks/held-v3.txt --arm claude-haiku-5-5=8 --attempts 1 --max-sessions <N> --order score --run 2026MMDD-v3-order-score
+   uv run reverseapoc drive --dry-run --json --picks config/benchmarks/held-v3.txt --arm claude-haiku-5-5=8 --attempts 1 --max-sessions <N> --order similarity --run 2026MMDD-v3-order-similarity
    ```
 
    saved as `order-score.json` and `order-similarity.json`. Each pick's document has its tier,
    level and pass, and under similarity its best look-alike ratio.
-4. The analysed lists, written by a script from the dry-run documents and packs alone (pack
-   content, never an outcome), with their counts:
-   - `with-struct-shapes.txt`: the held-v3 picks not over the cap whose base dry-run pack has a
-     Struct shapes section other than `none`, and whose base and structs-off dry-run packs cut
-     the same optional sections;
-   - `with-outline.txt`: the held-v3-large picks not over the cap whose base dry-run pack kept
-     the Control-flow outline, and whose base and outline-off dry-run packs cut the same other
-     optional sections.
-
-   The equal-cuts rule matters because a smaller pack can keep sections that the full pack cut:
-   look-alikes, best C, callers, draft and callee signatures are cut before the outline
-   (contextpack.py:354-358). Without the rule a pair could differ in more than one section.
+4. The analysed list, written by a script from the dry-run documents and packs alone (pack
+   content, never an outcome), with its count: `with-struct-shapes.txt`, the held-v3 picks not
+   over the cap whose base dry-run pack has a Struct shapes section other than `none`, and whose
+   base and structs-off dry-run packs cut the same optional sections. The equal-cuts rule matters
+   because the structs-off pack is smaller and can keep sections the full pack cut (look-alikes,
+   best C, callers, draft, callee signatures, outline: contextpack.py `_Optional.cut`). Without
+   the rule a pair could differ in more than one section.
 
 ### The commands
 
 ```
-uv run reverseapoc drive --hold --picks config/benchmarks/held-v3.txt --arm claude-haiku-5-5=8 --arm-budget claude-haiku-5-5=<B_all>%week --attempts 1 --max-sessions <|S|+|L|> --run 2026MMDD-v3-base
-uv run reverseapoc drive --hold --picks config/benchmarks/held-v3.txt --arm claude-haiku-5-5=8 --arm-budget claude-haiku-5-5=<B_all>%week --attempts 1 --max-sessions <|S|+|L|> --pack-variant no-struct-shapes --run 2026MMDD-v3-structs-off
-uv run reverseapoc drive --hold --picks config/benchmarks/held-v3-large.txt --arm claude-haiku-5-5=8 --arm-budget claude-haiku-5-5=<B_L>%week --attempts 1 --max-sessions <|L|> --pack-variant no-outline --run 2026MMDD-v3-outline-off
+uv run reverseapoc drive --hold --picks config/benchmarks/held-v3.txt --arm claude-haiku-5-5=8 --arm-budget claude-haiku-5-5=<B>%week --attempts 1 --max-sessions <N> --run 2026MMDD-v3-base
+uv run reverseapoc drive --hold --picks config/benchmarks/held-v3.txt --arm claude-haiku-5-5=8 --arm-budget claude-haiku-5-5=<B>%week --attempts 1 --max-sessions <N> --pack-variant no-struct-shapes --run 2026MMDD-v3-structs-off
 ```
 
-`no-struct-shapes` and `no-outline` do not exist yet (Open items 1 and 2). The cli refuses
-`--hold` with `--dry-run`, and a dry run starts no session.
-
-**Outline launch rule (pack-only, fixed in advance).** The outline-off run is launched only if
-`with-outline.txt` holds at least 60 picks. Below that, the outline factor is reported as "not
-testable on this population" and no outline-off session runs. The count depends only on pack
-sizes, never on an outcome. At 60 picks and the expected rate, no OR in the power table below
-reaches 0.05 power.
+At 665cc7e1 these would read `<N>` = 355 and `<B>` = 5.0. The cli refuses `--hold` with
+`--dry-run`, and a dry run starts no session. A night is run with `drive --detach --log` from
+the main session, as every night (docs/model-routing.md).
 
 ### Incomplete runs
 
@@ -265,17 +251,6 @@ comparison").
   - Otherwise no difference is shown. The section stays, recorded as "not shown to help at this
     power".
 
-### Control-flow outline
-
-- **Analysed picks.** `with-outline.txt`, restricted to picks whose two run records have the same
-  `truncated` list once the outline's own entry is set aside. All L picks are description.
-- **Test.** Exact two-sided McNemar, from
-  `uv run reverseapoc stats --compare 2026MMDD-v3-base 2026MMDD-v3-outline-off --json`,
-  restricted to the analysed list (the base run's S picks fall out, as outline-off has no record
-  of them).
-- **Decision.** The same three outcomes, for the outline section. A drop proposal would leave the
-  `shape:` line and the six-shapes rule as they are.
-
 ### Similarity order
 
 - **Analysed picks.** The base run's finished picks that both order dry runs list, not over the
@@ -287,7 +262,9 @@ comparison").
 - **Test.** A permutation test within groups. Under H0 the exact picks of each group are a
   uniformly random subset of that group, of the same size. The two-sided p is the share of
   100,000 permuted label sets with |T*| >= |T|, drawn with `random.Random(20261209)`. It is exact
-  enumeration when a group's subsets number 100,000 or fewer in all.
+  enumeration when a group's subsets number 100,000 or fewer in all. The tool is
+  `reverseapoc.orderperm` (built for the held-v2 replication):
+  `uv run --frozen python -m reverseapoc.orderperm --score build/gate/2026MMDD-v3/order-score.json --similarity build/gate/2026MMDD-v3/order-similarity.json --run 2026MMDD-v3-base`.
 - **Decision (on the Holm p):**
   - p < 0.05 with T > 0: the result goes to the owner as a proposal to make `--order similarity`
     the default of normal nights (within each pass, the 2026-11-28 ruling).
@@ -303,19 +280,20 @@ comparison").
 
 ### Family
 
-The three tests share the base run and the set, so they are one family. Each decision uses the
-Holm-adjusted p over the three raw p-values, at alpha = 0.05. If the outline factor is not
-testable (launch rule), the family has two tests. The raw p-values are reported as well.
-`stats --compare` prints a Holm p only over the runs it is given, so the family adjustment is
-computed by hand and shown.
+The two tests share the base run and the set, so they are one family (owner ruling 2026-12-11).
+Each decision uses the Holm-adjusted p over the two raw p-values, at alpha = 0.05. The raw
+p-values are reported as well. `stats --compare` prints a Holm p only over the runs it is given,
+so the family adjustment is computed by hand and shown. The held-v2 order replication (p =
+0.0384, [held-v2-order-replication.md](held-v2-order-replication.md)) is a separate result and
+is not in this family.
 
 ### Description only
 
 These decide nothing:
 
 - exact counts with Wilson 95% intervals per run and stratum;
-- best percent per pick, with an exact sign test on the paired best percents of each factor's
-  analysed picks;
+- best percent per pick, with an exact sign test on the paired best percents of the struct
+  shapes' analysed picks;
 - tokens and cost per session (`stats --run`), pack bytes per condition;
 - the over-cap and cut-section counts, and the meter readings.
 
@@ -339,114 +317,122 @@ so at least 6 are needed.
 
 Expected rates:
 
+- **S (held-v2b rows that failed two sessions).** Under the Beta model with concentration 1, two
+  failures leave a mean of about m/3. held-v2's base run read 52 of 271 (19.2%), so about 6.4%.
 - **L (fresh rows, 256-1023 B).** The match rate at 256-1023 B, all arms together, was 0.4 to 1%
   on the nights of 2026-11-13 and -14 (difficulty curve). Fresh rows may do somewhat better, so
-  m is about 1 to 2%.
-- **S (held-v2b rows that failed two sessions).** Under the Beta model with concentration 1, two
-  failures leave a mean of about m/3. With held-v2's expected 12%, that is about 4%. held-v2's
-  actual rate, once read, updates this before the runs. It changes the stated power only, never a
-  test or a rule.
+  m is about 1 to 2%. Many L picks are likely over the cap and give no pair.
 
 What follows:
 
-- **Outline.** At most 275 L picks, fewer after the cap, at 1 to 2%: power at OR 3 is at most
-  about 0.1. A null is the expected outcome unless the effect is very large.
 - **Struct shapes.** The analysed share is not known before the dry run. With about half of the
-  roughly 480 picks touching a shape, at a mixed rate near 3%, power at OR 3 is about 0.2.
-- **Order.** Power depends on how strongly the look-alike ratio tracks a match, which no record
-  measures yet. With an expected 10 to 15 exact picks in the base run, only a strong shift would
-  show.
+  211 S picks and few L picks touching a shape, near 120 to 150 analysed picks at about 5%,
+  power at OR 3 is about 0.2.
+- **Order.** Power depends on how strongly the look-alike ratio tracks a match. The held-v2
+  replication found T = +3.50, p = 0.0384 on 52 exact picks; here about 14 exact picks are
+  expected (211 x 6.4% plus a few L), so only a shift at least as strong would show.
 
-These are weak tests, like held-v2's, and "no difference shown" is the likely result for all
-three. The decision rules cover it. Raising the power needs a stronger arm or more picks, not a
-different test (Open items 7 and 8).
+These are weak tests, like held-v2's, and "no difference shown" is the likely result for both.
+The decision rules cover it. Raising the power needs a stronger arm or more picks, not a
+different test.
 
 ## Reporting
 
 One dated section in [model-comparison.md](../model-comparison.md) above "Adding the next
 comparison", in the form of "Held context ablations on held-v1c". It gives:
 
-- per factor, the paired table and the decision; the ordering statistic, its p and the decision;
+- the struct shapes' paired table and decision; the ordering statistic, its p and the decision;
 - the raw and Holm p-values;
 - each run's id, head, environment digest, controls, sessions, exact, parked and over-cap picks,
   and wall time;
-- `structs-sha256.txt`, the analysed counts, the dropped and unfinished picks;
+- `structs-sha256.txt`, the analysed count, the dropped and unfinished picks;
 - every run that doesn't count, and the meter readings.
 
-The stats, dry-run documents and analysed lists go under `build/gate/2026MMDD-v3/`. The
-struct-shapes, structure-first and similarity-first todos each get a status line pointing to the
-section. The paper facts pack follows (memory: paper tracks tooling).
+The stats, dry-run documents and analysed list go under `build/gate/2026MMDD-v3/`. The
+struct-shapes and similarity-first todos each get a status line pointing to the section; the
+structure-first todo gets one pointing to "Deferred" here. The paper facts pack follows (memory:
+paper tracks tooling).
 
 ## After the runs
 
 `drive --land-held '2026MMDD-v3-*'` lands the exact picks, once each, from the cheapest attempt.
-Then one commit removes held-v3.txt and held-v3-large.txt (and any held-v3b copies) from
-config/benchmarks/reserved.txt. If the outline-off run was not launched, the release follows the
-two runs that were.
+Then one commit removes held-v3.txt (and any held-v3b copy) from config/benchmarks/reserved.txt.
+
+## Deferred: the control-flow outline
+
+The 2026-12-09 draft also tested the pack's Control-flow outline section (rows of 256 B and up,
+`structure.MIN_SIZE`) with a `no-outline` variant over a large-only file, held-v3-large.txt, in a
+third run, `2026MMDD-v3-outline-off`. The owner dropped that arm on 2026-12-11, to revisit later
+on a stronger model. The reason: with Haiku at 1 to 2% on 256-1023 B rows, and most of those
+packs over the cap, its power at OR 3 was about 0.1 or less, for up to 5.5%week. So:
+
+- no `no-outline` variant is built;
+- there is no held-v3-large.txt, no outline-off run, no `with-outline.txt`, no outline launch
+  rule and no outline test in the family;
+- L stays in held-v3.txt, sampled, for the struct-shapes factor and the ordering analysis; the
+  outline section stays on in both runs.
+
+A later pre-registration on a stronger arm (the draft's option: Sonnet 5.5 at about 0.02%week a
+session on small rows, likely more at 256 B) takes the outline up, with its own population.
 
 ## Open before running
 
 Each item needs an owner ruling or tooling before the freeze amendment, unless it says
-otherwise.
+otherwise. Status as of 2026-12-11.
 
-1. **Switch for struct shapes: missing.** Build a `no-struct-shapes` pack variant:
-   - add it to `attempt.PACK_VARIANTS` (attempt.py:149-153);
-   - honour it in `contextpack.gather` (contextpack.py:1301), so the section body says it is
-     off, as `no-lookalikes` does;
-   - test that a drive with no variant keeps its pack and digest, as held-context-ablations did.
+1. **Switch for struct shapes.** Settled: `no-struct-shapes` built (fd156543), test first: the
+   pack omits the section, heading and all, and nothing else changes; a drive with no variant
+   keeps its pack and digest. The draft's "the section body says it is off" was replaced by
+   leaving the section out (owner ruling 2026-12-11).
+2. **Switch for the outline.** Deferred with the outline arm; not built.
+3. **The variant names.** Settled: `no-struct-shapes`.
+4. **Analysed-list and permutation scripts.** The permutation tool exists
+   (`reverseapoc.orderperm`, used once for the held-v2 replication). **Open:** the script that
+   writes `with-struct-shapes.txt` from the dry-run packs is to be written and reviewed before
+   the base run, as held-v2's with-lookalike list was.
+5. **structs.json in the environment.** **Open.** The struct shapes are a pack input outside the
+   environment digest (`driver.ENVIRONMENT_FILES`). Either add their hashes to the STARTED
+   record, or accept the hand-made `structs-sha256.txt` (item 1 of "Before the base run"); the
+   design above uses the latter unless the owner rules otherwise.
+6. **`--order` is not recorded in a run's STARTED record.** Not blocking: only dry runs use
+   `--order similarity` here. It does block any later real-night comparison of orders.
+7. **Power and arm.** Settled: the outline arm is dropped (owner ruling 2026-12-11).
+8. **Best percent as an endpoint.** Settled with item 7: it was asked for the outline factor.
+   Best percent stays description, as in every held A/B so far.
+9. **Census or sample, and the budget envelope.** Settled: S whole, L sampled with seed
+   20261209, sized so the two runs spend about 10% of the Claude week (owner ruling 2026-12-11;
+   "Draw", "Budget").
+10. **Runs across a weekly reset.** **Open.** Is a gap between the two runs acceptable, with
+    nothing run or committed in between, if a run would cross the reset? Each run is at most
+    5.0%week, so both fit in one week if started early enough.
+11. **Holm as the decision family.** Settled: one Holm family over struct shapes and similarity
+    order (owner ruling 2026-12-11).
+12. **Reserving L before held-v2 ends.** Moot: held-v2 and held-v2b were released on 2026-12-10
+    (3137e886). Until the freeze, normal nights can try S and L rows; the population rules drop
+    them, so the counts only fall. The sooner the freeze, the larger the set.
+13. **Landings on reserved rows.** Settled: todo `reserved-rows-in-landings` is completed and on
+    main (`driver.reserved_reasons`; `flags approve` and `twins` refuse a reserved row).
+14. **Alternatives.** Moot: (a) a no-struct-shapes arm on held-v2b needed to run before held-v2's
+    `--land-held`, which happened on 2026-12-10; (b) the ordering replication on
+    `20261127-v2-base` was registered and run ([held-v2-order-replication.md](held-v2-order-replication.md)).
 
-   The only switch today is deleting or moving build/structs/<exe>/structs.json (the section then
-   says no file was built, structs.py:649). That state is not in the STARTED record or the
-   environment digest. Not recommended; it needs an owner ruling if used.
-2. **Switch for the outline: missing.** Build a `no-outline` pack variant on `_outline`
-   (contextpack.py:1216, :1311), leaving the check's `shape:` line and the skill as they are.
-   Same tests.
-3. **The variant names.** `no-struct-shapes` and `no-outline` are proposals; the commands above
-   change if the built names differ.
-4. **Analysed-list and permutation scripts.** Both are to be written and reviewed before the
-   base run, as held-v2's with-lookalike list was. Their inputs are the dry-run documents and
-   packs.
-5. **structs.json in the environment.** The struct shapes are a pack input outside the
-   environment digest (driver.py:9624, :9673). Either add their hashes to the STARTED record, or
-   accept the hand-made `structs-sha256.txt` (item 1 of "Before the base run").
-6. **`--order` is not recorded in a run's STARTED record** (driver.py:9673). This does not block
-   this design, since only dry runs use `--order similarity`. It does block any later real-night
-   comparison of orders.
-7. **Power and arm.** The outline arm has power of about 0.1 at OR 3 with Haiku. The choices:
-   - run it as a cheap, likely-null test;
-   - drop it (saves `<B_L>`, up to 5.5%week);
-   - move the L stratum to a stronger arm, as its own pre-registration. Sonnet 5.5 is about
-     0.02%week a session on smaller rows, likely more at 256 B. Opus 5.5 is about 0.08%week a
-     session, about 44%week for two L runs, which is out of reach.
-8. **Best percent as an endpoint.** Should the paired sign test on best percent decide anything
-   for the outline factor? It is description here, as in every held A/B so far. Promoting it
-   must be ruled before the base run.
-9. **Census or sample, and the budget envelope.** The census matrix costs up to 22.1%week (about
-   19.6 expected), against the 10% Haiku envelope the owner set for held-v1b's week. Options:
-   - structs-off over S only (saves about 5%week, loses the L struct picks);
-   - a sampled L (seed 20261209);
-   - splitting the runs across a weekly reset (item 10).
-10. **Runs across a weekly reset.** Is a gap between runs acceptable, with nothing run or
-    committed in between, if a run would cross the reset?
-11. **Holm as the decision family.** This differs from held-v1b, where each factor decided alone
-    and Holm was description.
-12. **Reserving L before held-v2 ends.** Normal nights at 256 B and up (such as the Terra 256 B
-    runs) use up L rows until it is frozen. A reserved.txt commit between the two held-v2 runs
-    falls outside held-v2's rule, which names only src/ and status.csv. Is it allowed there?
-    Otherwise the freeze waits for held-v2's release.
-13. **Landings on reserved rows.** Settled by tooling: `flags approve` and `twins` refuse a
-    landing that would match a reserved row, naming the set (todo `reserved-rows-in-landings`,
-    built 2026-12-09 on a branch that merges after the held-v2b pair). Confirm it is on main
-    before held-v3 is frozen.
-14. **Alternatives the owner may prefer, each with a cost.**
-    - (a) A no-struct-shapes run as a third arm on held-v2b, before held-v2's `--land-held`. It
-      pairs with `20261127-v2-base` on fresh rows at about 12%, roughly 0.5 power, for about
-      2.8%week. Against it:
-      - it would be registered after that base run started;
-      - the base run's struct section state is unknown (was structs.json built on the machine?
-        Its packs show it);
-      - it pairs runs from different days and heads;
-      - it delays held-v2's landing, a deviation from held-v2-lookalikes.md.
-    - (b) The ordering analysis above, applied as a replication to `20261127-v2-base` (271 fresh
-      picks, no extra session). This is sound only if it is committed before anyone reads that
-      run's per-pick outcomes.
+## Owner rulings 2026-12-11
+
+On the open items of the 2026-12-09 draft:
+
+1. **Struct shapes switch (items 1, 3).** Build the `no-struct-shapes` pack variant. Built test
+   first on 2026-12-11 (fd156543); with it the pack leaves the Struct shapes section out
+   entirely.
+2. **Outline arm (items 2, 7, 8).** Dropped for now, to revisit later on a stronger model: no
+   `no-outline` variant, no held-v3-large.txt, no outline-off run (see "Deferred").
+3. **Census or sample (item 9).** Sample instead of census, sized to about 10% of the Claude week
+   in total for the two remaining runs (base and structs-off), at this document's per-session
+   figures (0.01%week under 256 B, 0.02%week at 256-1023 B). Applied as S whole and L sampled
+   with `random.Random(20261209)`, n_L = min(|L|, (500 - |S|) // 2), so each run's budget is at
+   most 5.0%week: at 665cc7e1, 211 S + 144 L = 355 picks, 5.0%week a run, 10.0% in all.
+4. **Family (item 11).** One Holm family over the factors that remain: struct shapes and
+   similarity order.
+
+For the other items this amendment follows the draft where it states a recommendation (item 1's
+switch over moving structs.json; item 6 not blocking). Items 4 (analysed-list script), 5
+(structs.json hashes) and 10 (weekly reset) remain open.

@@ -95,6 +95,19 @@ def test_pack_has_every_section_in_order():
     assert pack.to_json()["pack_bytes"] == pack.pack_bytes
 
 
+def test_a_pack_without_struct_shapes_leaves_the_section_out():
+    """Pack variant no-struct-shapes (held-v3): struct_shapes None packs no Struct shapes
+    section at all, and every other section and the frame are as in the full pack."""
+    full = build_pack(**_inputs())
+    pack = build_pack(**_inputs(struct_shapes=None))
+    without = tuple(title for title in ORDER if title != "Struct shapes")
+    assert tuple(section.title for section in pack.sections) == without
+    assert _headings(pack.text) == list(without)
+    assert pack.sections == tuple(s for s in full.sections if s.title != "Struct shapes")
+    assert pack.text == full.text.replace("## Struct shapes\n\nnone\n\n", "")
+    assert pack.truncated == ()
+
+
 def test_write_pack_stays_under_build_driver(tmp_path: Path):
     pack = build_pack(**_inputs())
     root = tmp_path / "repo"

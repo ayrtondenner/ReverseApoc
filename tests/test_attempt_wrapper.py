@@ -3712,6 +3712,22 @@ def test_context_no_lookalikes_leaves_the_lookalikes_out(tree: attempt.Roots, mo
     assert "made-up earlier note" in text[1] and len(loads) == 1  # UFO2P.EXE only
 
 
+def test_context_no_struct_shapes_leaves_the_section_out(tree: attempt.Roots, monkeypatch,
+                                                        capsys, loads):  # fmt: skip
+    """no-struct-shapes (held-v3): the pack has no Struct shapes section, and nothing else
+    changes; the variant is in the cache key, so the stored full pack is a miss."""
+    attempt_dir = _claim_b_view(tree, monkeypatch)
+    _struct_shapes(attempt_dir, monkeypatch)
+    first = _attempt(capsys, "context")
+    assert first[0] == 0, first[2]
+    assert "\n## Struct shapes\n" in first[1] and "### shape_made_up" in first[1]
+    monkeypatch.setenv(attempt.PACK_VARIANT_ENV, attempt.NO_STRUCT_SHAPES)
+    after = _attempt(capsys, "context")
+    assert after[0] == 0 and len(loads) == 2, after[2]
+    head, rest = first[1].split("\n## Struct shapes\n", 1)
+    assert after[1] == head + "\n## " + rest.split("\n## ", 1)[1]
+
+
 def test_view_context_and_asm_ledger_an_intent_before_each_write(tree: attempt.Roots,
                                                                   monkeypatch, capsys):  # fmt: skip
     """Owner ruling 2026-12-08 (todo wrapper-temp-files-other, run 20261208-terra-nm): before
