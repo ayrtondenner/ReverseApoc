@@ -28,3 +28,37 @@ co-author.
 
 **Done when.** All 13 are matched with `ninja verify` SHA-1 identical, or each one left is named
 here with why.
+
+## Status (2026-12-11): 12 of 13 landed by hand, func_000827B0 needs a flags rule
+
+Each unit took the session's function body unchanged under the committed declarations, then
+lint and `gate EXE/UNIT --attempts START=1` in the container (every matched function of the
+unit still OK, splice SHA-1s unchanged). Then `ninja verify` and `gate --all` passed with UFO2P
+e7488bf3 and TACP 48ef0096.
+
+- ecd29661 tacp u_000a6100: func_000A62C0, 000A6300, 000A6340, 000A6380, 000A63C0, 000A6400,
+  000A6440, 000A6480. The unit keeps `extern short D_000E4D6E;` (func_000A61D0 reads it), so
+  the sessions' `*(short *)D_000E4D6E = N` became `D_000E4D6E = N`.
+- 388c85bd tacp u_000aee40: func_000AEEA0, func_000AEF00 under the committed prototypes
+  (`func_000404E0(int)`, as func_000AEE40 uses; the sessions' versions differed in `extern`,
+  parameter names and in one case a `short` parameter).
+- 805b0c59 ufo2p u_00051d00: func_00051D40 (the prototypes differed only in parameter names).
+- 5821fc28 ufo2p u_000629e0: func_00062F80 (the prototypes differed only in `extern`).
+- **Not landed: ufo2p func_000827B0 (u_00081a60).** The declarations are not the cause: the
+  committed `signed char` and the session's `unsigned char` produce the same store. The session
+  was exact only because func_00082780 was still an INCLUDE_ASM stub in its view. With both
+  functions defined, the unit's rule `wcc386@10.6 -4r -s -fpi` cross-jumps the shared tail
+  (`xor edx,edx; mov [D_000F5ABC],edx; call ...; ret`). The function defined second becomes
+  12 B and jumps into the first, whichever order the two are in (26.15% for 827B0, or 20% for
+  82780 when the order is swapped). A sweep with both defined
+  (`check --sweep func_000827B0` on a scratch copy) is exact only under `-ot` and `-oneatx`,
+  at 10.5, 10.6 and 11.0. A scratch check of the unit under `wcc386@10.6 -4r -oneatx -s -fpi`
+  has func_00082780 and func_000827B0 both OK and the splice OK. So it needs a unit rule,
+  which only goes through `flags` (owner approval); no C change can reach it under the current
+  rule. The exact C is in build/driver/20261127-v2-base/ufo2p/func_000827B0/attempt-1/
+  checks/0001.c (also exact in 20261127-v2-lookalike-off attempt 1).
+
+Not written: no landing record went into progress/attempts.jsonl for the 12 hand landings.
+The driver writes those records and no tool writes one for a hand landing. The commits carry
+the attempts' model (Claude Haiku 5.5) as first co-author plus `Matched-By: reverseapoc
+drive`, as a flags landing of driver-written C does.
