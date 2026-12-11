@@ -61,6 +61,14 @@ class RunResult:
     stopped: str | None  # None: every prompt of every arm has an answer or a transient failure
 
 
+# 2026-12-11, the first Haiku call: --safe-mode alone still loaded the user's plugins and three
+# built-in ones, which init_problems refuses. No user settings (--setting-sources project, the
+# temp cwd has none) and the built-ins off, as config/driver/claude-settings.json does.
+SETTINGS = json.dumps({"enabledPlugins": {"agents-md@builtin": False, "telemetry@builtin": False,
+                                          "plugin-authoring@builtin": False},
+                       "autoMemoryEnabled": False, "disableClaudeAiConnectors": True})  # fmt: skip
+
+
 def build_argv(prompt: str, *, claude: str, model: str) -> list[str]:
     """One turn of `model` with no tools and no customizations; the prompt follows -p."""
     return [
@@ -70,6 +78,8 @@ def build_argv(prompt: str, *, claude: str, model: str) -> list[str]:
         "--model", model,
         "--tools", "",
         "--safe-mode",
+        "--setting-sources", "project",
+        "--settings", SETTINGS,
         "--strict-mcp-config",
         "--no-session-persistence",
         "--system-prompt", SYSTEM_PROMPT,

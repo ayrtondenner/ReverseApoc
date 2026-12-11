@@ -71,7 +71,15 @@ def test_argv_is_one_turn_with_no_tools_no_customizations_and_a_fixed_system_pro
     assert pairs["--system-prompt"] == leakage_run.SYSTEM_PROMPT
     assert pairs["--output-format"] == "stream-json"
     assert {"--safe-mode", "--strict-mcp-config", "--no-session-persistence"} <= set(argv)
-    assert not {"--settings", "--append-system-prompt-file", "--allowedTools"} & set(argv)
+    assert not {"--append-system-prompt-file", "--allowedTools"} & set(argv)
+    # 2026-12-11, the first Haiku call: --safe-mode left the user's plugins and three built-in
+    # ones in the init, which the runner refuses. No user settings, and the built-ins off as
+    # config/driver/claude-settings.json turns them off; no hook, no other key.
+    assert pairs["--setting-sources"] == "project"
+    settings = json.loads(pairs["--settings"])
+    assert settings["enabledPlugins"] == {"agents-md@builtin": False, "telemetry@builtin": False,
+                                          "plugin-authoring@builtin": False}  # fmt: skip
+    assert "hooks" not in settings and settings["disableClaudeAiConnectors"] is True
 
 
 def test_meta_reads_the_template_set_exe_and_start_from_the_file_name():
