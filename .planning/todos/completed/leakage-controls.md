@@ -27,3 +27,12 @@ Sampler and prompt writer built (owner ruling: build it now, run it later): `rev
 ## Status (2026-12-11)
 
 Built, not run (owner ruling 2026-12-11: the probe may use up to 15% of the Claude weekly bar). Positive controls picked: `leakage.POSITIVES` = Q_rsqrt (id-Software/Quake-III-Arena code/game/q_math.c), R_PointToAngle and P_Random (id-Software/DOOM linuxdoom-1.10/r_main.c, m_random.c); `leakage sample` uses them by default, and sample.csv gains unit and name. Runner: `reverseapoc leakage run --dir DIR --arm NAME... --max-usd USD` (tools/reverseapoc/leakage_run.py, tests/test_leakage_run.py), Claude-login arms only, one tool-less `claude -p --safe-mode` turn per prompt from an empty cwd outside the checkout, fail closed on init, limit, stop and budget. Scorer: `leakage objdiff` (container) and `leakage score` (tools/reverseapoc/leakage_score.py, tests/test_leakage_score.py). Pre-registration, a draft pending the owner's go: docs/benchmarks/leakage-probe.md (arms Haiku, Sonnet, Opus, Fable; ceiling $41.46 = 4.32%week and 4.95%fableweek, expected 1.34%week; hard stop --max-usd 144 = 15%week). Left: the owner's go (and rulings on Sonnet and on the Fable bar's share), the run, the Results section and the paper's threats paragraph; the non-Claude arms still need a drive session kind (2.7).
+
+## Done (2026-12-11): the probe ran, every Claude arm clean
+
+Owner ruling 2026-12-11 (up to 15% of the week). Haiku ran first as the canary, then Sonnet,
+Opus and Fable: 412 answers, $4.51, all four arms clean with H4 holding (2 to 3 of 3 positive
+controls recalled; 0 of 30 matched functions reproduced at W>=90 against 0 of 30 controls).
+Results, reference hashes and deviations: docs/research/leakage-controls.md "Results
+(2026-12-11)"; the paper paragraph's [result] is filled in. Non-Claude arms remain out of scope
+(they need the drive session kind of 2.7).

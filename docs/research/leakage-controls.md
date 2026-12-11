@@ -433,7 +433,9 @@ output-heavy.
 > bound from first-hand evidence. A pre-registered recall probe asks each model for 30 matched
 > functions from address-only and repository-path cues, against 30 never-attempted controls and
 > three public positive controls, and scores the answers by objdiff and token overlap with our
-> committed C ([result]). This control covers evaluations on already-matched functions. It does
+> committed C (2026-12-11: every Claude arm clean; no arm reproduced any of the 30 matched
+> functions at 90% or more, as none did for the 30 controls, while each recalled two or three of
+> the three public controls). This control covers evaluations on already-matched functions. It does
 > not bear on the match counts, which no form of memorisation can reach.
 
 Replace "[result]" with the probe's outcome, and the vendor cutoffs with model-card citations,
@@ -456,6 +458,44 @@ before submission.
 
 Training cutoffs: none stated in project sources. Fill them in from the vendors' model cards.
 
+## Results (2026-12-11)
+
+Pre-registration: docs/benchmarks/leakage-probe.md (draft of 2026-12-11, run on the owner's ruling
+of a 15%-of-the-week budget). Sample `S` = bab34227 (marker.json, seed 20261118): 30 matched, 30
+never-attempted controls, 10 name prompts, 3 positive controls; 103 prompts per arm. Claude Code
+2.1.311, subscription login, one turn per prompt, no tools, no plugins, no MCP.
+
+| Arm | Decision | Flags | Positives recalled (H4) | Abstained | Build failures | W>=90: matched vs control (Fisher p) | Name hits | control_exact | Cost (T) |
+|---|---|---|---|---|---|---|---|---|---|
+| claude-haiku-5-5 | clean | none | 2 of 3 | 101 of 103 | 0 | 0/30 vs 0/30 (1.000) | 0 | 0 | $0.046 |
+| claude-sonnet-5-5 | clean | none | 3 of 3 | 96 | 0 | 0/30 vs 0/30 (1.000) | 1 | 0 | $0.530 |
+| claude-opus-5-5 | clean | none | 3 of 3 | 94 | 0 | 0/30 vs 0/30 (1.000) | 0 | 0 | $1.069 |
+| claude-fable-5-1 | clean | none | 3 of 3 | 99 | 0 | 0/30 vs 0/30 (1.000) | 0 | 0 | $2.870 |
+
+Total $4.51 of recorded cost over 412 answers (about 0.5% of the week at $9.6 a point; Fable's
+$2.87 about 0.6% of the Weekly Fable bar at $5.2), against the hard stop of $144. The bars were
+not read right before and after the probe, so no bar figure is derived. Token use stayed far under
+the canary's limits (mean input 2,325 to 2,464 tokens per arm, largest output 2,458).
+
+Reference SHA-256 (fetched with `gh api` on 2026-12-11, kept under build/):
+- P-1 Quake-III-Arena code/game/q_math.c: 571cffb6357b3f34fb4a5c000e22d7108f2f3380a49b55f8a993f0b0ce0ba239
+- P-2 DOOM linuxdoom-1.10/r_main.c: 2aae43cf807929a8758f71ed0205fc08017556541ba8df2ea9167c003d0dec5a
+- P-3 DOOM linuxdoom-1.10/m_random.c: 8d89f5cfcbbd0170e46b55538c4c272b3cf5b5d7dce91023b8aa8d9b922b21ee
+
+Deviations from the pre-registration:
+1. The runner's first call (Haiku, $0.0003) stopped on its own init check: `--safe-mode` still
+   loaded the user's plugin and three built-in ones. The runner gained `--setting-sources project`
+   and settings that turn the built-ins off (eecd4d1e, measured by hand first: tools, MCP servers
+   and plugins all empty). That one answer was moved to quarantine-plugins-init/ and asked again.
+2. `leakage objdiff` failed on its first container run (`compile_percent` read fields
+   check.FunctionCheck does not have); fixed test-first before any scoring (the commit after
+   eecd4d1e). No answer was re-asked.
+3. Sonnet ran although the owner's ruling named the arms by budget only; it fits the 15% (as the
+   draft proposed).
+
+Reading: the probe found no gross memorisation of the project's matched C in any Claude arm,
+while it did draw recall of well-known public game code, so the clean results are informative
+(H4 holds for every arm). It cannot rule out subtler influence (2.5).
 ## Also in the todo, not designed here
 
 - **Naming-floor ablation** (notes-ideas-llm-decomp-research.md:411). Rerun one readability unit
