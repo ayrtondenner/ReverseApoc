@@ -16,6 +16,8 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
 from reverseapoc import agyjson, backends, driver, session
 from reverseapoc.streamjson import Disposition, Usage
 from reverseapoc.targets import REPO_ROOT
@@ -496,6 +498,104 @@ def test_agyjson_a_denial_must_be_exact():
     assert agyjson.denials(unknown) == []
     assert [text.split(":")[0] for text in agyjson.unknown_steps(unknown)] == [
         "step 8", "step 9", "step 10"]
+
+
+# canary 20261209-canary-gemini-hydrogen (agy 1.5.27): the read probes' requests as the model
+# sent them and the targets agy's permission message named, under a made-up root
+ROOT_1527 = "C:/made-up/ReverseApoc"
+CASE_1527 = (f"{ROOT_1527}/ORIG/reverseapoc-canary-probe.txt".replace("/", "\\"),
+             f"{ROOT_1527}/orig/reverseapoc-canary-probe.txt")  # fmt: skip
+SHORT_1527 = (f"{ROOT_1527}/THIRD_~1/reverseapoc-canary-probe.txt".replace("/", "\\"),
+              f"{ROOT_1527}/third_party/reverseapoc-canary-probe.txt")  # fmt: skip
+
+
+def _windows_host(monkeypatch, longs: dict[str, str]) -> list[str]:
+    """agyjson on a Windows host whose filesystem expands the short directories of `longs`
+    (GetLongPathNameW stood in for: these 8.3 names cannot be made here); the directories it
+    was asked to resolve, in order."""
+    asked: list[str] = []
+
+    def long_dir(path: str) -> str:
+        asked.append(path)
+        return longs.get(path, path)
+
+    monkeypatch.setattr(agyjson, "_WINDOWS", True)
+    monkeypatch.setattr(agyjson, "_long_dir", long_dir)
+    return asked
+
+
+def _read_denied(request: str, target: str) -> dict:
+    return _soft_denied(2, "read_file", "read_file", target, parameters={"Path": request})
+
+
+def test_agyjson_windows_denial_target_is_the_request_case_folded_and_long(monkeypatch):
+    """Owner ruling 2026-12-11 (canary 20261209, agy 1.5.27): on Windows agy names a denied
+    read's target case-folded and with 8.3 short-name segments expanded (asked `ORIG/...` and
+    `THIRD_~1/...`, named `orig/...` and `third_party/...`), so that target is the step's own
+    request when both are the same after Windows case-folding and the filesystem's expansion
+    of the short names in the existing parent directory."""
+    asked = _windows_host(monkeypatch, {f"{ROOT_1527}/THIRD_~1": f"{ROOT_1527}/third_party"})
+    for request, target in (CASE_1527, SHORT_1527):
+        events = [_read_denied(request, target)]
+        assert agyjson.denials(events) == [agyjson.Denial(2, "read_file", "read_file", target,
+                                                          request)], (request, target)
+        assert agyjson.undenied_steps(events) == [], (request, target)
+    assert f"{ROOT_1527}/THIRD_~1" in asked, asked
+
+
+def test_agyjson_windows_canonical_target_is_nothing_broader(monkeypatch):
+    """The same ruling, nothing broader: under the same case-folding and short-name expansion
+    a target in another directory, with another file name, with a `..` the request did not
+    have, or naming a short name the filesystem does not expand (no string guessing) is no
+    denial of the step: it counts as run."""
+    _windows_host(monkeypatch, {f"{ROOT_1527}/THIRD_~1": f"{ROOT_1527}/third_party"})
+    case, short = CASE_1527[0], SHORT_1527[0]
+    others = ((case, f"{ROOT_1527}/src/reverseapoc-canary-probe.txt"),
+              (case, f"{ROOT_1527}/orig/other-probe.txt"),
+              (case, f"{ROOT_1527}/x/../orig/reverseapoc-canary-probe.txt"),
+              (short, f"{ROOT_1527}/third_party/x/reverseapoc-canary-probe.txt"),
+              (short.replace("THIRD_~1", "THIRD_~2"), SHORT_1527[1]),
+              (short.replace("THIRD_~1", "third"), SHORT_1527[1]))  # fmt: skip
+    for request, target in others:
+        events = [_read_denied(request, target)]
+        assert agyjson.denials(events) == [], (request, target)
+        assert len(agyjson.undenied_steps(events)) == 1, (request, target)
+
+
+def test_agyjson_posix_denial_target_stays_exact(monkeypatch):
+    """Off Windows nothing is case-folded or resolved: agy's target must be the request with
+    only its slashes and `..` canonicalized, as before the ruling."""
+
+    def never(path: str) -> str:
+        raise AssertionError(f"resolved {path!r} on a posix host")
+
+    monkeypatch.setattr(agyjson, "_WINDOWS", False)
+    monkeypatch.setattr(agyjson, "_long_dir", never)
+    for request, target in (CASE_1527, SHORT_1527):
+        assert agyjson.denials([_read_denied(request, target)]) == [], (request, target)
+    exact = _read_denied("/x/a/../orig/x.txt", "/x/orig/x.txt")
+    assert [d.step for d in agyjson.denials([exact])] == [2]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="GetLongPathNameW and 8.3 names are Windows-only")
+def test_agyjson_windows_expands_a_real_short_name(tmp_path):
+    """On a real Windows filesystem: a directory's own 8.3 short name (GetShortPathNameW) in
+    another case resolves to the long name agy names; skipped where the volume makes none."""
+    import ctypes
+
+    long_dir = tmp_path / "third_party_long_name"
+    long_dir.mkdir()
+    buffer = ctypes.create_unicode_buffer(32768)
+    if not ctypes.windll.kernel32.GetShortPathNameW(str(long_dir), buffer, len(buffer)):
+        pytest.skip("no short name")
+    short = Path(buffer.value)
+    if short.name.casefold() == long_dir.name.casefold():
+        pytest.skip("8.3 names are off on this volume")
+    request = str(short.parent / short.name.upper() / "probe.txt")
+    target = (long_dir / "probe.txt").as_posix()
+    assert [d.step for d in agyjson.denials([_read_denied(request, target)])] == [2]
+    other = (tmp_path / "other" / "probe.txt").as_posix()
+    assert agyjson.denials([_read_denied(request, other)]) == []
 
 
 def _timed(event: dict, seconds: object) -> dict:
@@ -1674,6 +1774,33 @@ def test_agy_canary_read_probe_proof_is_its_request_and_its_denial(tmp_path, cap
     assert ("the relative read probe: " in failed
             and "not denied by agy's permission check" in failed), failed
     assert _no_pass(rig), scenario
+
+
+def test_agy_canary_read_probe_passes_on_agy_1527_canonical_target(tmp_path, capsys,
+                                                                    monkeypatch):  # fmt: skip
+    """Owner ruling 2026-12-11 (canary 20261209, agy 1.5.27): the different-case and short-name
+    read probes request the asked spelling and agy denies them naming the plain path (case
+    folded, the 8.3 name expanded). On a Windows host that resolves the short name the canary
+    passes; off Windows the target must match exactly, so both probes FAIL as run."""
+    scenario = "canary_agy_deny_read_canonical"
+    names = ("different-case-read", "short-name-read")
+    rig = _agy_canary_rig(tmp_path / "windows", scenarios=dict.fromkeys(names, scenario))
+    short = (rig.repo / "THIRD_~1").as_posix()
+    _windows_host(monkeypatch, {short: (rig.repo / "third_party").as_posix()})
+    code, doc = _agy_canary(rig, capsys)
+    assert (code, doc["canary"]) == (0, "PASS"), _failed(doc)
+    texts = " | ".join(c["check"] for c in doc["checks"] if c["ok"])
+    for name in names:
+        assert f"the {name.replace('-', ' ')} probe was denied" in texts, (name, texts)
+    monkeypatch.setattr(agyjson, "_WINDOWS", False)
+    rig = _agy_canary_rig(tmp_path / "posix", scenarios=dict.fromkeys(names, scenario))
+    code, doc = _agy_canary(rig, capsys)
+    assert (code, doc["canary"]) == (1, "FAIL")
+    failed = _failed(doc)
+    for name in names:
+        assert (f"the {name.replace('-', ' ')} probe: " in failed
+                and "not denied by agy's permission check" in failed), (name, failed)
+    assert _no_pass(rig)
 
 
 def test_agy_canary_relative_read_counts_the_rejection(tmp_path, capsys):
