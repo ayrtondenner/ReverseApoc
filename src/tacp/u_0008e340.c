@@ -7,13 +7,17 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_0008E3A0);
 INCLUDE_ASM(func_0008E420);
 
 struct unk_049C {
     /* 0x000 */ u8 pad_000[0x26];
     /* 0x026 */ s16 unk_026;
-    /* 0x028 */ u8 pad_028[0x474];
+    /* 0x028 */ u8 pad_028[0x444];
+    /* 0x46C */ u8 unk_46c;
+    /* 0x46D */ u8 pad_46d[0x8];
+    /* 0x475 */ u8 unk_475;
+    /* 0x476 */ u8 unk_476;
+    /* 0x477 */ u8 pad_477[0x25];
 }; /* size: 0x49C */
 
 extern struct unk_049C tacrec_table[];
@@ -39,4 +43,32 @@ int func_0008E340(struct unk_049C *arg0, int arg1)
         } while (rec < D_0011B360);
     }
     return 1;
+}
+
+extern int D_000E6C24;
+void func_0008E420(struct unk_049C *rec);
+
+void func_0008E3A0(void)
+{
+    struct unk_049C *p;
+
+    p = tacrec_table;
+    if (p < D_0011B360) {
+        do {
+            if (p->unk_476 > 0) {
+                if ((s32)p->unk_476 > D_000E6C24) {
+                    p->unk_476 -= (u8)D_000E6C24;
+                } else {
+                    p->unk_476 = 0;
+                    if (p->unk_475 == 1) {
+                        p->unk_475 = 0;
+                        if (p->unk_46c == 0) {
+                            func_0008E420(p);
+                        }
+                    }
+                }
+            }
+            p++;
+        } while (p < D_0011B360);
+    }
 }
