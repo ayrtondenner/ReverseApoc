@@ -53,14 +53,125 @@ void func_000A61D0(void)
     }
 }
 INCLUDE_ASM(func_000A6250);
-INCLUDE_ASM(func_000A62C0);
-INCLUDE_ASM(func_000A6300);
-INCLUDE_ASM(func_000A6340);
-INCLUDE_ASM(func_000A6380);
-INCLUDE_ASM(func_000A63C0);
-INCLUDE_ASM(func_000A6400);
-INCLUDE_ASM(func_000A6440);
-INCLUDE_ASM(func_000A6480);
+
+/* void: EAX holds a callee's result at ret, and no caller of this row is read here. */
+void func_000A62C0(void)
+{
+    D_000E4D6E = 0;
+    func_0003D0B0();
+    if (*(int *)D_001EBDDC != 0) {
+        *(int *)D_001EBDDC = -1;
+    }
+    func_000A73D0();
+    func_000A72F0();
+    *(short *)D_000E6CC0 = 1;
+}
+
+/* void: the final store is of ebx, which holds the constant 1 across the last call. */
+void func_000A6300(void)
+{
+    short v;
+
+    D_000E4D6E = 1;
+    func_0003D0B0();
+    if (*(int *)D_001EBDDC != 0) {
+        *(int *)D_001EBDDC = -1;
+    }
+    func_000A73D0();
+    v = 1;
+    func_000A72F0();
+    *(short *)D_000E6CC0 = v;
+}
+
+/* void: EAX and EDX are not read here; the callees' results are not used. */
+void func_000A6340(void)
+{
+    short v;
+
+    D_000E4D6E = 2;
+    func_0003D0B0();
+    if (*(int *)D_001EBDDC != 0) {
+        *(int *)D_001EBDDC = -1;
+    }
+    func_000A73D0();
+    v = 1;
+    func_000A72F0();
+    *(short *)D_000E6CC0 = v;
+}
+
+/* void: EAX at ret is the result of func_000A72F0, which no caller here reads. */
+void func_000A6380(void)
+{
+    D_000E4D6E = 3;
+    func_0003D0B0();
+    if (*(int *)D_001EBDDC != 0) {
+        *(int *)D_001EBDDC = -1;
+    }
+    func_000A73D0();
+    func_000A72F0();
+    *(short *)D_000E6CC0 = 1;
+}
+
+/* void: EAX is not read at ret; the callers of this row are not read. */
+void func_000A63C0(void)
+{
+    s16 v;
+
+    D_000E4D6E = 4;
+    func_0003D0B0();
+    if (*(int *)D_001EBDDC != 0) {
+        *(int *)D_001EBDDC = -1;
+    }
+    func_000A73D0();
+    v = 1;
+    func_000A72F0();
+    *(short *)D_000E6CC0 = v;
+}
+
+/* void: EAX holds the last callee's result at ret; no caller reads it in this unit. */
+void func_000A6400(void)
+{
+    D_000E4D6E = 5;
+    func_0003D0B0();
+    if (*(int *)D_001EBDDC != 0) {
+        *(int *)D_001EBDDC = -1;
+    }
+    func_000A73D0();
+    func_000A72F0();
+    *(short *)D_000E6CC0 = 1;
+}
+
+void func_000A6440(void)
+{
+    short v;
+
+    D_000E4D6E = 6;
+    func_0003D0B0();
+    if (*(int *)D_001EBDDC != 0) {
+        *(int *)D_001EBDDC = -1;
+    }
+    func_000A73D0();
+    v = 1;
+    func_000A72F0();
+    *(short *)D_000E6CC0 = v;
+}
+
+/* void: EAX is not read at ret; the constant 1 lives in EBX across the call to func_000A72F0. */
+void func_000A6480(void)
+{
+    short one;
+
+    D_000E4D6E = 7;
+    func_0003D0B0();
+    if (*(int *)D_001EBDDC != 0) {
+        *(int *)D_001EBDDC = -1;
+    }
+    func_000A73D0();
+    one = 1;
+    func_000A72F0();
+    *(short *)D_000E6CC0 = one;
+}
+
 INCLUDE_ASM(func_000A64C0);
 extern char D_000E6CCC[];
 extern char D_001EC594[];
