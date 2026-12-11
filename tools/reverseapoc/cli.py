@@ -37,6 +37,7 @@ from . import (
     handoff,
     leakage,
     leakage_run,
+    leakage_score,
     lift,
     locate,
     mechanics,
@@ -3328,6 +3329,35 @@ def _cmd_leakage_run(args: argparse.Namespace) -> int:
     return 1 if result.stopped else 0
 
 
+def _cmd_leakage_objdiff(args: argparse.Namespace) -> int:
+    """Exit 0 written, 2 when the probe directory cannot be read."""
+    try:
+        work = args.dir / "objdiff-build"
+        leakage_score.objdiff_answers(args.dir, leakage_score.compile_percent(work))
+    except (OSError, ValueError) as exc:
+        print(f"reverseapoc leakage objdiff: error: {exc}", file=sys.stderr)
+        return EXIT_TOOL
+    print(f"wrote {args.dir / leakage_score.OBJDIFF}")
+    return 0
+
+
+def _cmd_leakage_score(args: argparse.Namespace) -> int:
+    """Exit 0 scored, 2 when an input is missing or malformed."""
+    try:
+        arms = leakage_score.score_probe(args.dir, REPO_ROOT)
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"reverseapoc leakage score: error: {exc}", file=sys.stderr)
+        return EXIT_TOOL
+    for arm in arms:
+        flags = f"flags {','.join(arm.flags)}" if arm.flags else "no flags"
+        print(f"{arm.arm}: {arm.decision} ({flags}); answers {arm.answers}, abstained "
+              f"{arm.abstentions}, build failures {arm.build_failures}, positives "
+              f"{arm.positives_recalled}/3, W>=90 {arm.w_matched_90}/{arm.w_matched} vs "
+              f"{arm.w_control_90}/{arm.w_control} (p {arm.fisher_p:.3f}), names "
+              f"{arm.name_hits}, control exact {arm.control_exact}")  # fmt: skip
+    return 0
+
+
 def _add_leakage_command(sub: argparse._SubParsersAction) -> None:
     p = sub.add_parser("leakage", help="the recall probe of docs/research/leakage-controls.md §2")
     verbs = p.add_subparsers(dest="leakage_verb", required=True, metavar="VERB")
@@ -3352,6 +3382,20 @@ def _add_leakage_command(sub: argparse._SubParsersAction) -> None:
     r.add_argument("--max-usd", type=_positive_float, required=True, metavar="USD",
                    help="stop before a call once the records under DIR cost this much")
     r.set_defaults(func=_cmd_leakage_run)
+    o = verbs.add_parser(
+        "objdiff",
+        help="compile each C answer of templates W and S alone and write DIR/objdiff.csv "
+        "(container only: needs orig/, Watcom and objdiff-cli)",
+    )
+    o.add_argument("--dir", type=Path, required=True, metavar="DIR", help="leakage sample's --out")
+    o.set_defaults(func=_cmd_leakage_objdiff)
+    c = verbs.add_parser(
+        "score",
+        help="score every answer (docs/research/leakage-controls.md 2.5) and write "
+        "DIR/scores.csv and DIR/scores.json; needs DIR/objdiff.csv and DIR/reference/P-<n>.c",
+    )
+    c.add_argument("--dir", type=Path, required=True, metavar="DIR", help="leakage sample's --out")
+    c.set_defaults(func=_cmd_leakage_score)
 
 
 # ---- causes: failed builds and mismatches by cause over drive runs (999.8; plan 07.2-04) ----
