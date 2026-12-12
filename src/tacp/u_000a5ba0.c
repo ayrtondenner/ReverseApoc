@@ -11,13 +11,13 @@
 extern char D_002A18EC[];
 extern char D_002A186C[];
 
-int func_000A5BA0(int r_eax)
+int key_is_held(int r_eax)
 {
     *(signed char *)((D_002A18EC + r_eax)) = 0;
     return (*(unsigned char *)((D_002A186C + r_eax))) & 255;
 }
 
-int func_000A5BC0(int r_eax)
+int key_take_released(int r_eax)
 {
     int v;
     signed char z;

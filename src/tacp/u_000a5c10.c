@@ -23,7 +23,7 @@ void func_000A6000(void);
 
 extern char D_000E3660[];
 int func_000A5CD0(int);
-int func_000A5BA0(int);
+int key_is_held(int);
 int func_00021180(void);
 extern char D_000E6CC0[];
 extern char D_00284CEE[];
@@ -54,7 +54,7 @@ void func_000A6000(void)
     int r_eax;
 
     r_eax = func_000A5CD0((int)D_000E3660);
-    r_eax = func_000A5BA0((signed char)r_eax);
+    r_eax = key_is_held((signed char)r_eax);
     if (r_eax != 0) goto LA603D;
     r_eax = func_00021180();
     if (r_eax == 0) goto LA602A;

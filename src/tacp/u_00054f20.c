@@ -18,12 +18,12 @@ INCLUDE_ASM(func_00056A10);
 INCLUDE_ASM(func_00056BB0);
 INCLUDE_ASM(func_00056D20);
 
-int func_00011500(void);
+int clock_read_ticks(void);
 
 extern int D_0028DF70;
 
 /*
- * func_00055080: calls func_00011500 and stores its result in D_0028DF70. Neither name is
+ * func_00055080: calls clock_read_ticks and stores its result in D_0028DF70. Neither name is
  * known yet.
  *
  * Declared void because the body only stores: wcc386 gives the same 11 bytes for
@@ -33,5 +33,5 @@ extern int D_0028DF70;
  */
 void func_00055080(void)
 {
-    D_0028DF70 = func_00011500();
+    D_0028DF70 = clock_read_ticks();
 }

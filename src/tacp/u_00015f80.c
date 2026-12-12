@@ -30,7 +30,7 @@ extern short D_001B25A4, D_001B25A6;
 extern int D_0027AD18;
 extern char D_000E0DC0[], D_000E0DC4[], D_000E0DCC[], D_000E0DD4[];
 signed char func_000A5CD0(char *);
-int func_000A5BA0(int);
+int key_is_held(int);
 
 int func_00015FC0(void)
 {
@@ -56,10 +56,10 @@ int func_00015FC0(void)
         }
     }
     if (!direction) {
-        if (func_000A5BA0(func_000A5CD0(D_000E0DC0))) a = 1;
-        if (func_000A5BA0(func_000A5CD0(D_000E0DC4))) b = 1;
-        if (func_000A5BA0(func_000A5CD0(D_000E0DCC))) c = 1;
-        if (func_000A5BA0(func_000A5CD0(D_000E0DD4))) d = 1;
+        if (key_is_held(func_000A5CD0(D_000E0DC0))) a = 1;
+        if (key_is_held(func_000A5CD0(D_000E0DC4))) b = 1;
+        if (key_is_held(func_000A5CD0(D_000E0DCC))) c = 1;
+        if (key_is_held(func_000A5CD0(D_000E0DD4))) d = 1;
         if (a && b) { a = 0; b = 0; }
         if (c && d) { c = 0; d = 0; }
         if (a) {

@@ -36,8 +36,8 @@ extern short D_001B25BC;
 extern short D_001B25BE;
 extern unsigned short D_001B25B4;
 
-int func_00011500(void);
-int func_0003A120(struct unk_0032 *p, int x, int y, int pressed);
+int clock_read_ticks(void);
+int hotspot_update(struct unk_0032 *p, int x, int y, int pressed);
 
 struct unk_0032 *func_0003A050(int a, volatile int b, int c, int d, int e, int f, signed char g, int h, int i)
 {
@@ -70,9 +70,9 @@ struct unk_0032 *func_0003A050(int a, volatile int b, int c, int d, int e, int f
         result->g = g;
         result->x = D_001B25BC;
         result->y = D_001B25BE;
-        result->v2a = func_00011500();
+        result->v2a = clock_read_ticks();
         result->i = i;
-        result->r = func_0003A120(result, D_001B25BC, D_001B25BE, D_001B25B4);
+        result->r = hotspot_update(result, D_001B25BC, D_001B25BE, D_001B25B4);
         result->e = ee;
         result->f = f;
         if (ee == 0 && f == 0) {

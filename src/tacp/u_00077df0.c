@@ -9,7 +9,7 @@
 
 INCLUDE_ASM(func_00077DF0);
 INCLUDE_ASM(func_00077F60);
-extern unsigned char D_001B25C0;
+extern unsigned char mouse_left_pressed;
 extern volatile short D_001B25A4, D_001B25A6;
 extern int D_00293020, D_00293024;
 extern unsigned char D_002FF12E[];
@@ -20,7 +20,7 @@ void func_000780C0(void)
 {
     int index;
 
-    if (D_001B25C0 && D_001B25A4 >= 0x26 && D_001B25A4 < 0x224 &&
+    if (mouse_left_pressed && D_001B25A4 >= 0x26 && D_001B25A4 < 0x224 &&
         D_001B25A6 >= 0x5f && D_001B25A6 < 0x19f) {
         index = (D_001B25A6 - 0x5f) / 32;
         if (D_00293024 == 0 || D_002FF12E[index] != 0)

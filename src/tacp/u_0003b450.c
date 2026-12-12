@@ -20,7 +20,7 @@ struct unk_002E {
 extern struct unk_002E D_002B6EDC[];
 extern struct unk_002E D_002B6F66[];
 extern s32 D_002CCA94;
-u32 func_00011500(void);
+u32 clock_read_ticks(void);
 void func_0003B710(struct unk_002E *p);
 
 void func_0003B450(void)
@@ -29,7 +29,7 @@ void func_0003B450(void)
     u32 t;
     struct unk_002E *p;
 
-    c = func_00011500();
+    c = clock_read_ticks();
     p = D_002B6EDC;
     t = c;
     if (p >= D_002B6F66) {
