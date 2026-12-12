@@ -375,7 +375,7 @@ def test_callee_prototype_offsets_survive_comments_trigraphs_and_crlf():
         # R2-3 names this file: its comment block before the definition holds braces and
         # backticks, and code_text's offsets do not map onto it
         ("tacp/u_00054f20.c", "func_00055080", "void func_00055080(void)",
-         "\n{\n    D_0028DF70 = func_00011500();\n}"),
+         "\n{\n    D_0028DF70 = clock_read_ticks();\n}"),
         ("ufo2p/u_000a34f0.c", "func_000A3980", "int func_000A3980(void)", None),
     ],
 )  # fmt: skip
