@@ -140,5 +140,21 @@ pack for large rows (a larger cap for 256 B+ rows, or carrying the earlier best 
 optional sections). That is a tooling change and an owner ruling; the natural next spike re-runs
 these same picks with the best C kept, on Sol and Terra, to measure the cap's effect alone.
 
-Plan cost: Codex Plus readings for the two Codex runs are the owner's (S); the records carry
-tokens only (`cost_source: estimate`, `cost_usd` 0 on the plan).
+Plan cost (owner readings, S, 2026-12-15): Codex Plus went from 0% to 90% of the 5-hour window
+and 0% to 14% of the week over the two Codex runs (30 sessions: about 3% of the window and 0.47%
+of the week a session, Sol and Terra together). Copilot Pro went from 365.9 to 481.8 of 1,500
+credits over 015b: about 116 credits for 1 recorded session and the 3 that stop-all killed. The
+records carry tokens only (`cost_source: estimate`, `cost_usd` 0 on the plan).
+
+Owner rulings after these results (2026-12-15): keep the earlier best C in the pack for rows of
+256 B and up (with a 32,768-byte cap for them, best C cut last), widen the Copilot audit to an
+attempt-wrapper command piped to `head -N` only, and re-run the spike on the same picks.
+Landed as 2d4802ca (pack) and 1234cad6 (audit); 5a3f5806 fixed the MCP pin test a39c83af broke.
+
+## Re-run (round 2, the pack change alone)
+
+Same 16 picks, same arms and settings, new run ids: 015d Sol (20261215-s015r-sol), 015e Terra
+(20261215-s015r-terra), 015f Copilot Sonnet (20261215-s015r-sonnet). The only change against
+round 1 is the pack: a 32,768-byte cap and the earlier best C cut last for rows of 256 B and up.
+Note: every round-1 attempt is now in the picks' records too, so round 2 also carries one more
+attempt record and give-up per pick than round 1 did.
