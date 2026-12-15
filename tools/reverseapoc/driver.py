@@ -1915,9 +1915,12 @@ def copilot_command_strays(commands: Sequence[str], *, attempt_dir: Path | None 
     reverseapoc attempt <form>` (_command_stray: an exact form, no forbidden part); any other
     command, the uv spelling of the wrapper included, ran past Copilot's one shell rule. Owner
     ruling 2026-12-03: the exact read-only shapes of `_copilot_read_only` are known too, a path
-    read only inside `attempt_dir` or of one of the session's announced `spills`."""
+    read only inside `attempt_dir` or of one of the session's announced `spills`. Owner ruling
+    2026-12-15: a whole command that is `_copilot_head_cut` is known too."""
     out = []
     for command in commands:
+        if _copilot_head_cut(command):
+            continue
         why = next((w for part in command.split(";")
                     if (w := _copilot_part_stray(part.strip(), attempt_dir, spills))),
                    None)  # fmt: skip
@@ -1941,6 +1944,21 @@ _COPILOT_PATH_READ = re.compile(rf"(?:Test-Path|Get-Content(?: -Raw)?) {_QUOTED_
 # output, and a Get-Content read of an announced spill may be cut to its first or last lines.
 _COPILOT_DISCARD = re.compile(r"(?: 2>\$null)?(?: \| Out-Null)?\Z")
 _COPILOT_SPILL_CUT = re.compile(r"(Get-Content.*) \| Select-Object -(?:First|Last) [0-9]{1,6}")
+
+
+# Owner ruling 2026-12-15 (spike 015b, run 20261215-s015-sonnet): one exact wrapper form, as the
+# whole command, may be cut by ` | head -N`.
+_COPILOT_HEAD_CUT = re.compile(rf"{re.escape(COPILOT_WRAPPER)} (\S|\S.*\S)"
+                               r" \| head -[1-9][0-9]{0,5}")  # fmt: skip
+
+
+def _copilot_head_cut(command: str) -> bool:
+    """`command` is exactly `<wrapper> <form> | head -N`, single-spaced, `<form>` passing the
+    exact check unchanged (no help, discard or `;` chain beside the cut)."""
+    cut = _COPILOT_HEAD_CUT.fullmatch(command)
+    if cut is None:
+        return False
+    return _command_stray(" ".join((*hooks.ATTEMPT_PREFIX, cut.group(1)))) is None
 
 
 def _copilot_spill_cut(part: str, spills: Container[str]) -> bool:

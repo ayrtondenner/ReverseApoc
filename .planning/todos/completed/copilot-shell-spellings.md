@@ -102,3 +102,15 @@ ENDED queue exhausted at 17:16:32 (the lane ran out of rows; 82 over the pack ca
 UFO2P 215, TACP 226 landed, SHA-1s unchanged. Credits from the usage files: 179.44 over 55 (3.26 a
 session, all complete). quota.toml was re-measured to 3.9 the same day (e099ebb4); with this night
 the three nights give 297.23 credits over 85 sessions (3.50).
+
+## Owner ruling 2026-12-15 (spike 015b): one exact wrapper form cut by ` | head -N`
+
+Run 20261215-s015-sonnet (Copilot Claude Sonnet 5.5) stopped on a guardrail: Sonnet ran
+`reverseapoc-attempt diff | head -60` (verbatim in the session's events; PowerShell has no `head`,
+so the call failed with CommandNotFound). The owner widened the Copilot audit only, by exact
+shape. Built test-first (test_copilot_audit_passes_one_wrapper_form_cut_by_head): a whole command
+that is exactly `reverseapoc-attempt <form> | head -N`, single-spaced, N a positive decimal of up to
+6 digits with no leading zero, `<form>` passing the exact wrapper check unchanged, is known. No
+other pipe target, `head` flag or file, second pipe, redirect, discard suffix, help form, `;`
+chain, or `head` before the wrapper. test_the_head_cut_stays_copilot_only pins the Claude hooks'
+Bash rule and the Codex audit (agy's commands use it too) as refusing the same command.

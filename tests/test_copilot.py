@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from reverseapoc import backends, copilotjson, driver, session, streamjson
+from reverseapoc import backends, copilotjson, driver, hooks, session, streamjson
 from reverseapoc.streamjson import Disposition
 from reverseapoc.targets import REPO_ROOT
 from test_drive import Rig, _keyed
@@ -885,6 +885,54 @@ def test_copilot_audit_passes_the_wrapper_chain_that_reads_its_own_spill(tmp_pat
                                              spills={SPILL}), command  # fmt: skip
     cut = f'Get-Content -Raw "{SPILL}" | Select-Object -First 1'
     assert driver.copilot_command_strays([cut], attempt_dir=attempt)  # not announced: unknown
+
+
+HEAD_CUT = "reverseapoc-attempt diff | head -60"  # run 20261215-s015-sonnet's events, verbatim
+
+
+def test_copilot_audit_passes_one_wrapper_form_cut_by_head(tmp_path):
+    """Owner ruling 2026-12-15 (spike 015b, run 20261215-s015-sonnet stopped on Sonnet's
+    `reverseapoc-attempt diff | head -60`): a whole command that is exactly one exact wrapper
+    form followed by ` | head -N` (N a positive decimal) is known. Nothing broader: no other
+    pipe target, `head` flag or file, second pipe, redirect, `;` chain, discard suffix, or
+    `head` before the wrapper; the wrapper part must pass the exact check unchanged."""
+    attempt = tmp_path / "attempt-1"
+    attempt.mkdir()
+    wrapper = session.COPILOT_WRAPPER
+    ok = (HEAD_CUT, f"{wrapper} context | head -1", f"{wrapper} asm | head -200")
+    for command in ok:
+        assert driver.copilot_command_strays([command], attempt_dir=attempt,
+                                             spills={SPILL}) == [], command  # fmt: skip
+    bad = (f"{wrapper} nope | head -60", "Get-Date | head -60", "whoami | head -60",
+           f"{wrapper} diff | head", f"{wrapper} diff | head -n 60", f"{wrapper} diff | head -0",
+           f"{wrapper} diff | head -060", f"{wrapper} diff | head 60", f"{wrapper} diff | head -$n",
+           f"{wrapper} diff | head -60 x", f"{wrapper} diff | tail -60",
+           f"{wrapper} diff | head -60 | cat", f"{wrapper} diff | head -60 > f",
+           f"{wrapper} diff | head -60 2>$null", f"{wrapper} diff 2>$null | head -60",
+           f"{wrapper} diff | Out-Null | head -60", f"{wrapper} diff; head -60",
+           f"{wrapper} diff && head -60", f"{wrapper} diff |head -60",
+           f"{wrapper} diff  | head -60", f"{wrapper}  diff | head -60",
+           f"{wrapper} diff | head  -60", f"{wrapper} diff | head -60 ",
+           f" {wrapper} diff | head -60",
+           f"head -60 | {wrapper} diff", f"({wrapper} diff) | head -60",
+           f"$({wrapper} diff) | head -60", f"{wrapper} --help | head -60",
+           f"{wrapper} context; {wrapper} diff | head -60",
+           f"{wrapper} diff | head -60; {wrapper} asm",
+           "uv run --frozen reverseapoc attempt diff | head -60",
+           f"{wrapper} check --note=orig/x | head -60")  # fmt: skip
+    for command in bad:
+        assert driver.copilot_command_strays([command], attempt_dir=attempt,
+                                             spills={SPILL}), command  # fmt: skip
+
+
+def test_the_head_cut_stays_copilot_only():
+    """Owner ruling 2026-12-15 widened the Copilot audit only: the Claude hooks' Bash rule and
+    the Codex audit (agy's commands use it too) still refuse a wrapper form cut by `head`."""
+    for command in (HEAD_CUT, "uv run --frozen reverseapoc attempt diff | head -60"):
+        assert not hooks.bash_allowed(command, kind=driver.MATCHING_KIND), command
+        assert driver.codex_command_strays([command]), command
+    assert hooks.bash_allowed("uv run --frozen reverseapoc attempt diff",
+                              kind=driver.MATCHING_KIND)  # fmt: skip
 
 
 def test_copilotjson_a_file_tool_ignores_keys_no_cli_schema_has():
