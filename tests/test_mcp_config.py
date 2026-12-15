@@ -40,10 +40,13 @@ def test_overleaf_cache_stays_outside_the_checkout():
 
 
 def test_mcp_versions_are_pinned():
-    """The Overleaf servers run the reviewed releases, not whatever is newest."""
-    assert SERVERS["overleaf"]["command"] == "uvx"
-    assert SERVERS["overleaf"]["args"] == ["--from", "overleaf-mcp-plus[compile]==0.3.2",
-                                           "overleaf-mcp"]  # fmt: skip
+    """The Overleaf servers run the reviewed releases, not whatever is newest. overleaf runs
+    from a `uv tool install` of the pinned release (2026-12-15: uvx rebuilt its env past the
+    30 s MCP connect timeout), so the pin lives in the install line docs/tools.md records."""
+    assert SERVERS["overleaf"]["command"] == "overleaf-mcp"
+    assert SERVERS["overleaf"]["args"] == []
+    tools_md = (REPO_ROOT / "docs" / "tools.md").read_text(encoding="utf-8")
+    assert '`uv tool install "overleaf-mcp-plus[compile]==0.3.2"`' in tools_md
     assert SERVERS["overleaf-web"] == {
         "command": "npx",
         "args": ["-y", "overleaf-web-mcp@1.2.0", "serve"],
