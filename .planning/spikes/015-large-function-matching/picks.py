@@ -27,6 +27,12 @@ OVER_CAP = {
     ("tacp", 0x000BC770), ("ufo2p", 0x00066780), ("tacp", 0x0004EC30), ("ufo2p", 0x00082160),
 }
 REDRAW_SEED = 1015
+# The second dry run left 4 of the 5 redrawn rows out too (7 of 8 drawn 1 KB+ rows are over the
+# cap). They are dropped, not redrawn: the spike runs the 16 picks whose packs fit, and the cap is
+# itself a finding (README, Results).
+DROPPED = {
+    ("tacp", 0x00033CD0), ("ufo2p", 0x00088210), ("tacp", 0x00093630), ("tacp", 0x0009CAC0),
+}
 
 
 def rows(path: Path) -> list[dict[str, str]]:
@@ -77,7 +83,7 @@ def main() -> None:
         for i, row in enumerate(drawn):
             if row[:2] in OVER_CAP:
                 drawn[i] = spare.pop(redraw.randrange(len(spare)))
-        picks += [(name, *row) for row in drawn]
+        picks += [(name, *row) for row in drawn if row[:2] not in DROPPED]
     (HERE / "picks.txt").write_text(
         "".join(f"{exe} 0x{start:08X}\n" for _, exe, start, _, _ in picks), encoding="utf-8")
     with (HERE / "picks.csv").open("w", encoding="utf-8", newline="") as fh:

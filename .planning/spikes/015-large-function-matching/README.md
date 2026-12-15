@@ -23,7 +23,7 @@ Why it matters: on 2026-12-11 Tier 1's must-match set stood at 315 of 949 functi
 functions of 256 B and up converting at close to 0%. At the last two weeks' pace (about 7.6 KB a
 week) the rest of Tier 1 takes about 62 weeks, and that assumes large rows convert at all.
 
-Useful means 3 or more exact matches of 20 (15%). Below that on every arm, the verdict is
+Useful means 3 or more exact matches of the 16 picks that fit the pack cap (about 19%). Below that on every arm, the verdict is
 INVALIDATED for "a stronger model alone", and block-wise splitting (new tooling) is the next spike.
 
 ## Prior evidence (not repeated here)
@@ -57,20 +57,26 @@ INVALIDATED for "a stronger model alone", and block-wise splitting (new tooling)
 uv run python .planning/spikes/015-large-function-matching/picks.py
 uv run reverseapoc drive --hold --picks .planning/spikes/015-large-function-matching/picks.txt \
   --night-model gpt-6.1-sol --allow-egress gpt-6.1-sol --workers 1 --attempts 1 \
-  --max-sessions 20 --run 20261215-s015-sol --detach --log build/driver/20261215-s015-sol.log
+  --max-sessions 16 --run 20261215-s015-sol --detach --log build/driver/20261215-s015-sol.log
 ```
 
 (015b and 015c the same with their arm, workers and run id.)
 
 ## What to Expect
 
-Per arm: exact matches of 20, matched bytes, best-percent change per pick against `picks.csv`,
+Per arm: exact matches of 16, matched bytes, best-percent change per pick against `picks.csv`,
 checks and minutes per session, and the plan cost (Codex window and week percent, Copilot
 credits from the records).
 
 ## Investigation Trail
 
 - 2026-12-15: sample frozen (63 near-miss, 230 below-80 and 76 1 KB+ candidates).
+- 2026-12-15, first dry run: 4 picks left out, their context packs over the 24,576-byte cap
+  (required sections are never cut). Redrawn with a second seed (1015); the second dry run left
+  4 of those 4 out again. So 7 of the 8 drawn 1 KB+ rows cannot be queued by any drive on any
+  arm: the pack cap, not the model, blocks most of the 1 KB+ stratum. Ruling (orchestrator, to
+  report to the owner): run the 16 picks that fit (15 of 256-1023 B, 1 of 1 KB+), record the cap
+  as a result, change nothing mid-spike.
 
 ## Results
 
