@@ -676,6 +676,107 @@ def test_giveups_cut_the_oldest_first():
     assert "run1 attempt" not in body and "run2 attempt" not in body
 
 
+# ---- spike 015, owner ruling 2026-12-15: rows of 256 B and up get 32 KB, best C cut last ----
+
+LARGE = contextpack.LARGE_FUNCTION_BYTES
+
+
+def _all_optional_notes():
+    """Two notes texts, two records, two give-ups and a 3000-byte best C, every item over the
+    400 bytes of slack the large-row tests leave."""
+    giveups = tuple(f"run{n} attempt 1: other; still differs: {'g' * 600}; suspected: x; best none"
+                    for n in (1, 2))  # fmt: skip
+    return dataclasses.replace(_notes("OLDEST" + "o" * 3000, "NEWEST" + "n" * 3000),
+                               giveups=giveups, best_c="int " + "b" * 3000)  # fmt: skip
+
+
+def test_large_function_constants():
+    assert (contextpack.LARGE_FUNCTION_BYTES, contextpack.LARGE_PACK_CAP) == (256, 32768)
+    assert contextpack.pack_cap(0) == contextpack.pack_cap(LARGE - 1) == PACK_CAP
+    assert contextpack.pack_cap(LARGE) == contextpack.pack_cap(4096) == 32768
+
+
+def test_a_large_function_keeps_its_best_c_while_everything_else_optional_is_cut():
+    """Spike 015: on rows of 256 B and up the cap cut the earlier best C right after the
+    look-alikes. There the draft, the outline, the records, the give-ups and the notes go
+    first, and the best C stays."""
+    notes = _all_optional_notes()
+    extra = {"outline": "o" * 2000, "function_bytes": LARGE}
+    bare = _size(**_big_inputs(lookalikes=(), callers=(), draft=None,
+                               notes=contextpack.Notes(best_c=notes.best_c), **extra))  # fmt: skip
+    pack = build_pack(**_big_inputs(contextpack.LARGE_PACK_CAP - bare - 400, notes=notes,
+                                    **extra))  # fmt: skip
+    assert PACK_CAP < pack.pack_bytes <= contextpack.LARGE_PACK_CAP
+    assert pack.truncated == (*LOOKS, *CALLERS, "draft", "control-flow outline",
+                              "attempt record 1", "attempt record 2", "give-up 1", "give-up 2",
+                              "earlier note 1", "earlier note 2")  # fmt: skip
+    body = {s.title: s.body for s in pack.sections}
+    assert body["Earlier best C"] == f"```c\n{notes.best_c}\n```"
+    assert body["Ghidra draft"] == body["Control-flow outline"] == "cut (1 item)"
+    assert body["Earlier notes"] == "cut (4 items)"
+
+
+def test_a_large_function_cuts_its_best_c_last():
+    notes = _all_optional_notes()
+    bare = _size(**_big_inputs(lookalikes=(), callers=(), draft=None, function_bytes=LARGE,
+                               notes=contextpack.Notes(best_c=notes.best_c)))  # fmt: skip
+    pad = contextpack.LARGE_PACK_CAP - bare + 2  # one byte over with the best C alone kept
+    pack = build_pack(**_big_inputs(pad, notes=notes, function_bytes=LARGE))
+    assert pack.pack_bytes <= contextpack.LARGE_PACK_CAP
+    assert pack.truncated[-1] == "earlier best C"
+    assert pack.truncated[:-1] == (*LOOKS, *CALLERS, "draft", "attempt record 1",
+                                   "attempt record 2", "give-up 1", "give-up 2",
+                                   "earlier note 1", "earlier note 2")  # fmt: skip
+    assert {s.title: s.body for s in pack.sections}["Earlier best C"] == "cut (1 item)"
+
+
+def _required_only(size: int, function_bytes: int) -> dict:
+    """Inputs with no optional section whose pack is `size` bytes."""
+    inputs = _inputs(callers=(), lookalikes=(), draft=None, notes=None, idioms="i",
+                     function_bytes=function_bytes)  # fmt: skip
+    return {**inputs, "idioms": "i" * (size - _size(**inputs) + 1)}
+
+
+@pytest.mark.parametrize("size", [PACK_CAP + 1, 30_000, contextpack.LARGE_PACK_CAP])
+def test_a_large_pack_up_to_32_kib_is_accepted(size: int):
+    pack = build_pack(**_required_only(size, LARGE))
+    assert (pack.pack_bytes, pack.truncated) == (size, ())
+
+
+def test_a_large_pack_over_32_kib_is_over_its_cap():
+    with pytest.raises(contextpack.PackOverCap) as raised:
+        build_pack(**_required_only(contextpack.LARGE_PACK_CAP + 1, LARGE))
+    assert raised.value.cap == contextpack.LARGE_PACK_CAP
+
+
+def test_the_256_byte_threshold():
+    """255 bytes keeps the 24 KB cap; 256 bytes gets the 32 KB one."""
+    inputs = _required_only(PACK_CAP + 1, LARGE - 1)
+    with pytest.raises(contextpack.PackOverCap) as raised:
+        build_pack(**inputs)
+    assert raised.value.cap == PACK_CAP
+    assert build_pack(**{**inputs, "function_bytes": LARGE}).pack_bytes == PACK_CAP + 1
+
+
+@pytest.mark.parametrize("function_bytes", [0, 1, LARGE - 1])
+def test_a_small_function_keeps_the_24_kib_cap_and_cuts_best_c_second(function_bytes: int):
+    """Under 256 bytes nothing changes: the cap is 24,576 and the best C goes right after the
+    look-alikes (test_cut_order_with_giveups_and_best_c with the size given)."""
+    notes = _all_optional_notes()
+    newest = contextpack.Notes(texts=notes.texts[-1:])
+    bare = _size(**_big_inputs(lookalikes=(), callers=(), draft=None, notes=newest))
+    inputs = _big_inputs(PACK_CAP - bare - 400, notes=notes)
+    pack = build_pack(**inputs, function_bytes=function_bytes)
+    assert pack == build_pack(**inputs)
+    assert pack.pack_bytes <= PACK_CAP
+    assert pack.truncated == (*LOOKS, "earlier best C", *CALLERS, "draft", "attempt record 1",
+                              "attempt record 2", "give-up 1", "give-up 2", "earlier note 1")
+
+
+def test_gather_gives_the_function_size(tmp_path: Path):
+    assert _gather(1, tmp_path, {})["function_bytes"] == FUNC_C - FUNC_B
+
+
 def test_notes_as_text_stay_one_uncut_block():
     """A plain string (a manual note) is one note, rendered as before."""
     body = {s.title: s.body for s in build_pack(**_inputs()).sections}["Earlier notes"]

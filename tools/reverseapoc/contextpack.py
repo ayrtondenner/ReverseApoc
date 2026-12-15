@@ -40,6 +40,21 @@ from .targets import REPO_ROOT
 from .x86 import Insn
 
 PACK_CAP = 24576  # bytes of UTF-8 (D-14: 24 KB)
+# Spike 015, owner ruling 2026-12-15 (an extension of D-14): a function of this many bytes and
+# up (its functions.csv row's end - start) gets a 32 KB cap, and its earlier best C is the last
+# optional item cut. Spike 015 found the 24 KB cap cut the best C of every such Tier 1 row.
+LARGE_FUNCTION_BYTES = 256
+LARGE_PACK_CAP = 32768  # bytes of UTF-8 (32 KB)
+
+
+def is_large(function_bytes: int) -> bool:
+    """A function of LARGE_FUNCTION_BYTES and up: the 32 KB cap, its best C cut last."""
+    return function_bytes >= LARGE_FUNCTION_BYTES
+
+
+def pack_cap(function_bytes: int) -> int:
+    """The pack cap of a function of `function_bytes` bytes (D-14, spike 015)."""
+    return LARGE_PACK_CAP if is_large(function_bytes) else PACK_CAP
 PACK_FILE = "context.md"
 DRIVER_PARTS = ("build", "driver")  # the only place a pack may land (gitignored)
 NONE = "none"  # the body of a section with nothing to show
@@ -171,7 +186,8 @@ class Notes:
     first, so they never crowd out a note; then the texts, oldest first, so the newest note is
     the last thing cut. 07.2-02 (999.5): `giveups`, one line per committed give-up (their own
     section, cut after the records and before the texts), and `best_c`, the best earlier
-    attempt's definition of the function (its own section, cut right after the look-alikes).
+    attempt's definition of the function (its own section, cut right after the look-alikes,
+    or last of all for a function of LARGE_FUNCTION_BYTES and up: spike 015).
     Todo near-miss-lane: `best_gone`, the best earlier attempt (`<run> attempt <n>, <p>%`)
     when its own C is not readable here (empty otherwise), so the section says so plainly,
     alone or before the weaker attempt's `best_c`."""
@@ -310,16 +326,19 @@ def build_pack(
     hint: str | None = None,
     callee_signatures: Sequence[str] = (),
     outline: str | None = None,
-    cap: int = PACK_CAP,
+    function_bytes: int = 0,
+    cap: int | None = None,
 ) -> Pack:
     """The pack of one function, its sections in the D-13 order, at most `cap` bytes of UTF-8
-    (D-14). Required sections are never cut. Until the pack fits, the optional ones are cut in
+    (D-14; by default pack_cap(function_bytes), the function's row size). Required sections are
+    never cut. Until the pack fits, the optional ones are cut in
     a fixed order: look-alikes from the last (least similar) one, then the earlier best C
     (07.2-02), then callers from the last, then the draft, then the callee signatures and the
     control-flow outline (U10: each one item), then (fix round 1 M11, an extension of D-14) the
     earlier notes: their attempt records oldest first, then the give-ups oldest
     first (07.2-02: the dense signal, kept over the records), then their notes.md texts oldest
-    first. Each cut item is
+    first. For a function of LARGE_FUNCTION_BYTES and up (spike 015, owner ruling 2026-12-15)
+    the earlier best C is cut last instead, after the notes texts. Each cut item is
     listed in `truncated` (and to_json); the header line `Truncated:` only counts them per
     section, so it stays a few dozen bytes however many are cut (review I-1). A cut section
     says so in place: `cut (N items)` when nothing is left, `... N more cut` after the items
@@ -338,7 +357,8 @@ def build_pack(
         TITLE_HINTS: _fenced(hint, "text"),  # the owner's word: never cut
     }
     optional = _Optional(tuple(lookalikes), tuple(callers), draft, Notes.of(notes),
-                         tuple(callee_signatures), outline)  # fmt: skip
+                         tuple(callee_signatures), outline, is_large(function_bytes))  # fmt: skip
+    cap = pack_cap(function_bytes) if cap is None else cap
     truncated: list[str] = []
     while True:
         sections = optional.sections(required)
@@ -356,9 +376,10 @@ def build_pack(
 class _Optional:
     """The sections build_pack may cut, in D-14 order: look-alikes, the earlier best C
     (07.2-02), callers, the draft, the callee signatures, the outline, then the earlier notes
-    (M11: records, then the give-ups, then the texts). Look-alikes and callers are cut from
-    the end of their lists, notes and give-ups from the start (the oldest); the `*_kept` and
-    `*_cut` counts say where each stands."""
+    (M11: records, then the give-ups, then the texts). With `best_c_last` (a function of
+    LARGE_FUNCTION_BYTES and up, spike 015) the best C is cut after the texts instead.
+    Look-alikes and callers are cut from the end of their lists, notes and give-ups from the
+    start (the oldest); the `*_kept` and `*_cut` counts say where each stands."""
 
     lookalikes: tuple[Lookalike, ...]
     callers: tuple[Neighbour, ...]
@@ -366,6 +387,7 @@ class _Optional:
     notes: Notes
     signatures: tuple[str, ...] = ()
     outline: str | None = None
+    best_c_last: bool = False
 
     def __post_init__(self) -> None:
         self.lookalikes_kept = len(self.lookalikes)
@@ -383,9 +405,8 @@ class _Optional:
         if self.lookalikes_kept:
             self.lookalikes_kept -= 1
             return f"look-alike {self.lookalikes[self.lookalikes_kept].label()}"
-        if self.best_c_kept:
-            self.best_c_kept = False
-            return "earlier best C"
+        if self.best_c_kept and not self.best_c_last:
+            return self._cut_best_c()
         if self.callers_kept:
             self.callers_kept -= 1
             return f"caller {self.callers[self.callers_kept].name}"
@@ -400,8 +421,13 @@ class _Optional:
             return "control-flow outline"
         return self._cut_notes()
 
+    def _cut_best_c(self) -> str:
+        self.best_c_kept = False
+        return "earlier best C"
+
     def _cut_notes(self) -> str | None:
-        """The earlier notes' cuts (M11): records, give-ups (07.2-02), texts, oldest first."""
+        """The earlier notes' cuts (M11): records, give-ups (07.2-02), texts, oldest first;
+        then a large function's best C (spike 015), the last optional item."""
         if self.records_cut < len(self.notes.records):
             self.records_cut += 1
             return f"attempt record {self.records_cut}"
@@ -411,6 +437,8 @@ class _Optional:
         if self.texts_cut < len(self.notes.texts):
             self.texts_cut += 1
             return f"earlier note {self.texts_cut}"
+        if self.best_c_kept:
+            return self._cut_best_c()
         return None
 
     def summary(self) -> str:
@@ -1310,6 +1338,7 @@ def gather(
         "callee_signatures": _signature_lines(calls.callees_of(row.start), signatures, symbols,
                                               status, prototypes),  # fmt: skip
         "outline": _outline(row, flat, fixups, rows),
+        "function_bytes": row.end - row.start,  # the cap and cut order (spike 015)
     }
 
 

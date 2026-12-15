@@ -2276,7 +2276,8 @@ PACK_CODE = (*(Path(__file__).parent / f"{name}.py" for name in (
 
 def pack_key(data: check.ExeInputs, row: FunctionRow, *, src: Path, roots: Roots) -> str:
     """Todo over-cap-rows-open-every-night: the sha256 hex of what decides whether make_pack's
-    pack of `row`, read from `src`, fits contextpack.PACK_CAP: the row, the cap, the code that
+    pack of `row`, read from `src`, fits its cap (contextpack.pack_cap of the row's size): the
+    row, the cap, the code that
     builds the pack (PACK_CODE) and every file the pack's required sections and frame come
     from (the context cache's files, the listing, the draft and every unit file). The earlier
     notes and records stay out: they are optional sections, cut before PackOverCap, so on an
@@ -2285,7 +2286,8 @@ def pack_key(data: check.ExeInputs, row: FunctionRow, *, src: Path, roots: Roots
     paths = [*_exe_paths(roots, data.stem, data.target.name), *_context_paths(roots, data.stem),
              listing, listing.parent / ghidra.DRAFTS_DIR / ghidra.draft_name(row.start),
              *_unit_paths(src, data).values()]  # fmt: skip
-    facts = {"exe": data.stem, "start": row.start, "end": row.end, "cap": contextpack.PACK_CAP,
+    facts = {"exe": data.stem, "start": row.start, "end": row.end,
+             "cap": contextpack.pack_cap(row.end - row.start),
              "code": _digests(PACK_CODE), "inputs": _digests(paths)}  # fmt: skip
     return hashlib.sha256(json.dumps(facts, sort_keys=True).encode("utf-8")).hexdigest()
 
