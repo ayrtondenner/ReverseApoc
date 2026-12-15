@@ -21,6 +21,12 @@ LARGE = 256
 ONE_K = 1024
 NEAR_MISS = 80.0
 STRATA = (("near-miss-256", 10), ("below-80-256", 5), ("1k-plus", 5))
+# Rows the 2026-12-15 dry run left out: context pack over the 24,576-byte cap (required sections
+# are never cut). Redrawn from the same strata; the 1 KB+ stratum is biased to packs that fit.
+OVER_CAP = {
+    ("tacp", 0x000BC770), ("ufo2p", 0x00066780), ("tacp", 0x0004EC30), ("ufo2p", 0x00082160),
+}
+REDRAW_SEED = 1015
 
 
 def rows(path: Path) -> list[dict[str, str]]:
@@ -65,7 +71,13 @@ def main() -> None:
     for name, count in STRATA:
         found = sorted(pool[name])
         print(f"{name}: {len(found)} candidates, taking {count}")
-        picks += [(name, *row) for row in rng.sample(found, count)]
+        drawn = rng.sample(found, count)
+        spare = [row for row in found if row not in drawn and row[:2] not in OVER_CAP]
+        redraw = random.Random(REDRAW_SEED + len(picks))
+        for i, row in enumerate(drawn):
+            if row[:2] in OVER_CAP:
+                drawn[i] = spare.pop(redraw.randrange(len(spare)))
+        picks += [(name, *row) for row in drawn]
     (HERE / "picks.txt").write_text(
         "".join(f"{exe} 0x{start:08X}\n" for _, exe, start, _, _ in picks), encoding="utf-8")
     with (HERE / "picks.csv").open("w", encoding="utf-8", newline="") as fh:
