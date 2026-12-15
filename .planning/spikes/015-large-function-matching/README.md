@@ -158,3 +158,4 @@ Same 16 picks, same arms and settings, new run ids: 015d Sol (20261215-s015r-sol
 round 1 is the pack: a 32,768-byte cap and the earlier best C cut last for rows of 256 B and up.
 Note: every round-1 attempt is now in the picks' records too, so round 2 also carries one more
 attempt record and give-up per pick than round 1 did.
+Round 2 runs `picks-r2.txt`: the 15 picks left after round 1 landed tacp 0x0005CA80.
