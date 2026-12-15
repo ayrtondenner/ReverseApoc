@@ -27,7 +27,7 @@ OVER_CAP = {
     ("tacp", 0x000BC770), ("ufo2p", 0x00066780), ("tacp", 0x0004EC30), ("ufo2p", 0x00082160),
 }
 REDRAW_SEED = 1015
-# The second dry run left 4 of the 5 redrawn rows out too (7 of 8 drawn 1 KB+ rows are over the
+# The second dry run left all 4 redrawn rows out too (8 of 9 drawn 1 KB+ rows are over the
 # cap). They are dropped, not redrawn: the spike runs the 16 picks whose packs fit, and the cap is
 # itself a finding (README, Results).
 DROPPED = {

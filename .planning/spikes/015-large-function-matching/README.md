@@ -4,7 +4,7 @@ idea: night-economics
 name: large-function-matching
 type: comparison
 validates: "Given one frozen 20-pick sample of Tier 1 must-match rows of 256 B and up, when Codex GPT-6.1 Sol (015a), Copilot Claude Sonnet 5.5 (015b) and Codex GPT-6.1 Terra (015c, control) each run every pick once as a --hold drive, then we know which arm, if any, matches large functions at a useful rate (3 or more exact of 20) and at what plan cost"
-verdict: PENDING
+verdict: PARTIAL
 related: [010, 011, 012, 013]
 tags: [256b, large-functions, near-miss, codex, copilot, hold, tier-1]
 ---
@@ -73,11 +73,72 @@ credits from the records).
 - 2026-12-15: sample frozen (63 near-miss, 230 below-80 and 76 1 KB+ candidates).
 - 2026-12-15, first dry run: 4 picks left out, their context packs over the 24,576-byte cap
   (required sections are never cut). Redrawn with a second seed (1015); the second dry run left
-  4 of those 4 out again. So 7 of the 8 drawn 1 KB+ rows cannot be queued by any drive on any
+  4 of those 4 out again. So 8 of the 9 drawn 1 KB+ rows cannot be queued by any drive on any
   arm: the pack cap, not the model, blocks most of the 1 KB+ stratum. Ruling (orchestrator, to
   report to the owner): run the 16 picks that fit (15 of 256-1023 B, 1 of 1 KB+), record the cap
   as a result, change nothing mid-spike.
+- 015a, run 20261215-s015-sol (Codex GPT-6.1 Sol, 1 worker): ENDED, queue exhausted, 15
+  sessions. The last 1 KB+ pick, ufo2p 0x0005AE20, was left out at run time: its pack came to
+  24,993 B against 24,443 B in the dry run (the records it carries grew), so 9 of 9 drawn 1 KB+
+  rows were blocked. Every record lists `earlier best C` among its `truncated` sections, with
+  the draft, the control-flow outline and every earlier attempt record, give-up and note.
+- 015b, run 20261215-s015-sonnet (Copilot Claude Sonnet 5.5, 4 workers): STOPPED guardrail after
+  1 recorded session. The Copilot audit refused `reverseapoc-attempt diff | head -60` as not an
+  exact attempt wrapper form; stop-all killed the 3 other workers (their credits are spent and
+  unrecorded). Widening the audit is an owner ruling (asked 2026-12-15); 015b is open until then.
+- 015c, run 20261215-s015-terra (Codex GPT-6.1 Terra, 5 workers): ENDED, queue exhausted, 15
+  sessions.
+- Landing: `drive --land-held "20261215-s015-*"` landed tacp func_0005CA80 from the Sol attempt
+  (e5e77bfc); the run's own `ninja verify` and `gate --all` passed (checks_failed empty).
 
 ## Results
 
-PENDING.
+Verdict so far: **PARTIAL**. 015a 1 of 15 exact (below the bar of 3), 015c 0 of 15, 015b open.
+
+From `results.py` (records in progress/attempts.jsonl; percents are objdiff best per session):
+
+| Pick | Stratum | Size | Earlier best | Sol | Terra |
+|---|---|---|---|---|---|
+| ufo2p 0x000AB090 | near-miss | 387 | 99.96 | 91.09 | 94.89 |
+| tacp 0x0005CA80 | near-miss | 640 | 83.97 | **EXACT** (4 checks) | 91.18 |
+| tacp 0x00013690 | near-miss | 558 | 92.33 | 91.46 | 91.46 |
+| tacp 0x000ABAD0 | near-miss | 512 | 83.08 | 82.85 | 81.81 |
+| ufo2p 0x00049A80 | near-miss | 576 | 86.63 | 89.17 | 69.10 |
+| tacp 0x00024280 | near-miss | 267 | 90.10 | 88.78 | 83.97 |
+| tacp 0x0004D870 | near-miss | 560 | 82.17 | 84.63 | 78.36 |
+| tacp 0x00063C90 | near-miss | 800 | 83.23 | 88.49 | 86.48 |
+| tacp 0x0001E900 | near-miss | 559 | 94.92 | 90.55 | 86.10 |
+| tacp 0x0003D160 | near-miss | 379 | 94.86 | 93.43 | 92.43 |
+| ufo2p 0x000AA140 | below 80 | 352 | 61.11 | 58.80 | 61.29 |
+| ufo2p 0x00099DB0 | below 80 | 752 | 78.17 | 79.06 | 76.37 |
+| ufo2p 0x00050D70 | below 80 | 304 | 67.13 | 64.76 | 66.77 |
+| tacp 0x00049EC0 | below 80 | 576 | 47.82 | 49.77 | 46.88 |
+| ufo2p 0x000A8970 | below 80 | 448 | 72.65 | 69.91 | 67.84 |
+| ufo2p 0x0005AE20 | 1 KB+ | 1184 | 59.28 | over cap | over cap |
+
+| Arm | Sessions | Exact | Best up / down | Checks | Session minutes | Input / output tokens |
+|---|---|---|---|---|---|---|
+| Sol | 15 | 1 (640 B) | 5 / 9 | 69 | 117 | 19.1M / 99k |
+| Terra | 15 | 0 | 3 / 12 | 76 | 117 | 27.1M / 79k |
+
+What the spike found:
+
+1. **The context-pack cap, not the model, is the first wall at 256 B and up.** 9 of 9 drawn 1 KB+
+   rows cannot be queued at all (packs of 24,870 to 28,415 B against the 24,576-byte cap), and on
+   every one of the 30 sessions at 256-1023 B the cap cut the earlier best C, the Ghidra draft,
+   the control-flow outline and every earlier attempt record. Near-miss work on large rows starts
+   from scratch: on 21 of 29 non-exact sessions the arm ended below the row's earlier best, the
+   clearest being ufo2p 0x000AB090 (earlier 99.96%, Sol 91.09%, Terra 94.89%).
+2. **Sol beats Terra on the same picks**, though neither reaches the bar: 1 exact against 0, best
+   up on 5 picks against 3, and fewer checks for it (69 against 76). The one exact match (640 B,
+   earlier best 83.97%, 4 checks) shows a 256 B+ function can match from scratch.
+3. **Copilot cannot run unattended at this size yet**: Sonnet pipes the wrapper through `head`,
+   which the fail-closed audit refuses.
+
+Signal for the build: before testing stronger models further, keep the near-miss material in the
+pack for large rows (a larger cap for 256 B+ rows, or carrying the earlier best C ahead of the
+optional sections). That is a tooling change and an owner ruling; the natural next spike re-runs
+these same picks with the best C kept, on Sol and Terra, to measure the cap's effect alone.
+
+Plan cost: Codex Plus readings for the two Codex runs are the owner's (S); the records carry
+tokens only (`cost_source: estimate`, `cost_usd` 0 on the plan).
