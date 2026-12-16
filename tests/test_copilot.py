@@ -989,15 +989,15 @@ def test_copilot_audit_passes_the_paged_forms(tmp_path):
         assert driver.copilot_command_strays([command], attempt_dir=attempt), command
 
 
-def test_copilot_prompt_names_the_page_option():
+def test_copilot_prompt_forbids_piping_the_wrapper():
     """Spike 015 (owner ruling 2026-12-16): Sonnet piped the wrapper to read a slice of a long
-    output; the Copilot prompt names `--lines A-B` instead. The other prompts are unchanged."""
+    output. The skill teaches `--lines A-B` since the 2026-12-16 writing-skills pass, so the
+    Copilot prompt keeps only the Copilot-specific rule. The other prompts are unchanged."""
     goal = session.goal_prompt(FUNC, UNIT, EXE, unit_path=(
         f"build/driver/{RUN}/{EXE}/{FUNC}/attempt-1/view/src/{EXE}/{UNIT}.c"))
     skill = "---\nname: watcom-decomp\ndescription: x\n---\n# Matching one Watcom function\n"
     text = session.copilot_prompt(goal, skill)
-    line = ("For part of a long output, add `--lines A-B` (diff, asm, context); never pipe or "
-            "redirect the wrapper.")
+    line = "Never pipe or redirect the wrapper."
     assert text.count(line) == 1 and text.index(line) > text.rindex("Session rules")
     assert line not in session.codex_prompt(goal, skill)
     assert line not in session.agy_prompt(goal, skill)

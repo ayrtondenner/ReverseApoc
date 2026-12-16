@@ -366,9 +366,9 @@ _COPILOT_SHELL = (f" Your shell tool runs `{COPILOT_WRAPPER}` and nothing else: 
                   "every other command, read-only ones included.")  # fmt: skip
 # Spike 015 (owner ruling 2026-12-16, runs 20261215-s015r-sonnet and -s015r2-sonnet): Sonnet 5.5
 # piped the wrapper (`| Select-Object -First 70`, `-Skip 40 -First 30`) to read a slice of a
-# long output; the wrapper pages itself (hooks.ATTEMPT_LINES).
-_COPILOT_PAGING = (" For part of a long output, add `--lines A-B` (diff, asm, context); "
-                   "never pipe or redirect the wrapper.")  # fmt: skip
+# long output; the wrapper pages itself (hooks.ATTEMPT_LINES), which the skill teaches since the
+# 2026-12-16 writing-skills pass, so the prompt keeps only the Copilot-specific half.
+_COPILOT_PAGING = " Never pipe or redirect the wrapper."
 
 
 def _signed_in_prompt(goal: str, skill_text: str, note: str) -> str:

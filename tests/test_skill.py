@@ -114,9 +114,9 @@ def _commands(text: str) -> list[list[str]]:
 # The forms the skill quotes, and the matching-only forms it does not quote yet (RULINGS "The
 # five pinned-form tests": 07.2-02 added ("giveup",), 07.2-03 ("plan",); 07.2-09 teaches them and
 # empties it, D-26). `attempt diff` waits here until the skill names it (writing-skills).
-# Spike 015 (owner ruling 2026-12-16): the `--lines A-B` page forms, told to Copilot sessions by
-# the driver's prompt only, until a writing-skills pass teaches them.
-PENDING_SKILL_FORMS: tuple = tuple(form for form in hooks.MATCHING_FORMS if "--lines" in form)
+# Spike 015 (owner ruling 2026-12-16): the `--lines A-B` page forms, taught by the 2026-12-16
+# writing-skills pass (baseline 0 of 5 sessions sliced an output, 5 of 5 with the skill).
+PENDING_SKILL_FORMS: tuple = ()
 SKILL_FORMS = tuple(form for form in hooks.MATCHING_FORMS if form not in PENDING_SKILL_FORMS)
 
 

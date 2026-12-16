@@ -703,9 +703,10 @@ def test_each_signed_in_prompt_fits_the_windows_command_line(make, skill):
 
 # 2026-11-20 (todo copilot-prompt-margin): the three-shapes edit left the Copilot prompt 38
 # characters under the line above, so the next skill edit would not have fit.
-# 2026-12-16 (spike 015): the prompt had 1,014 left; the owner-ruled `--lines A-B` sentence
-# (session._COPILOT_PAGING, 103 characters) leaves 911, so the reserve is 900 until a trim.
-COPILOT_MARGIN = 900
+# 2026-12-16 (spike 015): the prompt had 1,014 left; the writing-skills pass that taught the
+# skill `--lines A-B` (one table row) and the prompt's "Never pipe" rule spent most of it, so the
+# reserve is 600 until a trim (orchestrator ruling, for the owner to overrule).
+COPILOT_MARGIN = 600
 
 
 def _longest_copilot_argv(prompt: str) -> list[str]:
