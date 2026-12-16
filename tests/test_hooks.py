@@ -148,7 +148,12 @@ def test_project_settings_wire_the_always_layer():
         },
         "humanizer": {"source": {"source": "github", "repo": "blader/humanizer"}},
     }
-    assert set(settings) == {"enabledPlugins", "extraKnownMarketplaces", "hooks"}
+    assert set(settings) == {"enabledPlugins", "extraKnownMarketplaces", "hooks", "permissions"}
+    # Owner, 2026-12-16: the one allow rule granted for spike 015's limit-exhausted Terra run,
+    # committed by the owner's word; any other permission is an unreviewed change.
+    assert settings["permissions"] == {
+        "allow": ["Bash(uv run reverseapoc drive-stop 20261215-s015r-terra --wait-minutes 10)"],
+    }
     assert settings["hooks"] == {
         "PreToolUse": [
             {
@@ -591,13 +596,15 @@ def test_always_ignores_background_bash(repo):
 
 def test_attempt_forms_are_the_shared_constants():
     assert hooks.ATTEMPT_PREFIX == ("uv", "run", "--frozen", "reverseapoc", "attempt")
+    # spike 015 (owner ruling 2026-12-16): asm and context also print a slice, `--lines A-B`
     assert hooks.ATTEMPT_FORMS == (
         ("check",), ("check", "--sweep"), ("asm",), ("asm", "<NAME>"), ("context",),
+        ("asm", "--lines", "<A-B>"), ("asm", "<NAME>", "--lines", "<A-B>"),
+        ("context", "--lines", "<A-B>"),
     )  # fmt: skip
-    # 07.2-02, 07.2-03 (D-26) and attempt diff: matching-only verbs; readability keeps the five
+    # 07.2-02, 07.2-03 (D-26) and attempt diff: matching-only verbs; readability keeps the rest
     assert hooks.MATCHING_FORMS == (
-        ("check",), ("check", "--sweep"), ("asm",), ("asm", "<NAME>"), ("context",),
-        ("giveup",), ("plan",), ("diff",),
+        *hooks.ATTEMPT_FORMS, ("giveup",), ("plan",), ("diff",), ("diff", "--lines", "<A-B>"),
     )  # fmt: skip
     assert hooks.forms_for("matching") == hooks.MATCHING_FORMS
     assert hooks.forms_for("readability") == hooks.ATTEMPT_FORMS
@@ -611,11 +618,44 @@ def test_attempt_forms_are_the_shared_constants():
     assert not hooks.attempt_form_matches(())
 
 
+PAGED = (f"{WRAPPER} diff --lines 1-70", f"{WRAPPER} asm --lines 40-70",
+         f"{WRAPPER} asm func_000A3980 --lines 1-1", f"{WRAPPER} context --lines 9-999999")
+BAD_RANGES = ("0-5", "05-9", "9-5", "5", "1-1234567", "a-b", "1-05", "-5", "5-", "1--5",
+              "1-5-6", "")  # fmt: skip
+
+
+def test_paged_forms_are_wrapper_forms():
+    """Spike 015 (owner ruling 2026-12-16): diff, asm, asm <NAME> and context take
+    `--lines A-B` (1-based, A <= B, 1 to 6 digits, no leading zero); no other verb does."""
+    for command in PAGED:
+        assert hooks.bash_allowed(command, kind="matching"), command
+    for command in PAGED[1:]:  # asm and context are readability forms too
+        assert hooks.bash_allowed(command, kind="readability"), command
+    assert not hooks.bash_allowed(PAGED[0], kind="readability")  # diff is matching-only
+    for bad in BAD_RANGES:
+        for verb in ("diff", "asm", "asm func_000A3980", "context"):
+            assert not hooks.bash_allowed(f"{WRAPPER} {verb} --lines {bad}"), (verb, bad)
+    for verb in ("check", "check --sweep", "giveup", "plan"):
+        assert not hooks.bash_allowed(f"{WRAPPER} {verb} --lines 1-5"), verb
+    for bad in (f"{WRAPPER} asm --lines 1-5 func_000A3980", f"{WRAPPER} asm --lines=1-5",
+                f"{WRAPPER} diff --lines 1-5 --lines 1-5", f"{WRAPPER} diff --lines",
+                f"{WRAPPER} diff 1-5", f"{WRAPPER} asm <A-B>", f"{WRAPPER} diff --lines <A-B>"):
+        assert not hooks.bash_allowed(bad), bad
+
+
+def test_line_range_reads_a_paged_range():
+    assert hooks.line_range("40-70") == (40, 70)
+    assert hooks.line_range("7-7") == (7, 7)
+    assert hooks.line_range("999999-999999") == (999999, 999999)
+    for bad in BAD_RANGES:
+        assert hooks.line_range(bad) is None, bad
+
+
 @pytest.mark.parametrize(
     "command",
     [f"{WRAPPER} check", f"{WRAPPER} check --sweep", f"{WRAPPER} asm",
      f"{WRAPPER} asm func_000A3980", f"{WRAPPER} asm D_0012EFAC", f"{WRAPPER} asm _Alphabet",
-     f"{WRAPPER} context"],
+     f"{WRAPPER} context", *PAGED],
 )  # fmt: skip
 def test_matching_bash_allows_exact_wrapper_forms(repo, command):
     assert not matching(bash(command, repo)).deny

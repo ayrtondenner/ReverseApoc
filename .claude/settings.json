@@ -1,4 +1,19 @@
 {
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --frozen --project \"$CLAUDE_PROJECT_DIR\" python -I -m reverseapoc.hooks pre-tool-use --layer always || exit 2",
+            "timeout": 120,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  },
   "enabledPlugins": {
     "claude-md-management@claude-plugins-official": true,
     "code-review@claude-plugins-official": true,
@@ -31,19 +46,9 @@
       }
     }
   },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "uv run --frozen --project \"$CLAUDE_PROJECT_DIR\" python -I -m reverseapoc.hooks pre-tool-use --layer always || exit 2",
-            "timeout": 120,
-            "onFailure": "block"
-          }
-        ]
-      }
+  "permissions": {
+    "allow": [
+      "Bash(uv run reverseapoc drive-stop 20261215-s015r-terra --wait-minutes 10)"
     ]
   }
 }
