@@ -1789,14 +1789,18 @@ def _killed(served: broker.Broker | None) -> bool:
 AGY_DIR = "agy"  # 07.2-15 (D-24): build/driver/<run>/agy/<exe>__<function>__attempt-<n>.json
 
 
+_SLOT_REGEX = {hooks.ATTEMPT_NAME_SLOT: hooks.ATTEMPT_NAME,
+               hooks.ATTEMPT_RANGE_SLOT: hooks.ATTEMPT_RANGE}  # fmt: skip
+
+
 def _form_regex(tokens: Sequence[str]) -> str:
-    return " ".join(f"(?:{hooks.ATTEMPT_NAME.pattern})" if t == hooks.ATTEMPT_NAME_SLOT
-                    else t for t in tokens)  # fmt: skip
+    return " ".join(f"(?:{_SLOT_REGEX[t].pattern})" if t in _SLOT_REGEX else t for t in tokens)
 
 
 def _wrapper_regex() -> str:
     """One regex matching exactly the matching session's wrapper forms (hooks.MATCHING_FORMS,
-    <NAME> as hooks.ATTEMPT_NAME), anchored; every token is plain [A-Za-z0-9_-] text."""
+    <NAME> as hooks.ATTEMPT_NAME, <A-B> as hooks.ATTEMPT_RANGE: a regex cannot test A <= B,
+    which the wrapper refuses itself), anchored; every token is plain [A-Za-z0-9_-] text."""
     prefix = " ".join(hooks.ATTEMPT_PREFIX)
     return f"^{prefix} (?:{'|'.join(_form_regex(f) for f in hooks.MATCHING_FORMS)})$"
 

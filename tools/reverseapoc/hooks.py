@@ -180,17 +180,25 @@ _BRACE_GROUP = re.compile(r"(\{[^{}]*\})")  # one group with no brace inside it
 # D-44: the attempt wrapper's argv forms, shared with the wrapper itself (06-15, ruling F27).
 ATTEMPT_PREFIX = ("uv", "run", "--frozen", "reverseapoc", "attempt")
 ATTEMPT_NAME_SLOT = "<NAME>"
+# Spike 015 (owner ruling 2026-12-16): `--lines A-B` prints lines A..B (1-based, inclusive) of
+# a printing verb's output, read-only, so a session pages instead of piping the wrapper.
+ATTEMPT_LINES = "--lines"
+ATTEMPT_RANGE_SLOT = "<A-B>"
 ATTEMPT_FORMS = (
     ("check",),
     ("check", "--sweep"),
     ("asm",),
     ("asm", ATTEMPT_NAME_SLOT),
     ("context",),
+    ("asm", ATTEMPT_LINES, ATTEMPT_RANGE_SLOT),
+    ("asm", ATTEMPT_NAME_SLOT, ATTEMPT_LINES, ATTEMPT_RANGE_SLOT),
+    ("context", ATTEMPT_LINES, ATTEMPT_RANGE_SLOT),
 )
 # 07.2-02, 07.2-03 (D-26) and `attempt diff` (the latest check's full diff): the verbs only a
-# matching session runs; a readability session gets no new form and keeps ATTEMPT_FORMS
+# matching session runs; a readability session gets no new verb and keeps ATTEMPT_FORMS
 # (forms_for).
-MATCHING_FORMS = ATTEMPT_FORMS + (("giveup",), ("plan",), ("diff",))
+MATCHING_FORMS = ATTEMPT_FORMS + (("giveup",), ("plan",), ("diff",),
+                                  ("diff", ATTEMPT_LINES, ATTEMPT_RANGE_SLOT))  # fmt: skip
 # Review WR-04: the Bash tool's timeout an `attempt check` needs (a run lasts up to 580 s plus
 # its clean-up); at the tool's 120 s default the wrapper is killed and check.lock stays behind.
 CHECK_TIMEOUT_MS = 600_000
@@ -200,6 +208,8 @@ _MATCHING_ASM_RULE = ("no inline asm and no #pragma of any kind during the pilot
                       "flags and pragmas are owner-only)")  # fmt: skip
 INCLUDE_RULE = "an #include names only a bare header name (CR-02, configure's D-12 rule)"
 ATTEMPT_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")  # a func_/D_ placeholder or a symbol name
+_LINE_NUMBER = "[1-9][0-9]{0,5}"  # 1 to 6 decimal digits, no leading zero
+ATTEMPT_RANGE = re.compile(f"{_LINE_NUMBER}-{_LINE_NUMBER}")  # A <= B is line_range's test
 _BASH_CHARS = re.compile(r"[A-Za-z0-9_ -]+")  # every character of every wrapper form, no more
 
 _DRIVE = re.compile(r"[A-Za-z]:")
@@ -3291,7 +3301,18 @@ def attempt_form_matches(
 def _token_matches(expected: str, given: str) -> bool:
     if expected == ATTEMPT_NAME_SLOT:
         return ATTEMPT_NAME.fullmatch(given) is not None
+    if expected == ATTEMPT_RANGE_SLOT:
+        return line_range(given) is not None
     return expected == given
+
+
+def line_range(text: str) -> tuple[int, int] | None:
+    """Spike 015: the (A, B) of an ATTEMPT_RANGE_SLOT token `A-B` (ATTEMPT_RANGE, A <= B), else
+    None. Shared with the wrapper, which pages its output by it."""
+    if ATTEMPT_RANGE.fullmatch(text) is None:
+        return None
+    first, last = (int(part) for part in text.split("-"))
+    return (first, last) if first <= last else None
 
 
 def bash_allowed(command: object, *, kind: str = SESSION_KINDS[0]) -> bool:

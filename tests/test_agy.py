@@ -1272,10 +1272,14 @@ def test_session_settings_allow_only_the_wrapper(tmp_path, capsys, monkeypatch):
     assert len(commands) == 1 and commands[0].startswith("regex:")
     wrapper = re.compile(commands[0].removeprefix("regex:"))
     for form in ("context", "check", "check --sweep", "asm", "asm func_00010010", "plan",
+                 "diff --lines 1-70", "asm --lines 9-12", "asm func_00010010 --lines 1-1",
+                 "context --lines 2-999999",
                  "giveup"):  # fmt: skip
         assert wrapper.fullmatch(f"{WRAPPER} {form}"), form
     for bad in ("type notes.md", f"{WRAPPER} check --src x", f"{WRAPPER} check; echo x",
-                f"{WRAPPER} asm a b", f"{WRAPPER} giveup x", f"x {WRAPPER} check"):
+                f"{WRAPPER} asm a b", f"{WRAPPER} giveup x", f"x {WRAPPER} check",
+                f"{WRAPPER} check --lines 1-5", f"{WRAPPER} diff --lines 0-5",
+                f"{WRAPPER} diff --lines 05-9", f"{WRAPPER} diff --lines 1-1234567"):
         assert not wrapper.fullmatch(bad), bad
     attempt_dir = night.attempt_dir()
     files = {(attempt_dir / rel).as_posix() for rel in

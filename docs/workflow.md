@@ -204,12 +204,14 @@ Each check prints one `PASS: ...` or `FAIL: ...` line, with no time stamp; the l
 - `REVERSEAPOC_PROPOSALS`: `<attempt dir>/proposals.jsonl`, for naming proposals (D-19) of readability sessions. For a matching session the hooks allow it, but nothing reads it: the driver applies proposals after readability sessions only (07-34, ruling F34), so a matching session writes its name ideas in notes.md;
 - `REVERSEAPOC_SESSION_KIND`: `matching`, or `readability` on a readability night (see "Readability nights" below).
 
-It may run only the attempt wrapper's five forms (`hooks.ATTEMPT_FORMS`). Each runs against the view, so its check compiles the view unit with the view's `config/cflags.txt`:
+It may run only the attempt wrapper's five forms (`hooks.ATTEMPT_FORMS`, plus their `--lines A-B` pages below). Each runs against the view, so its check compiles the view unit with the view's `config/cflags.txt`:
 
 - `uv run --frozen reverseapoc attempt check`, at most 15 runs per attempt;
 - `uv run --frozen reverseapoc attempt check --sweep`: a diagnostic that is never a match. When no stage-1 cell is perfect and the best one reaches 90% with its relocation check ok, a second stage (D-15) tries up to 24 more cells under 10.6. Either stage's hit is reported as `sweep hit: needs flags <spec>`, which feeds the flag rules below;
 - `uv run --frozen reverseapoc attempt asm` and `uv run --frozen reverseapoc attempt asm <NAME>` (another row of the same EXE);
 - `uv run --frozen reverseapoc attempt context`.
+
+2026-12-16 (spike 015, owner ruling): `attempt asm`, `attempt asm <NAME>`, `attempt context` and a matching session's `attempt diff` also take `--lines A-B` (1-based, inclusive, A <= B, 1 to 6 digits with no leading zero). It prints lines A to B of the verb's output, then `[lines A-B of N]`, and is read-only. `check`, `giveup` and `plan` take no page. The Copilot prompt tells sessions to page this way instead of piping the wrapper.
 
 Within one attempt, the first check compiles every unit. Each later check compiles only the claimed unit and reuses the other units' objects from `view/build/check-custom/` while their provenance stamps still match their source, their rule, the view's `config/cflags.txt`, the Watcom manifest, the view's headers and the objects' own bytes. Any change to one of those compiles that unit again. The gate, `gate --all`, `ninja verify` and a flag re-gate never reuse an object this way (261107-qzx).
 

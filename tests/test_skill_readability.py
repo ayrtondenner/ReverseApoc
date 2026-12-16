@@ -142,7 +142,9 @@ def test_skill_commands_are_the_wrapper_forms():
         if span.startswith(_PREFIX + " "):
             quoted.add(argv)
     assert quoted == set(READABILITY_SKILL_FORMS), "every wrapper form is quoted in full"
-    assert set(READABILITY_SKILL_FORMS) == set(hooks.ATTEMPT_FORMS)
+    # spike 015 (owner ruling 2026-12-16): the `--lines A-B` page forms are not taught yet
+    paged = {form for form in hooks.ATTEMPT_FORMS if "--lines" in form}
+    assert paged and set(READABILITY_SKILL_FORMS) == set(hooks.ATTEMPT_FORMS) - paged
     matching_only = set(hooks.MATCHING_FORMS) - set(hooks.ATTEMPT_FORMS)
     assert matching_only and not named & matching_only
 

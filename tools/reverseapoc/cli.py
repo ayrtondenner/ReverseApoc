@@ -1677,14 +1677,14 @@ def _cmd_attempt(args: argparse.Namespace) -> int:
         if args.attempt_command == "check":
             return attempt.cmd_check(sweep=args.sweep)
         if args.attempt_command == "asm":
-            return attempt.cmd_asm(args.name)
+            return attempt.cmd_asm(args.name, args.lines)
         if args.attempt_command == "giveup":
             return attempt.cmd_giveup()
         if args.attempt_command == "plan":
             return attempt.cmd_plan()
         if args.attempt_command == "diff":
-            return attempt.cmd_diff()
-        return attempt.cmd_context()
+            return attempt.cmd_diff(args.lines)
+        return attempt.cmd_context(args.lines)
     except _ERRORS as exc:
         print(f"reverseapoc attempt: error: {_one_line(exc)}", file=sys.stderr)
         return EXIT_TOOL
@@ -1798,7 +1798,7 @@ def _add_attempt_command(sub: argparse._SubParsersAction) -> None:
         help="print the listing of the claimed function, or of NAME (another row of its EXE)",
     )
     a.add_argument("name", nargs="?", metavar="NAME", help="a func_XXXXXXXX or symbols.csv name")
-    asub.add_parser(
+    ctx = asub.add_parser(
         "context",
         allow_abbrev=False,
         help="rebuild the claimed function's context pack into the attempt directory and print it",
@@ -1815,12 +1815,15 @@ def _add_attempt_command(sub: argparse._SubParsersAction) -> None:
         help="validate plan.json beside notes.md (frame, slots, calls, regions covering the "
         "claimed function) and print the accepted regions; a matching session only",
     )
-    asub.add_parser(
+    d = asub.add_parser(
         "diff",
         allow_abbrev=False,
         help="print the latest plain check's full diff: every differing run, ours beside the "
         "original, each with its class (no check used); a matching session only",
     )
+    for printing in (a, ctx, d):  # spike 015 (owner ruling 2026-12-16): read-only pages
+        printing.add_argument("--lines", metavar="A-B", help="print only lines A to B "
+                              "(1-based) of the output, then which lines were shown of how many")
     p.set_defaults(func=_cmd_attempt)
 
 

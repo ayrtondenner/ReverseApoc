@@ -7,7 +7,7 @@ The claim comes only from the driver's environment (REVERSEAPOC_CLAIM, REVERSEAP
 REVERSEAPOC_ATTEMPT_DIR), each validated here; no agent argument chooses the unit, the
 function, the flags, the Watcom tree or the source root. The accepted argument shapes are
 exactly hooks.forms_for(kind) (ruling F27), which the matching-session hook allows:
-hooks.MATCHING_FORMS in a matching session, the five hooks.ATTEMPT_FORMS in a readability one.
+hooks.MATCHING_FORMS in a matching session, hooks.ATTEMPT_FORMS in a readability one.
 
 `attempt giveup` (07.2-02, 999.5, D-04, D-26) validates the session's giveup.json, the sibling
 of notes.md, with `read_giveup`, the validator the driver reuses when it records the give-up;
@@ -95,6 +95,7 @@ from .hooks import (
     UNIT_FILE_ENV,
     attempt_form_matches,
     forms_for,
+    line_range,
 )
 from .proposals import Rename, read_proposals, rename_problem
 from .readlint import ReadlintResult, Violation, run_readlint, unmarked_declarations
@@ -248,6 +249,22 @@ def form_allowed(argv: Sequence[str], kind: str = SESSION_KINDS[0]) -> bool:
 
 def forms_text(kind: str = SESSION_KINDS[0]) -> str:
     return "; ".join(" ".join((*ATTEMPT_PREFIX, *form)) for form in forms_for(kind))
+
+
+def paged(text: str, lines: str | None) -> str:
+    """Spike 015 (owner ruling 2026-12-16): `text` as `--lines A-B` prints it: lines A..B
+    (1-based; fewer when `text` is shorter), then `[lines A-B of N]` naming the lines shown,
+    or `[no lines A-B: the output has N lines]` when none is. `text` itself when `lines` is
+    None. `lines` passed the form check, so line_range reads it."""
+    if lines is None:
+        return text
+    first, last = line_range(lines)
+    rows = text.removesuffix("\n").split("\n") if text else []
+    shown = rows[first - 1 : last]
+    if not shown:
+        return f"[no lines {lines}: the output has {_plural(len(rows), 'line')}]\n"
+    footer = f"[lines {first}-{first + len(shown) - 1} of {len(rows)}]"
+    return "\n".join((*shown, footer)) + "\n"
 
 
 # ---- the claim (D-44: from the driver's environment only) ----
@@ -1447,22 +1464,24 @@ def _latest_plain(attempt_dir: Path) -> int | None:
     return answered
 
 
-def cmd_diff() -> int:
+def cmd_diff(lines: str | None = None) -> int:
     """Print the full diff of the plain check the attempt answered last (_latest_plain), saved
-    when it ran: no check used, nothing compiled and no EXE read."""
+    when it ran: no check used, nothing compiled and no EXE read. `lines`: `--lines A-B`
+    (paged)."""
     claim = Claim.from_env(os.environ, roots=ROOTS)
     n = _latest_plain(claim.attempt_dir)
     if n is None:
         raise AttemptError("no plain check in this attempt yet: run `attempt check` first")
     saved = _saved_diff(claim.attempt_dir, n)
     if saved is None:
-        print(f"check {n:04d} saved no full diff: the claimed function's bytes matched, it was "
-              "not compiled, or the run printed no usable JSON")  # fmt: skip
+        sys.stdout.write(paged(f"check {n:04d} saved no full diff: the claimed function's bytes "
+                               "matched, it was not compiled, or the run printed no usable "
+                               "JSON\n", lines))  # fmt: skip
         return EXIT_OK
     if "error" in saved:
         raise AttemptError(f"check {n:04d}: the full diff is not shown ({saved['error']})")
     path = claim.attempt_dir / CHECKS_DIR / f"{n:04d}{DIFF_SUFFIX}"
-    print("\n".join(diff_lines(claim, n, saved, path)))
+    sys.stdout.write(paged("\n".join(diff_lines(claim, n, saved, path)) + "\n", lines))
     return EXIT_OK
 
 
@@ -2357,16 +2376,17 @@ def _lookup(claim: Claim, form: str, name: str | None) -> tuple[CacheKey | None,
     return key, (_cache_hit(key) if key is not None else None)
 
 
-def cmd_asm(name: str | None) -> int:
+def cmd_asm(name: str | None, lines: str | None = None) -> int:
     """Print the claimed function's listing, or that of NAME (another row of the same EXE), with
     its notes on the lines they belong to. They reach the terminal only: D-05. A jump and a call
     never share an address, so the merge loses nothing. In a view a repeat whose inputs are
-    unchanged prints the stored output without loading the EXE (261109-gzw)."""
+    unchanged prints the stored output without loading the EXE (261109-gzw). `lines`: `--lines
+    A-B` (paged; the cache keeps the whole output)."""
     claim = Claim.from_env(os.environ, roots=ROOTS)
     key, entry = _lookup(claim, "asm", name)
     if entry is not None:
         sys.stderr.write(entry["stderr"])  # before the listing, as on a miss
-        sys.stdout.write(entry["stdout"])
+        sys.stdout.write(paged(entry["stdout"], lines))
         return EXIT_OK
     data, row = _claimed_row(claim)
     if name is not None:
@@ -2381,7 +2401,7 @@ def cmd_asm(name: str | None) -> int:
     calls, line = _register_notes(data, row)
     out = asm.annotated(text, notes | calls)
     sys.stderr.write(line)  # the lifter's line comes before the listing, as before 261109-gzw
-    sys.stdout.write(out)
+    sys.stdout.write(paged(out, lines))
     if key is not None:
         _cache_store(claim, key, derived, out, line)
         _ledger_cache(claim, key)
@@ -2395,10 +2415,10 @@ def _ledger_cache(claim: Claim, key: CacheKey) -> None:
         _ledgered(claim, key.path)
 
 
-def cmd_context() -> int:
+def cmd_context(lines: str | None = None) -> int:
     """Rebuild the claimed function's pack into <attempt dir>/context.md and print it. In a view
     a repeat whose inputs are unchanged writes and prints the stored pack without loading the
-    EXE (261109-gzw)."""
+    EXE (261109-gzw). `lines`: `--lines A-B` (paged; context.md stays whole)."""
     claim = Claim.from_env(os.environ, roots=ROOTS)
     key, entry = _lookup(claim, "context", None)
     if entry is not None:
@@ -2412,7 +2432,7 @@ def cmd_context() -> int:
     else:
         text, path, derived = _rebuild_pack(claim)
     _ledgered(claim, path)
-    sys.stdout.write(text)
+    sys.stdout.write(paged(text, lines))
     print(f"wrote {path.as_posix()}; notes: {claim.notes.as_posix()}", file=sys.stderr)
     if key is not None and derived is not None:
         _cache_store(claim, key, derived, text, "")  # the `wrote` line is printed fresh each run

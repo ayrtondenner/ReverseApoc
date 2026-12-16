@@ -364,6 +364,11 @@ _COPILOT_WRITES = (" Write each of those files in place, under its own name: edi
 # -three-arms: Get-Date, Write-Output, Test-Path, Get-Content).
 _COPILOT_SHELL = (f" Your shell tool runs `{COPILOT_WRAPPER}` and nothing else: Copilot refuses "
                   "every other command, read-only ones included.")  # fmt: skip
+# Spike 015 (owner ruling 2026-12-16, runs 20261215-s015r-sonnet and -s015r2-sonnet): Sonnet 5.5
+# piped the wrapper (`| Select-Object -First 70`, `-Skip 40 -First 30`) to read a slice of a
+# long output; the wrapper pages itself (hooks.ATTEMPT_LINES).
+_COPILOT_PAGING = (" For part of a long output, add `--lines A-B` (diff, asm, context); "
+                   "never pipe or redirect the wrapper.")  # fmt: skip
 
 
 def _signed_in_prompt(goal: str, skill_text: str, note: str) -> str:
@@ -403,13 +408,14 @@ def copilot_prompt(goal: str, skill_text: str) -> str:
     every `uv run --frozen reverseapoc attempt` in it (goal, skill, rules) spelled as the
     session's wrapper, COPILOT_WRAPPER, and the session rules closed by _COPILOT_WRITES: each
     session file written in place, no temporary or numbered copy and no other file, and by
-    _COPILOT_SHELL: the wrapper is its only shell command (owner ruling 2026-12-09). The goal's
+    _COPILOT_SHELL: the wrapper is its only shell command (owner ruling 2026-12-09), and by
+    _COPILOT_PAGING: `--lines A-B` pages it (owner ruling 2026-12-16). The goal's
     stop clause is _SKILL_STOP_CLAUSE, a pointer to the skill's own stop list, which the prompt
     carries in full (todo copilot-prompt-margin: the Windows command line had 38 characters
     left)."""
     goal = goal.replace(_STOP_CLAUSE, _SKILL_STOP_CLAUSE)
     text = (_signed_in_prompt(goal, skill_text, _HARNESS_NOTE + _COPILOT_READS)
-            + _COPILOT_WRITES + _COPILOT_SHELL)
+            + _COPILOT_WRITES + _COPILOT_SHELL + _COPILOT_PAGING)
     return text.replace(_WRAPPER, COPILOT_WRAPPER)
 
 

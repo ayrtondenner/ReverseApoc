@@ -968,6 +968,41 @@ def test_the_select_object_cut_stays_copilot_only():
         assert driver.codex_command_strays([command]), command
 
 
+def test_copilot_audit_passes_the_paged_forms(tmp_path):
+    """Spike 015 (owner ruling 2026-12-16, run 20261216-s015r2-sonnet): the wrapper's own
+    `--lines A-B` page of diff, asm and context is an exact form, so the audit knows it
+    (hooks' shared forms); check, giveup and plan take no page. A page cut by Select-Object
+    -First is still the 2026-12-16 cut of an exact form, so it passes too (pinned here)."""
+    attempt = tmp_path / "attempt-1"
+    attempt.mkdir()
+    wrapper = session.COPILOT_WRAPPER
+    for command in (f"{wrapper} diff --lines 1-70", f"{wrapper} asm --lines 40-70",
+                    f"{wrapper} asm func_000A3980 --lines 1-30", f"{wrapper} context --lines 5-9",
+                    f"{wrapper} diff --lines 1-70 | Select-Object -First 3",
+                    f"{wrapper} diff --lines 1-70 | head -3"):  # fmt: skip
+        assert driver.copilot_command_strays([command], attempt_dir=attempt) == [], command
+    for command in (f"{wrapper} check --lines 1-5", f"{wrapper} giveup --lines 1-5",
+                    f"{wrapper} check --lines 1-5 | Select-Object -First 3",
+                    f"{wrapper} diff --lines 9-5", f"{wrapper} diff --lines 05-9",
+                    f"{wrapper} diff --lines 1-70 | Select-Object -Skip 40 -First 30",
+                    f"{wrapper} check | Select-Object -Skip 40 -First 30"):  # fmt: skip
+        assert driver.copilot_command_strays([command], attempt_dir=attempt), command
+
+
+def test_copilot_prompt_names_the_page_option():
+    """Spike 015 (owner ruling 2026-12-16): Sonnet piped the wrapper to read a slice of a long
+    output; the Copilot prompt names `--lines A-B` instead. The other prompts are unchanged."""
+    goal = session.goal_prompt(FUNC, UNIT, EXE, unit_path=(
+        f"build/driver/{RUN}/{EXE}/{FUNC}/attempt-1/view/src/{EXE}/{UNIT}.c"))
+    skill = "---\nname: watcom-decomp\ndescription: x\n---\n# Matching one Watcom function\n"
+    text = session.copilot_prompt(goal, skill)
+    line = ("For part of a long output, add `--lines A-B` (diff, asm, context); never pipe or "
+            "redirect the wrapper.")
+    assert text.count(line) == 1 and text.index(line) > text.rindex("Session rules")
+    assert line not in session.codex_prompt(goal, skill)
+    assert line not in session.agy_prompt(goal, skill)
+
+
 def test_the_head_cut_stays_copilot_only():
     """Owner ruling 2026-12-15 widened the Copilot audit only: the Claude hooks' Bash rule and
     the Codex audit (agy's commands use it too) still refuse a wrapper form cut by `head`."""

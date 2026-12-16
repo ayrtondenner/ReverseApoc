@@ -228,3 +228,15 @@ Run 20261216-s015r2-sonnet: STOPPED guardrail after 2 recorded sessions (tacp 0x
 transcript audit also flagged attempt-1/plan2.json. Three runs, three new shell spellings: each
 exact-shape widening is followed by another idiom, and each stop kills the other workers' sessions.
 Copilot stays unproven at this size (0 exact in 4 recorded sessions).
+
+Why Copilot pipes the wrapper (transcript of 20261216-s015r2-sonnet tacp 0x00049EC0, read
+2026-12-16): no output was truncated (`check` 5.8K characters, `diff` 15.7K, both returned whole).
+Sonnet wanted a slice of a long output: `diff | Select-Object -First 70`, and
+`check | Select-Object -Skip 40 -First 30`, which re-runs a whole check (and spends one of the 15)
+to read 30 lines. The `plan2.json` stray was a create call for a numbered copy the Copilot
+instructions name as forbidden: a separate behaviour no paging fixes. Owner ruling 2026-12-16:
+add a read-only `--lines A-B` option to the wrapper's printing verbs and tell Copilot to use it,
+instead of widening the audit per shell spelling.
+
+Copilot cost of the two re-runs (owner reading, S): 481.8 to 727.4 of 1,500 credits, about 246
+credits for 3 recorded sessions (2 runs) and the sessions stop-all killed.

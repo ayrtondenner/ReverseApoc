@@ -11,6 +11,7 @@ import json
 import re
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1057,18 +1058,28 @@ def test_a_stale_lock_is_never_cleared(repo: Path, monkeypatch, capsys):
     assert "another check is running in this attempt" in capsys.readouterr().err
 
 
+def _concrete(form: Sequence[str]) -> list[str]:
+    """`form` with each slot filled: FUNC for <NAME>, 1-5 for <A-B>."""
+    slots = {hooks.ATTEMPT_NAME_SLOT: FUNC, hooks.ATTEMPT_RANGE_SLOT: "1-5"}
+    return [slots.get(token, token) for token in form]
+
+
 def test_attempt_forms_match_the_hook(repo: Path, monkeypatch):
     """F27: the wrapper accepts exactly hooks.ATTEMPT_FORMS (after ATTEMPT_PREFIX)."""
     assert hooks.ATTEMPT_PREFIX[-1] == "attempt"
     parser = build_parser()
     for form in hooks.MATCHING_FORMS:
-        argv = [FUNC if token == hooks.ATTEMPT_NAME_SLOT else token for token in form]
+        argv = _concrete(form)
         assert hooks.attempt_form_matches(argv, hooks.MATCHING_FORMS)
         assert attempt.form_allowed(argv, "matching")
         parser.parse_args(["attempt", *argv])  # no SystemExit
     for bad in (["check", "--sweep", "--sweep"], ["asm", "9x"], ["asm", "--", FUNC],
                 ["asm", FUNC, FUNC], ["context", FUNC], ["context", "--json"], [],
-                ["giveup", "x"], ["giveup", "--json"]):  # fmt: skip
+                ["giveup", "x"], ["giveup", "--json"], ["check", "--lines", "1-5"],
+                ["check", "--sweep", "--lines", "1-5"], ["giveup", "--lines", "1-5"],
+                ["plan", "--lines", "1-5"], ["diff", "--lines", "9-5"], ["asm", "--lines", "0-5"],
+                ["asm", "--lines", "1-5", FUNC], ["context", "--lines=1-5"],
+                ["context", "--lines", "5"]):  # fmt: skip
         assert not attempt.form_allowed(bad), bad
         runner = _use(monkeypatch, FakeRunner(json.dumps(_check_doc(ok=True))))
         assert _run(["attempt", *bad]) == 2, bad
@@ -1245,6 +1256,61 @@ def test_attempt_asm_prints_the_claimed_listing(tree: attempt.Roots, monkeypatch
     assert "func_00099999" in capsys.readouterr().err
     assert _run(["attempt", "asm", "func_00010020"]) == 2  # a row with no listing yet
     assert "reverseapoc asm" in capsys.readouterr().err
+
+
+def test_paged_keeps_lines_a_to_b_and_says_how_many():
+    """Spike 015 (owner ruling 2026-12-16): `--lines A-B` prints lines A..B of the verb's
+    output (fewer when it is shorter) and one last line naming the lines shown of how many."""
+    text = "one\ntwo\nthree\n"
+    assert attempt.paged(text, None) == text
+    assert attempt.paged(text, "2-3") == "two\nthree\n[lines 2-3 of 3]\n"
+    assert attempt.paged(text, "1-1") == "one\n[lines 1-1 of 3]\n"
+    assert attempt.paged(text, "2-70") == "two\nthree\n[lines 2-3 of 3]\n"
+    assert attempt.paged(text, "4-9") == "[no lines 4-9: the output has 3 lines]\n"
+    assert attempt.paged("one\ntwo", "2-2") == "two\n[lines 2-2 of 2]\n"  # no final newline
+    assert attempt.paged("", "1-5") == "[no lines 1-5: the output has 0 lines]\n"
+    assert attempt.paged("one\n", "2-2") == "[no lines 2-2: the output has 1 line]\n"
+
+
+def test_attempt_asm_prints_a_page_of_the_listing(tree: attempt.Roots, monkeypatch, capsys):
+    _claim_b(tree, monkeypatch)
+    first, second = LISTING_B.splitlines()
+    assert _run(["attempt", "asm", "--lines", "2-2"]) == 0
+    assert capsys.readouterr().out == f"{second}\n[lines 2-2 of 2]\n"
+    assert _run(["attempt", "asm", "func_00010000", "--lines", "1-70"]) == 0
+    assert capsys.readouterr().out == LISTING_A + "[lines 1-2 of 2]\n"
+    assert _run(["attempt", "asm", "--lines", "3-9"]) == 0
+    assert capsys.readouterr().out == "[no lines 3-9: the output has 2 lines]\n"
+    assert _run(["attempt", "asm", "--lines", "2-1"]) == 2  # out of order: the usual refusal
+    captured = capsys.readouterr()
+    assert captured.out == "" and "accepts only" in captured.err
+
+
+def test_attempt_context_prints_a_page_and_writes_the_whole_pack(tree: attempt.Roots,
+                                                                 monkeypatch, capsys):  # fmt: skip
+    attempt_dir = _claim_b(tree, monkeypatch)
+    assert _run(["attempt", "context"]) == 0
+    whole = capsys.readouterr().out.splitlines()
+    assert len(whole) > 3
+    assert _run(["attempt", "context", "--lines", "2-3"]) == 0
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == [*whole[1:3], f"[lines 2-3 of {len(whole)}]"]
+    saved = (attempt_dir / "context.md").read_text(encoding="utf-8")
+    assert saved.splitlines() == whole  # the pack file stays whole
+    assert (attempt_dir / "notes.md").as_posix() in captured.err
+
+
+def test_a_cached_asm_prints_a_page_too(tree: attempt.Roots, monkeypatch, capsys, loads):
+    """261109-gzw: a cache hit prints the stored output, paged like a miss; the entry keeps
+    the whole output."""
+    _claim_b_view(tree, monkeypatch)
+    code, whole, _ = _attempt(capsys, "asm", "--lines", "1-1")
+    assert code == 0 and whole == LISTING_B.splitlines()[0] + "\n[lines 1-1 of 2]\n"
+    code, out, _ = _attempt(capsys, "asm")
+    assert code == 0 and out == LISTING_B
+    code, out, _ = _attempt(capsys, "asm", "--lines", "2-2")
+    assert code == 0 and out == LISTING_B.splitlines()[1] + "\n[lines 2-2 of 2]\n"
+    assert len(loads) == 1  # the later two were cache hits
 
 
 def test_attempt_asm_an_undecodable_listing_is_a_tool_error(tree: attempt.Roots, monkeypatch,
@@ -1426,7 +1492,13 @@ VIEW_TEXT = UNIT_TEXT + b"/* the view unit, private to this session */\n"
 VIEW_CFLAGS = "* wcc386@10.6 -4r -s -fpi\nsrc/ufo2p/u_000a34f0.c wcc386@10.6 -4r -ot -s -fpi\n"
 PHASE6_FORMS = (("check",), ("check", "--sweep"), ("asm",), ("asm", hooks.ATTEMPT_NAME_SLOT),
                 ("context",))  # fmt: skip
-MATCHING_FORMS_07_2 = (*PHASE6_FORMS, ("giveup",), ("plan",), ("diff",))  # the matching-only verbs
+# spike 015 (owner ruling 2026-12-16): the read-only paged forms, `--lines A-B`
+PAGED_FORMS = (("asm", "--lines", hooks.ATTEMPT_RANGE_SLOT),
+               ("asm", hooks.ATTEMPT_NAME_SLOT, "--lines", hooks.ATTEMPT_RANGE_SLOT),
+               ("context", "--lines", hooks.ATTEMPT_RANGE_SLOT))  # fmt: skip
+SESSION_FORMS = (*PHASE6_FORMS, *PAGED_FORMS)  # every kind's forms: ATTEMPT_FORMS
+MATCHING_FORMS_07_2 = (*SESSION_FORMS, ("giveup",), ("plan",), ("diff",),
+                       ("diff", "--lines", hooks.ATTEMPT_RANGE_SLOT))  # the matching-only verbs
 
 
 @pytest.fixture
@@ -1626,7 +1698,7 @@ def test_sweep_default_rule_from_view_cflags(view: Path, monkeypatch):
 
 def test_forms_unchanged():
     """D-15, T-07-32: views add no agent form; the roots come only from the driver's env."""
-    assert hooks.ATTEMPT_FORMS == PHASE6_FORMS
+    assert hooks.ATTEMPT_FORMS == SESSION_FORMS
     assert hooks.MATCHING_FORMS == MATCHING_FORMS_07_2
     for flag in ("--src", "--config", "--cflags", "--build", "--log"):
         for kind in hooks.SESSION_KINDS:
@@ -1857,16 +1929,17 @@ def test_readlint_unchecked_unit_is_a_tool_error(readable: Path, monkeypatch, ca
 
 
 def test_readability_forms_unchanged(readable: Path, monkeypatch, capsys):
-    """T-07-92: a readability session gets no new command: ATTEMPT_FORMS is still the five
-    Phase 6 forms and a readlint argument is refused before any run."""
-    assert hooks.ATTEMPT_FORMS == PHASE6_FORMS
+    """T-07-92: a readability session gets no new verb: ATTEMPT_FORMS is still the five Phase 6
+    forms plus their read-only `--lines A-B` slices (spike 015), and a readlint argument is
+    refused before any run."""
+    assert hooks.ATTEMPT_FORMS == SESSION_FORMS
     runner = _use(monkeypatch, FakeRunner(json.dumps(_check_doc(ok=True))))
     for extra in (["--readlint"], ["readlint"], ["check", "--units", CLAIM]):
         assert _run(["attempt", *extra]) == 2
     matching_only = [form for form in hooks.MATCHING_FORMS if form not in hooks.ATTEMPT_FORMS]
-    assert matching_only == [("giveup",), ("plan",), ("diff",)]
+    assert matching_only == [("giveup",), ("plan",), ("diff",), ("diff", "--lines", "<A-B>")]
     for form in matching_only:  # 07.2-02, 07.2-03 (D-26): none in a readability session
-        assert _run(["attempt", *form]) == 2, form
+        assert _run(["attempt", *(_concrete(form))]) == 2, form
     assert runner.calls == []
 
 
@@ -1939,8 +2012,8 @@ def test_giveup_uses_no_check(repo: Path, monkeypatch):
 
 def test_readability_session_has_no_giveup(readable: Path, monkeypatch, capsys):
     """T-07-92, D-26: a readability session's `attempt giveup` exits 2 before any run, even
-    with a valid giveup.json, and ATTEMPT_FORMS is still the five Phase 6 forms."""
-    assert hooks.ATTEMPT_FORMS == PHASE6_FORMS
+    with a valid giveup.json, and ATTEMPT_FORMS is still SESSION_FORMS."""
+    assert hooks.ATTEMPT_FORMS == SESSION_FORMS
     runner = _use(monkeypatch, FakeRunner(json.dumps(_check_doc(ok=True))))
     _giveup(readable.parent, GIVEUP)
     assert _run(["attempt", "giveup"]) == 2
@@ -3273,6 +3346,28 @@ def test_attempt_diff_bounds_its_output(diffed: Path, monkeypatch, capsys):
     assert out[1:4] == ["  run 1 of 2: register", out[2], "  run 2 of 2: branch"]
     assert out[4].startswith("  ... 1 more line not shown; ")
     assert out[4].endswith("checks/0001.diff.json holds every run")
+
+
+def test_attempt_diff_prints_a_page(diffed: Path, monkeypatch, capsys):
+    """Spike 015 (owner ruling 2026-12-16): `attempt diff --lines A-B` prints lines A..B of
+    what `attempt diff` prints, then `[lines A-B of N]`; no check used."""
+    runner = _use(monkeypatch, FakeRunner(json.dumps(_diff_doc()), returncode=1))
+    assert _run(["attempt", "check"]) == 1
+    capsys.readouterr()
+    assert _run(["attempt", "diff"]) == 0
+    whole = capsys.readouterr().out.splitlines()
+    assert _run(["attempt", "diff", "--lines", "2-3"]) == 0
+    assert capsys.readouterr().out.splitlines() == [*whole[1:3], f"[lines 2-3 of {len(whole)}]"]
+    assert len(runner.calls) == 1  # paging ran no check
+
+
+def test_attempt_diff_pages_its_no_diff_line(repo: Path, monkeypatch, capsys):
+    _use(monkeypatch, FakeRunner(json.dumps(_check_doc(ok=True))))
+    assert _run(["attempt", "check"]) == 0
+    capsys.readouterr()
+    assert _run(["attempt", "diff", "--lines", "1-9"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].startswith("check 0001 saved no full diff") and out[1] == "[lines 1-1 of 1]"
 
 
 def test_the_class_line_needs_the_object_this_check_judged(diffed: Path, monkeypatch, capsys):
