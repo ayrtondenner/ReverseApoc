@@ -240,3 +240,17 @@ instead of widening the audit per shell spelling.
 
 Copilot cost of the two re-runs (owner reading, S): 481.8 to 727.4 of 1,500 credits, about 246
 credits for 3 recorded sessions (2 runs) and the sessions stop-all killed.
+
+### Copilot with the page option (2026-12-16, 63588b2c)
+
+Run 20261216-s015r3-sonnet: 6 sessions, then STOPPED guardrail on `reverseapoc-attempt check
+--lines 1-1` (--lines on check, which takes none). Results: tacp 0x00024280 GAVE_UP 88.78%,
+ufo2p 0x000AA140 48.67%, ufo2p 0x000AB090 GAVE_UP with 0 checks, tacp 0x00013690 88.94%,
+tacp 0x0003D160 95.33% (a new best; both Codex arms stopped at 94.86%), tacp 0x00049EC0 GAVE_UP
+46.98%. Over four Copilot runs: 10 recorded sessions, 0 exact. Owner reading during the run:
+959.1 of 1,500 credits (at least 593 since 365.9 before 015b).
+
+The writing-skills pass that followed (cf8be7ab) taught the skill the page and that check takes
+none (its detail is in `attempt diff`): baseline 0 of 5 sliced an output, final text 3 of 3 on
+all three test questions. The paper carries both (facts-1216c, 06-agents-and-drive and
+08-results).
