@@ -925,6 +925,49 @@ def test_copilot_audit_passes_one_wrapper_form_cut_by_head(tmp_path):
                                              spills={SPILL}), command  # fmt: skip
 
 
+SELECT_CUTS = ("reverseapoc-attempt asm | Select-Object -First 3",  # run 20261215-s015r-sonnet,
+               "reverseapoc-attempt asm | Select-Object -First 1")  # its two STOPPED commands
+
+
+def test_copilot_audit_passes_one_wrapper_form_cut_by_select_object_first(tmp_path):
+    """Owner ruling 2026-12-16 (spike 015f, run 20261215-s015r-sonnet stopped on Sonnet's
+    `reverseapoc-attempt asm | Select-Object -First 3`): PowerShell's spelling of the head cut,
+    ` | Select-Object -First N`, is known on the same exact terms. Only -First: no -Last, -Skip,
+    -Property, alias, second pipe or chain; the wrapper part must pass the exact check."""
+    attempt = tmp_path / "attempt-1"
+    attempt.mkdir()
+    wrapper = session.COPILOT_WRAPPER
+    for command in (*SELECT_CUTS, f"{wrapper} diff | Select-Object -First 60"):
+        assert driver.copilot_command_strays([command], attempt_dir=attempt,
+                                             spills={SPILL}) == [], command  # fmt: skip
+    bad = (f"{wrapper} nope | Select-Object -First 3", "Get-Date | Select-Object -First 3",
+           f"{wrapper} asm | Select-Object -Last 3", f"{wrapper} asm | Select-Object -Skip 3",
+           f"{wrapper} asm | Select-Object -First", f"{wrapper} asm | Select-Object -First 0",
+           f"{wrapper} asm | Select-Object -First 03", f"{wrapper} asm | Select-Object -First $n",
+           f"{wrapper} asm | Select-Object -First 3 -Last 1", f"{wrapper} asm | select -First 3",
+           f"{wrapper} asm | Select -First 3", f"{wrapper} asm | Select-Object -first 3",
+           f"{wrapper} asm | Select-Object -Property x -First 3",
+           f"{wrapper} asm | Select-Object -First 3 | Out-File f",
+           f"{wrapper} asm | Select-Object -First 3 > f",
+           f"{wrapper} asm  | Select-Object -First 3",
+           f"{wrapper} asm | Select-Object  -First 3", f"{wrapper} asm | Select-Object -First 3 ",
+           f"{wrapper} asm; Select-Object -First 3", f"{wrapper} --help | Select-Object -First 3",
+           f"{wrapper} context; {wrapper} asm | Select-Object -First 3",
+           "uv run --frozen reverseapoc attempt asm | Select-Object -First 3",
+           f"{wrapper} check --note=orig/x | Select-Object -First 3")  # fmt: skip
+    for command in bad:
+        assert driver.copilot_command_strays([command], attempt_dir=attempt,
+                                             spills={SPILL}), command  # fmt: skip
+
+
+def test_the_select_object_cut_stays_copilot_only():
+    """The 2026-12-16 ruling, like the head cut's, widens the Copilot audit only."""
+    uv_spelling = "uv run --frozen reverseapoc attempt asm | Select-Object -First 3"
+    for command in (*SELECT_CUTS, uv_spelling):
+        assert not hooks.bash_allowed(command, kind=driver.MATCHING_KIND), command
+        assert driver.codex_command_strays([command]), command
+
+
 def test_the_head_cut_stays_copilot_only():
     """Owner ruling 2026-12-15 widened the Copilot audit only: the Claude hooks' Bash rule and
     the Codex audit (agy's commands use it too) still refuse a wrapper form cut by `head`."""

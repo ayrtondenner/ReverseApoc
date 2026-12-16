@@ -1947,14 +1947,16 @@ _COPILOT_SPILL_CUT = re.compile(r"(Get-Content.*) \| Select-Object -(?:First|Las
 
 
 # Owner ruling 2026-12-15 (spike 015b, run 20261215-s015-sonnet): one exact wrapper form, as the
-# whole command, may be cut by ` | head -N`.
+# whole command, may be cut by ` | head -N`. Owner ruling 2026-12-16 (spike 015f, run
+# 20261215-s015r-sonnet): or by PowerShell's spelling of it, ` | Select-Object -First N`.
 _COPILOT_HEAD_CUT = re.compile(rf"{re.escape(COPILOT_WRAPPER)} (\S|\S.*\S)"
-                               r" \| head -[1-9][0-9]{0,5}")  # fmt: skip
+                               r" \| (?:head -|Select-Object -First )[1-9][0-9]{0,5}")  # fmt: skip
 
 
 def _copilot_head_cut(command: str) -> bool:
-    """`command` is exactly `<wrapper> <form> | head -N`, single-spaced, `<form>` passing the
-    exact check unchanged (no help, discard or `;` chain beside the cut)."""
+    """`command` is exactly `<wrapper> <form> | head -N` or `... | Select-Object -First N`,
+    single-spaced, `<form>` passing the exact check unchanged (no help, discard or `;` chain
+    beside the cut)."""
     cut = _COPILOT_HEAD_CUT.fullmatch(command)
     if cut is None:
         return False

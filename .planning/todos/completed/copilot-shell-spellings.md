@@ -114,3 +114,12 @@ that is exactly `reverseapoc-attempt <form> | head -N`, single-spaced, N a posit
 other pipe target, `head` flag or file, second pipe, redirect, discard suffix, help form, `;`
 chain, or `head` before the wrapper. test_the_head_cut_stays_copilot_only pins the Claude hooks'
 Bash rule and the Codex audit (agy's commands use it too) as refusing the same command.
+
+**2026-12-16 (owner ruling, spike 015f):** run 20261215-s015r-sonnet stopped on
+`reverseapoc-attempt asm | Select-Object -First 3` (and `-First 1`): Copilot's shell is
+PowerShell, which has no `head`, so the model used that shell's own cut. The same exact shape now
+accepts ` | Select-Object -First N` beside ` | head -N` (test-first:
+test_copilot_audit_passes_one_wrapper_form_cut_by_select_object_first). Only `-First`: no `-Last`,
+`-Skip`, `-Property`, alias (`select`, `Select`) or lower-case flag, and the same single-space,
+N, chain and redirect limits. test_the_select_object_cut_stays_copilot_only pins the Claude hooks
+and the Codex audit as refusing it.
