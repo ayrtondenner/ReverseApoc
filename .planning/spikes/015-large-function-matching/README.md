@@ -219,3 +219,12 @@ new tooling. Sol remains the better Codex arm at this size.
 
 Plan cost, round 2 (records; the owner's meters not yet read): Sol 15 sessions, Terra 12 plus 20
 usage-limit waits. Copilot's second stop spent credits on 1 recorded and 3 killed sessions.
+
+### Copilot re-run (2026-12-16, after the Select-Object -First N ruling, 205b2acd)
+
+Run 20261216-s015r2-sonnet: STOPPED guardrail after 2 recorded sessions (tacp 0x00024280 PARTIAL
+88.62%, tacp 0x00049EC0 GAVE_UP 43.79%, best C kept in both). Sonnet paged the wrapper's output,
+`reverseapoc-attempt check | Select-Object -Skip 40 -First 30`, beyond the ruled shape, and the
+transcript audit also flagged attempt-1/plan2.json. Three runs, three new shell spellings: each
+exact-shape widening is followed by another idiom, and each stop kills the other workers' sessions.
+Copilot stays unproven at this size (0 exact in 4 recorded sessions).
