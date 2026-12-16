@@ -4,7 +4,7 @@ idea: night-economics
 name: large-function-matching
 type: comparison
 validates: "Given one frozen 20-pick sample of Tier 1 must-match rows of 256 B and up, when Codex GPT-6.1 Sol (015a), Copilot Claude Sonnet 5.5 (015b) and Codex GPT-6.1 Terra (015c, control) each run every pick once as a --hold drive, then we know which arm, if any, matches large functions at a useful rate (3 or more exact of 20) and at what plan cost"
-verdict: PARTIAL
+verdict: INVALIDATED
 related: [010, 011, 012, 013]
 tags: [256b, large-functions, near-miss, codex, copilot, hold, tier-1]
 ---
@@ -159,3 +159,63 @@ round 1 is the pack: a 32,768-byte cap and the earlier best C cut last for rows 
 Note: every round-1 attempt is now in the picks' records too, so round 2 also carries one more
 attempt record and give-up per pick than round 1 did.
 Round 2 runs `picks-r2.txt`: the 15 picks left after round 1 landed tacp 0x0005CA80.
+
+### Round 2 results
+
+- 015f, run 20261215-s015r-sonnet (Copilot Sonnet 5.5): STOPPED guardrail after 1 recorded
+  session. Sonnet trimmed the wrapper's output the PowerShell way,
+  `reverseapoc-attempt asm | Select-Object -First 3` (and `-First 1` in a second session), which
+  the `head -N` ruling does not cover. Copilot's shell is PowerShell, so `head` would fail there
+  anyway. Open: whether to accept `| Select-Object -First N` by the same exact-shape rule.
+- 015d, run 20261215-s015r-sol (Codex Sol): ENDED, max sessions, 15 sessions.
+- 015e, run 20261215-s015r-terra (Codex Terra): 12 sessions, then the Codex 5-hour window ran
+  out (20 limit waits, 5,520 s); stopped by `drive-stop` under the owner's grant (2026-12-16).
+  Not run: tacp 0x0004D870, ufo2p 0x00050D70, ufo2p 0x0005AE20.
+
+From `results.py` (both rounds; r2 keeps the earlier best C in every pack, 0 of 27 cut):
+
+| Pick | Size | Earlier best | Sol r1 | Sol r2 | Terra r1 | Terra r2 |
+|---|---|---|---|---|---|---|
+| ufo2p 0x000AB090 | 387 | 99.96 | 91.09 | 97.81 | 94.89 | 97.81 |
+| tacp 0x0005CA80 | 640 | 83.97 | **EXACT** | landed | 91.18 | landed |
+| tacp 0x00013690 | 558 | 92.33 | 91.46 | 91.46 | 91.46 | 91.46 |
+| tacp 0x000ABAD0 | 512 | 83.08 | 82.85 | 82.75 | 81.81 | 83.15 |
+| ufo2p 0x00049A80 | 576 | 86.63 | 89.17 | 92.58 | 69.10 | 89.17 |
+| tacp 0x00024280 | 267 | 90.10 | 88.78 | 88.93 | 83.97 | 90.10 |
+| tacp 0x0004D870 | 560 | 82.17 | 84.63 | 82.17 | 78.36 | not run |
+| tacp 0x00063C90 | 800 | 83.23 | 88.49 | 88.32 | 86.48 | 86.86 |
+| tacp 0x0001E900 | 559 | 94.92 | 90.55 | 97.32 | 86.10 | 94.92 |
+| tacp 0x0003D160 | 379 | 94.86 | 93.43 | 94.86 | 92.43 | 94.86 |
+| ufo2p 0x000AA140 | 352 | 61.11 | 58.80 | 58.80 | 61.29 | 61.11 |
+| ufo2p 0x00099DB0 | 752 | 78.17 | 79.06 | 83.73 | 76.37 | 78.17 |
+| ufo2p 0x00050D70 | 304 | 67.13 | 64.76 | 67.13 | 66.77 | not run |
+| tacp 0x00049EC0 | 576 | 47.82 | 49.77 | 51.46 | 46.88 | 46.88 |
+| ufo2p 0x000A8970 | 448 | 72.65 | 69.91 | 72.65 | 67.84 | 72.65 |
+| ufo2p 0x0005AE20 | 1184 | 59.28 | over cap | 63.32 | over cap | not run |
+
+| Arm | Sessions | Exact | Best up / equal / down (2 decimals) | Checks | Session minutes |
+|---|---|---|---|---|---|
+| Sol r1 | 15 | 1 | 5 / 0 / 9 | 69 | 117 |
+| Sol r2 | 15 | 0 | 6 / 4 / 5 | 67 | 131 |
+| Terra r1 | 15 | 0 | 3 / 0 / 12 | 76 | 117 |
+| Terra r2 | 12 | 0 | 3 / 6 / 3 | 93 | 148 |
+
+### Verdict
+
+**INVALIDATED** for "a stronger model, or keeping the near-miss material, is enough": over both
+rounds the Codex arms matched 1 of 57 sessions at 256 B and up, below the bar of 3 per arm, and
+round 2 matched none of 27. Copilot could not run unattended (2 guardrail stops).
+
+What the pack change did do: with the earlier best C kept, sessions stopped losing ground (rows
+that fell below the earlier best went from 9 to 5 on Sol and 12 to 3 on Terra; 10 of 27 round-2
+sessions ended exactly on the earlier best), and the 1 KB+ row could run at all (63.32%, a new
+best). So the cap was hiding the near-miss material, and it was worth fixing (2d4802ca stays). It
+does not convert near-misses into matches: sessions now restart from the best C and stall at it.
+
+Signal for the build: at 256 B and up the limit is no longer context but the per-session search.
+The next spike is the one this spike named as the fallback: block-wise matching (match a large
+function a basic block or region at a time against objdiff's per-instruction diff), which needs
+new tooling. Sol remains the better Codex arm at this size.
+
+Plan cost, round 2 (records; the owner's meters not yet read): Sol 15 sessions, Terra 12 plus 20
+usage-limit waits. Copilot's second stop spent credits on 1 recorded and 3 killed sessions.
