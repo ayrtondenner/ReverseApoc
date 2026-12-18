@@ -80,7 +80,29 @@ unsigned char func_0007A0D0(unsigned char i)
     return D_00293050[i];
 }
 
-INCLUDE_ASM(func_0007A0E0);
+/* Same cell address as func_0007A0A0 (x, y, z); the byte's top two bits must be 2, then its low six bits index D_00293050. */
+unsigned char func_0007A0E0(int x, int y, int z)
+{
+    unsigned char *p;
+    unsigned char r;
+    unsigned char b;
+    int t;
+
+    p = (unsigned char *)(D_001D3738 + D_001C6F18[z] + D_001C6F1C[y] + x);
+    t = *p >> 6;
+    r = 0;
+    if (t == 2) {
+        b = *p;
+        if ((b >> 6) == t) {
+            b &= 63;
+        } else {
+            b = 0;
+        }
+        r = D_00293050[b];
+    }
+    return r;
+}
+
 INCLUDE_ASM(func_0007A140);
 INCLUDE_ASM(func_0007A3A0);
 INCLUDE_ASM(func_0007A500);
