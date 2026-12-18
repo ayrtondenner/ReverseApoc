@@ -7,8 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_00051BE0);
-
 struct unk_00C9 {
     /* 0x00 */ u8 pad_00[0xB3];
     /* 0xB3 */ u8 unk_B3;
@@ -23,6 +21,24 @@ extern short hover_info_changed;
 extern short D_00183A80;
 
 void func_0006BD50(void);
+
+void func_00051BE0(void)
+{
+    int value;
+    int i;
+
+    if (D_00183A58 > 0) {
+        value = D_00182B08[D_00183A42]->unk_C8;
+        value = (value != 1);
+        for (i = 0; i < D_00183A58; i++) {
+            if (D_00182B08[i]->unk_B3 != 2)
+                D_00182B08[i]->unk_C8 = value;
+        }
+        hover_info_changed = 1;
+        D_00183A80 = 1;
+        func_0006BD50();
+    }
+}
 
 void func_00051C70(void)
 {
