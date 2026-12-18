@@ -18,7 +18,6 @@ INCLUDE_ASM(func_00058110);
 INCLUDE_ASM(func_000581C0);
 INCLUDE_ASM(func_00058830);
 INCLUDE_ASM(func_00058A20);
-INCLUDE_ASM(func_00058A50);
 struct unk_001A {
     /* 0x00 */ s8 type;
     /* 0x01 */ u8 f_01;
@@ -39,6 +38,58 @@ struct unk_001A {
 }; /* size: 0x1A */
 
 extern struct unk_001A D_001C6F70[];
+
+/* The source record: a 0x26-byte element of the D_002B1EF4 array. */
+struct unk_0026 {
+    /* 0x00 */ u8 pad_00[4];
+    /* 0x04 */ u8 f_04;
+    /* 0x05 */ u8 pad_05[0x1b];
+    /* 0x20 */ s8 f_20;
+    /* 0x21 */ u8 pad_21;
+    /* 0x22 */ s16 f_22;
+    /* 0x24 */ u8 pad_24[2];
+}; /* size: 0x26 */
+
+extern struct unk_0026 D_002B1EF4[];
+
+/* void: EAX holds the loop index at ret and no caller is known to read it. */
+void func_00058A50(s16 a, s16 b, s16 c, struct unk_0026 *source,
+                   s16 d, s16 e, s16 f, s16 g)
+{
+    struct unk_001A *p;
+    s16 i;
+
+    p = D_001C6F70;
+    i = 0;
+    do {
+        if (p->type == -1) {
+            break;
+        }
+        i++;
+        p++;
+    } while (i < 400);
+    if (i < 400) {
+        p->type = source->f_20;
+        p->f_01 = source->f_04;
+        p->f_04 = a;
+        p->f_02 = f;
+        p->f_06 = b;
+        p->f_0A = d;
+        p->f_16 = ((long)source - (long)D_002B1EF4) / 0x26;
+        p->f_10 = g;
+        p->f_08 = c;
+        if (p->type == 4 || p->type == 2) {
+            p->f_0A += p->f_01 / p->f_02 / 2 * 2 + 10;
+        }
+        p->f_0C = e;
+        p->f_0E = -1;
+        if (source->f_22 == 2) {
+            p->f_0E = 0x1e;
+        }
+        p->f_19 = 0;
+        p->f_18 = 0;
+    }
+}
 
 void func_00058B30(s16 a, s16 b, s16 c, s16 d, s16 e, s16 f)
 {
