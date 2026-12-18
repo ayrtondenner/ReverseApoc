@@ -114,7 +114,28 @@ void func_00041660(short a, int b, int c)
     }
 }
 
-INCLUDE_ASM(func_000416C0);
+/* void: the bytes cannot tell, EAX just holds the loop bound at ret. */
+void func_000416C0(int a, int b)
+{
+    struct unk_0016 *p;
+    int i;
+    int j;
+    u8 unit;
+
+    for (i = 0, j = 0; i < D_000E6D42; i++) {
+        if (*(short *)((char *)D_001B24AC + j) != a) {
+            p = func_00021180();
+            if (p != 0) {
+                unit = *(u8 *)((char *)D_001B24AC + j);
+                p->kind = 6;
+                p->unit = unit;
+                p->field_0E = a;
+                p->field_12 = b;
+            }
+        }
+        j += 2;
+    }
+}
 
 /* void: the bytes cannot tell, EAX just holds the loop bound at ret. */
 void func_00041720(short a, int b, int c, int d)
