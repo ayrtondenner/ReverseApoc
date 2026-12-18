@@ -729,6 +729,122 @@ def test_region_board_under_256_is_empty(tmp_path: Path):
     assert attempt.region_board(claim.attempt_dir, claim, 0x100) != []
 
 
+# ---- spike 016e: the length line leads a 256 B+ row's board (length shifts first) ----
+
+LENGTH = "    length: "
+
+
+def _side(length: int) -> dict:
+    return {"length": length, "blocks": 3, "branches": 2}
+
+
+def _length_doc(regions: list[int], ours: int, original: int) -> dict:
+    doc = _regions_doc(regions)
+    doc["functions"][0]["shape"] = {"ours": _side(ours), "original": _side(original)}
+    return doc
+
+
+def _diff_run(klass: str, ours: list[int], original: list[int], at: tuple[int, int]) -> dict:
+    """A made-up run of a saved diff: the offsets (from the row start) of each side's
+    instructions and where each side's span starts."""
+    start = 0x000A3980
+    return {"class": klass,
+            "ours": [_insn(f"0x{start + k:08X}", "inc", "eax") for k in ours],
+            "original": [_insn(f"0x{start + k:08X}", "inc", "eax") for k in original],
+            "ours_at": f"0x{start + at[0]:08X}",
+            "original_at": f"0x{start + at[1]:08X}"}  # fmt: skip
+
+
+def _saved_runs(monkeypatch: pytest.MonkeyPatch, runs: list[dict]) -> None:
+    """Make the wrapper's full diff of the run these made-up `runs` (no object is compiled)."""
+
+    def saved(claim, roots, n, ran):
+        path = claim.attempt_dir / "checks" / f"{n:04d}.diff.json"
+        path.write_text(json.dumps({"class": "size", "differing": 43, "first_va": "0x000A3985",
+                                    "whole": True, "runs": runs}), encoding="utf-8")  # fmt: skip
+
+    monkeypatch.setattr(attempt, "_save_diff", saved)
+
+
+INSERTION = [_diff_run("register", [5], [5], (5, 5)),
+             _diff_run("size", [0x118], [], (0x118, 0x118)),
+             _diff_run("register", [0x220], [0x21F], (0x220, 0x21F))]  # fmt: skip
+
+
+def test_a_length_change_leads_the_board_and_shifts_later_regions(repo: Path, monkeypatch,
+                                                                    capsys):  # fmt: skip
+    _claimed_length(0x300)
+    _saved_runs(monkeypatch, INSERTION)
+    doc = _length_doc([0, 3, 40], ours=0x301, original=0x300)
+    _use(monkeypatch, FakeRunner(json.dumps(doc), returncode=1))
+    assert _run(["attempt", "check"]) == 1
+    out = capsys.readouterr().out.splitlines()
+    head = out.index(BOARD_HEAD)
+    assert out[head - 1] == (f"{LENGTH}ours 769 B, original 768 B (+1 B); first count change at "
+                             "original +0x118, ours +0x118: 1 instruction inserted in ours "
+                             "(class size); fix it first: the regions after it are shifted "
+                             "echoes")  # fmt: skip
+    assert out[head + 1 : head + 4] == [
+        "    0x000-0x0FF  exact in 0001",
+        "    0x100-0x1FF  closest 0001 (3 differ)",
+        "    0x200-0x2FF  closest 0001 (40 differ)  shifted",
+    ]
+
+
+def test_a_missing_instruction_is_named_from_ours(repo: Path, monkeypatch, capsys):
+    _claimed_length(0x300)
+    _saved_runs(monkeypatch, [_diff_run("size", [], [0x204, 0x206], (0x204, 0x204))])
+    doc = _length_doc([0, 0, 9], ours=0x2FC, original=0x300)
+    _use(monkeypatch, FakeRunner(json.dumps(doc), returncode=1))
+    assert _run(["attempt", "check"]) == 1
+    out = capsys.readouterr().out.splitlines()
+    assert (f"{LENGTH}ours 764 B, original 768 B (-4 B); first count change at original "
+            "+0x204, ours +0x204: 2 instructions missing from ours (class size); fix it first: "
+            "the regions after it are shifted echoes") in out  # fmt: skip
+    assert "    0x200-0x2FF  closest 0001 (9 differ)" in out  # the shift's own region
+
+
+def test_equal_length_with_register_runs_says_no_length_change(repo: Path, monkeypatch, capsys):
+    _claimed_length(0x200)
+    _saved_runs(monkeypatch, [_diff_run("register", [5], [5], (5, 5)),
+                              _diff_run("register", [0x120], [0x120], (0x120, 0x120))])  # fmt: skip
+    _use(monkeypatch, FakeRunner(json.dumps(_length_doc([1, 1], 0x200, 0x200)), returncode=1))
+    assert _run(["attempt", "check"]) == 1
+    out = capsys.readouterr().out.splitlines()
+    head = out.index(BOARD_HEAD)
+    assert out[head - 1] == (f"{LENGTH}ours 512 B, original 512 B (same); no run changes the "
+                             "instruction count")  # fmt: skip
+    assert out[head + 1 :][:2] == ["    0x000-0x0FF  closest 0001 (1 differ)",
+                                   "    0x100-0x1FF  closest 0001 (1 differ)"]  # fmt: skip
+
+
+def test_no_length_line_under_256(repo: Path, monkeypatch, capsys):
+    _claimed_length(0xF0)
+    _saved_runs(monkeypatch, INSERTION)
+    _use(monkeypatch, FakeRunner(json.dumps(_length_doc([5], 0xF1, 0xF0)), returncode=1))
+    assert _run(["attempt", "check"]) == 1
+    out = capsys.readouterr().out
+    assert LENGTH not in out and "shifted" not in out
+
+
+def test_no_length_line_without_a_saved_diff(repo: Path, monkeypatch, capsys):
+    """No diff is saved when the bytes match (or it does not read): the class line says why."""
+    _claimed_length(0x200)
+    monkeypatch.setattr(attempt, "_save_diff", lambda *_: None)
+    _use(monkeypatch, FakeRunner(json.dumps(_length_doc([1, 1], 0x200, 0x200)), returncode=1))
+    assert _run(["attempt", "check"]) == 1
+    assert LENGTH not in capsys.readouterr().out
+
+
+def test_a_malformed_saved_diff_shows_no_length_line(repo: Path, monkeypatch, capsys):
+    _claimed_length(0x200)
+    _saved_runs(monkeypatch, [{"class": "size"}])
+    _use(monkeypatch, FakeRunner(json.dumps(_length_doc([1, 1], 0x200, 0x200)), returncode=1))
+    assert _run(["attempt", "check"]) == 1
+    out = capsys.readouterr().out
+    assert LENGTH not in out and BOARD_HEAD in out.splitlines()
+
+
 def test_region_summary():
     entry = _regions_doc([0, 3, 12])["functions"][0]
     assert attempt.region_summary(entry) == "regions 0:0 1:3 2:12"
