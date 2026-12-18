@@ -146,3 +146,34 @@ Code`): F-0007 and F-0124 rejected and replaced by owner proposals F-0140 (tacp 
 func_0005F3E0 plus the waived rewrite of func_0005F3B0 quoting the 2026-12-09 ruling, landed
 6fa62aca). Nit: F-0141's commit lists func_0005F3B0 under both "keeps" and "rewrites". F-0127:
 func_000AB240 queued (todo match-func-000AB240). The rest stay blocked as listed.
+
+## Status (2026-12-18, spike 016 follow-ups, in a clone during run 20261218-claude-spend)
+
+Nothing regated, so the queue is unchanged (it still ends at F-0142). Regate logs stayed in the
+clone's build/flags/.
+
+- **F-0114** (tacp u_000a1610): the 3 conflicting declarations were merged by hand, then
+  `flags adopt` and `regate` were run. func_000A1610 came out at 79.47% and func_000A1760 at
+  53.74%. Under `-ox`, wcc386 shares the two functions' identical tail inside one unit, so ours
+  is 189 B against 329. The original does not share it: the unit boundary is suspect (todo
+  suspected-bad-splits). Owner ruling: split the unit?
+- **ufo2p func_00050A20 and func_00050A80** (u_000502b0, `-ox` F-0071): the same effect. Each
+  saved exact check was exact only because it broke the matched func_000509C0 (three identical
+  tails, so only one can match in this unit). The same ruling applies.
+- **F-0075** (tacp func_0004DAA0): no repair that only changes declarations exists. The callers
+  pass an int and the hit takes a struct pointer, and wcc386 refuses that under any prototype.
+  The 2026-12-04 `#define` cast merge gets func_0004D220, func_0004D270 and func_0004DAA0 to
+  100% in a unit check. func_0004D2D0 is 112 B against 106 (data-in-code row D_0004D33C follows
+  it) and passes only when it is the last function in the file. With func_0004D2D0 left as
+  INCLUDE_ASM the unit passes, but `flags adopt` cannot express that. Owner ruling: may the cast
+  form land, and may func_0004D2D0 be dropped for now?
+- **F-0143** (new, tacp func_000A37A0 from run 20261119-3s-new): the hit is 100%, but under
+  `-oneatx` the unit's matched func_000A3460 falls to 98.85% (its last byte). The unit's landed
+  rule is `-ox` (F-0081). This joins the "rule breaks a matched sibling" group.
+- **F-0144** (new, ufo2p func_00049A80): 88.96% in the whole-unit build (624 B against 576), and
+  the matched func_0004A1E0 fails its relocation check. The landed rule is `-ox` (F-0120).
+  Same group.
+- **ufo2p func_000A8970**: `flags propose --from-attempts 20261215-s015-sol` aborts with
+  `error: func_000A8D70`, an uncaught SpliceConflict in contextpack.in_address_order. The hit
+  declares func_000A8D70 as an extern prototype and also defines it. That is a tool defect;
+  the only other route is `--owner`.
