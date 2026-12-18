@@ -9,7 +9,6 @@
 
 INCLUDE_ASM(func_000477B0);
 INCLUDE_ASM(func_000477F0);
-INCLUDE_ASM(func_00047D70);
 INCLUDE_ASM(func_00047FB0);
 INCLUDE_ASM(func_000480B0);
 #include "common.h"
@@ -34,6 +33,64 @@ void func_00016F2B(char *, int, int);
 extern u8 D_000D5060;
 extern int D_000E0CCC;
 void func_00049FC0(void);
+
+struct unk_0276 {
+    /* 0x000 */ u8 pad_000[2];
+    /* 0x002 */ s16 type;
+    /* 0x004 */ u8 pad_004[0x2c];
+    /* 0x030 */ s16 x;
+    /* 0x032 */ s16 y;
+    /* 0x034 */ u8 pad_034[0xc];
+    /* 0x040 */ s16 width;
+    /* 0x042 */ s16 height;
+    /* 0x044 */ u8 pad_044[0x24];
+    /* 0x068 */ s16 sprite;
+    /* 0x06a */ u8 pad_06a[0xa0];
+    /* 0x10a */ s16 state;
+    /* 0x10c */ u8 pad_10c[0x20];
+    /* 0x12c */ s16 owner;
+    /* 0x12e */ u8 pad_12e[0x46];
+    /* 0x174 */ u8 layer;
+    /* 0x175 */ u8 pad_175[0x101];
+}; /* size: 0x276 */
+extern struct unk_0276 D_00160FD8[];
+u8 func_00092270(int, int);
+void func_000487A0(char *p1, u16 p2, u16 p3);
+
+void func_00047D70(void)
+{
+    struct unk_0276 *p;
+    s16 sprite, i, row, col, x, y;
+
+    p = D_00160FD8;
+    for (i = 0; i < 80; i++, p++) {
+        if (p->type != -1 && p->layer == D_000D5060 &&
+            (p->owner == 0 || p->state == -1) &&
+            p->x + p->width > D_000D4D72 && p->x < D_000D4D72 + 80 &&
+            p->y + p->height > D_000D4D74 && p->y < D_000D4D74 + 44) {
+            x = (p->x - D_000D4D72) * 8;
+            y = (p->y - D_000D4D74) * 8;
+            if (p->type == 0) sprite = 0x220;
+            else if (p->width > 1) sprite = 0x221;
+            else sprite = p->sprite + 0x225;
+            if (p->owner == 0) sprite += 14;
+            else if (!func_00092270(p->owner, 0) && !func_00092270(0, p->owner)) sprite += 28;
+            for (row = 0; row < p->height; row++) {
+                for (col = 0; col < p->width; col++) {
+                    if (x >= 0 && x < 640 && y >= 0 && y < 352) {
+                        int offset;
+                        offset = sprite * 4;
+                        ((void (*)(char *, int, int))func_000487A0)(D_00182DB4 + *(int *)((char *)D_00182D68 + offset), x, y);
+                    }
+                    x += 8;
+                    sprite++;
+                }
+                y += 8;
+                x -= p->width * 8;
+            }
+        }
+    }
+}
 
 void func_00047B70(u8 layers)
 {
