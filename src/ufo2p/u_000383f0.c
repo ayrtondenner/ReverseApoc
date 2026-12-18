@@ -46,16 +46,18 @@ void func_000383F0(struct unk_0064 *p)
     func_00038590(value, p->f_30, p->f_32, p->f_34);
 }
 
-INCLUDE_ASM(func_00038490);
-
 struct unk_00F8 {
     /* 0x00 */ u8 pad_00[0x30];
     /* 0x30 */ s16 f_30;
     /* 0x32 */ s16 f_32;
     /* 0x34 */ s16 f_34;
-    /* 0x36 */ u8 pad_36[0x30];
+    /* 0x36 */ u8 pad_36[0x0A];
+    /* 0x40 */ s16 f_40;
+    /* 0x42 */ u8 pad_42[0x24];
     /* 0x66 */ s16 f_66;
-    /* 0x68 */ u8 pad_68[0x8E];
+    /* 0x68 */ u8 pad_68[0x04];
+    /* 0x6C */ s16 f_6C;
+    /* 0x6E */ u8 pad_6E[0x88];
     /* 0xF6 */ s16 f_F6;
 }; /* size: 0xF8 */
 
@@ -73,6 +75,34 @@ void func_00038510(struct unk_00F8 *p)
         sVar1 = 0x71;
     }
     func_00038590(sVar1, p->f_30, p->f_32, p->f_34);
+}
+
+/* Defined after func_00038510: defined first, it let func_00038510's tail jump into its own. */
+void func_00038490(struct unk_00F8 *p)
+{
+    s16 v;
+    s16 sVar;
+
+    v = p->f_66;
+    if (v < 8) {
+        sVar = v + 0x14;
+        if (p->f_6C == 1) {
+            sVar += 8;
+        }
+        if (p->f_6C == -1) {
+            sVar += 0x10;
+        }
+    } else if (p->f_6C == 1) {
+        sVar = 0x2c;
+    } else if (p->f_6C == -1) {
+        sVar = 0x2d;
+    } else {
+        sVar = 0x2e;
+    }
+    if (p->f_40 == 2) {
+        sVar += 0x32;
+    }
+    func_00038590(sVar, p->f_30, p->f_32, p->f_34);
 }
 
  /* size: 0x64 */
