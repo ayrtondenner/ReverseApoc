@@ -7,7 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_000613D0);
 struct unk_0022;
 
 struct unk_0030 {
@@ -50,4 +49,81 @@ int func_000614C0(s16 idx, struct unk_0022 *p)
         }
     }
     return result;
+}
+
+struct unk_049C {
+    /* 0x000 */ u8 pad_000[0x32];
+    /* 0x032 */ s16 field_32;
+    /* 0x034 */ s16 field_34;
+    /* 0x036 */ u8 pad_036[0x74];
+    /* 0x0AA */ s16 field_aa;
+    /* 0x0AC */ s16 field_ac;
+    /* 0x0AE */ s16 field_ae;
+    /* 0x0B0 */ u8 pad_0b0[0x172];
+    /* 0x222 */ u16 field_222;
+    /* 0x224 */ u8 pad_224[0x278];
+}; /* size: 0x49C */
+
+struct unk_0026 {
+    /* 0x00 */ u8 pad_00[4];
+    /* 0x04 */ u8 field_04;
+    /* 0x05 */ u8 pad_05[0x1b];
+    /* 0x20 */ u8 field_20;
+    /* 0x21 */ u8 pad_21[3];
+    /* 0x24 */ s16 field_24;
+}; /* size: 0x26 */
+
+struct unk_0008 {
+    /* 0x00 */ s16 field_00;
+    /* 0x02 */ s16 field_02;
+    /* 0x04 */ s16 field_04;
+    /* 0x06 */ s16 field_06;
+}; /* size: 0x8 */
+
+extern struct unk_049C tacrec_table[];
+extern struct unk_0026 D_002B1EF4[];
+
+struct unk_0008 func_0007DC50(struct unk_049C *p, int x, int y, int z, u8 a, u8 b, u8 c);
+
+int func_000613D0(int a, int b, int c)
+{
+    int answer;
+    struct unk_049C *p;
+    struct unk_049C *q;
+    struct unk_0026 *r;
+    struct unk_0008 res;
+    int idx;
+
+    answer = 0;
+    p = &tacrec_table[(short)a];
+    q = &tacrec_table[(short)c];
+    if ((short)b == 0) {
+        idx = p->field_32;
+    } else {
+        idx = p->field_34;
+    }
+    r = (struct unk_0026 *)(D_000EA2BE + idx);
+    r = &D_002B1EF4[((struct unk_0030 *)r)->c_0c];
+    if (r->field_24 != 0) {
+        res = func_0007DC50(p, q->field_aa, q->field_ac, q->field_ae, r->field_04,
+                            r->field_24, r->field_20);
+        switch (p->field_222) {
+        case 0:
+            if (res.field_00 != 0) {
+                answer = 1;
+            }
+            break;
+        case 1:
+            if (res.field_00 != 0 && res.field_06 < 20) {
+                answer = 1;
+            }
+            break;
+        case 2:
+            if (res.field_00 != 0 && res.field_06 < 0) {
+                answer = 1;
+            }
+            break;
+        }
+    }
+    return answer;
 }
