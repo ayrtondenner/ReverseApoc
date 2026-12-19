@@ -11,6 +11,25 @@ Entry format:
 - Why it matters and what we will do differently.
 ```
 
+## 2026-12-18: large near-miss rows stall on length shifts, not registers (spike 016)
+
+- Exact 0x100 regions are rare and cannot be combined: 51 of 62 Tier 1 near-miss rows of
+  256-1023 B have no exact region in any saved check. On tacp 0x000A87C0, the form of a call in
+  region 1 sets the registers of a call in region 0, because Watcom allocates registers across the
+  whole function. Region stitching is dead (`.planning/spikes/016-near-miss-region-stitching/`).
+- In each row's best check, 41% of the differing runs are length shifts (64 of 66 rows), and only
+  18% are register-only. Yet 55% of give-ups blame register allocation: a give-up quotes the
+  first difference after a shift, which looks like a register difference. Since c1bff555,
+  `attempt check` on a 256 B+ row prints a `length:` line and marks the regions after the first
+  count change as `shifted`.
+- Exact checks can go unlanded. A session that stopped on lint (an unprototyped call clang
+  refuses) left ufo2p 0x00047D70 exact in `checks/0006.c`, and Haiku left 0x00051BE0 exact as
+  PARTIAL; both were landed by hand (5dc1d48f, 66434014). Scan with the spike's `unlanded.py`
+  after a night.
+- Under `-ox`, wcc386 compiles identical function tails once inside one unit (u_000502b0,
+  F-0114's u_000a1610); the original does not. A sweep hit on such a unit breaks a sibling, which
+  points at a wrong unit boundary.
+
 ## 2026-11-21: the F-0035 and F-0077 landings recorded the wrong functions and co-authors
 
 - **F-0077's `Co-Authored-By: GPT-6 Astra` trailer (33b91481) is a duplicate hit, not landed C.**

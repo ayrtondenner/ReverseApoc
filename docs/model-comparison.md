@@ -878,6 +878,57 @@ committed unit (eight of them tacp `u_000a6100`'s `D_000E4D6E`); they wait in to
 held-v2-hand-landings. held-v2.txt and held-v2b.txt then left reserved.txt in one commit
 (3137e886).
 
+## Fable 5.1 and Opus 5.5 near-miss, Haiku 5.5 tier queue, spending out the week (2026-12-18)
+
+Run `20261218-claude-spend`. The owner asked to spend the rest of the Claude week (meters at
+12:05: weekly 50%, Fable 0%; reset 16:00). One drive ran three lanes:
+- the near-miss lane at 60% and up (419 rows), with `claude-fable-5-1=10` and `claude-opus-5-5=5`;
+- the tier queue, with `claude-haiku-5-5=10`.
+
+Settings: `--attempts-1k 1`, `--max-sessions 400`. Budgets: Fable 33%week and 95%fableweek, Opus
+6%week, Haiku 2%week. The run was launched at 12:05 and its sessions started at 12:26. Near 16:00
+the owner chose to let it run on past the reset. It ENDED at 01:21 on 2026-12-19, `queue
+exhausted`. The Fable and Opus arms stopped on their %week budgets, read by the cost meter, which
+counts across the reset. Spike 016 ran beside it in scratchpad clones (orchestrator and up to 4
+agents), so the meter readings below include that work.
+
+| Arm | Sessions (T) | Matched | Partial | Gave up | Cost (T) | Per session |
+|---|---|---|---|---|---|---|
+| Fable 5.1 (near-miss) | 92 | 4 | 63 | 25 | $362.18 | $3.94 |
+| Opus 5.5 (near-miss) | 66 | 1 | 47 | 18 | $61.69 | $0.93 |
+| Haiku 5.5 (tier queue) | 200 | 0 | 178 | 22 | $17.08 | $0.09 |
+| All | 358 | 5 | 288 | 65 | $440.94 | $1.23 |
+
+- **Matches**, all between 64 and 255 B: tacp `func_000416C0` (96 B), `func_0007A0E0` (96 B) and
+  `func_00058A50` (224 B), and ufo2p `func_00038490` (128 B), all four by Fable; and tacp
+  `func_000613D0` (235 B), by Opus on its third attempt. `ninja verify` at the end of the run read
+  UFO2P 221 and TACP 246 landed, SHA-1s unchanged.
+- **By size** (`stats --run`): 5 of 151 sessions exact at 64-255 B; none of 38 under 64 B, 116 at
+  256-1023 B or 53 at 1 KB and up. The fresh tier rows Haiku drew were mostly large, and its
+  sessions ran up to 60 minutes. Across all arms, 93 sessions ended on the wall-clock timeout. The run left 54 rows
+  out because their packs were over the cap.
+- **Rate:** Fable 4 of 92 (4.3%) and Opus 1 of 66 on the same lane. On 2026-12-04 it was 2 of 68
+  and 0 of 72. Neither night is a held pair.
+- **Lint aborts:** 5 sessions ended with abort_reason `lint`. Spike 016 found one such session
+  (ufo2p `func_00047D70`, 2026-12-02) that had an exact check and was landed by hand on
+  2026-12-18, so these 5 should be checked the same way (`unlanded.py`).
+- **Throughput:** sessions start in waves (todo drive-worker-throughput). Between 12:58 and 13:29
+  nothing launched, although sessions had finished.
+- **Meters (owner, S):**
+
+| Time | Weekly bar | Weekly Fable bar |
+|---|---|---|
+| 12:05 (`meters`) | 50% | 0% |
+| 14:54 | 60% | 17% |
+| 15:22 | 62% | 21% |
+| 15:45 | 65% | 27% |
+| about 15:55 | 66% | 27% |
+
+  Before the reset, the weekly bar moved 16 points and the Fable bar 27, orchestrator and spike
+  agents included. The records split by session end time, from launch to 16:00, are not
+  separated here. Rough cross-check: about 33 Fable sessions had finished by 16:00. At 0.7%
+  each that is about 23 Fable points, near the 27 read.
+
 ## Adding the next comparison
 
 1. Freeze a pick list once (`reverseapoc drive --dry-run --stratify A,B,C --write-picks
