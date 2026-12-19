@@ -1,0 +1,50 @@
+kind,exe,va,name,size,unit,status,best,run,attempt,check,flags,default_flags,outcome
+target,ufo2p,0x00047D70,func_00047D70,576,u_000477b0,partial,100.00,20261202-terra-nm256,attempt-3,0006,-4r -oneatx -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None;a3:PARTIAL/lint
+target,ufo2p,0x00050A20,func_00050A20,87,u_000502b0,partial,100.00,20261115-terra-credits,attempt-1,0001,-4r -ox -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None;a3:PARTIAL/None
+target,ufo2p,0x00050A20,func_00050A20,87,u_000502b0,partial,100.00,20261115-terra-credits,attempt-2,0001,-4r -ox -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None;a3:PARTIAL/None
+target,ufo2p,0x00050A20,func_00050A20,87,u_000502b0,partial,100.00,20261115-terra-credits,attempt-3,0002,-4r -ox -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None;a3:PARTIAL/None
+target,ufo2p,0x00050A20,func_00050A20,87,u_000502b0,partial,100.00,20261124-ladder-w4-b,attempt-1,0002,-4r -ox -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None
+target,ufo2p,0x00050A20,func_00050A20,87,u_000502b0,partial,100.00,20261124-ladder-w4-b,attempt-1,0003,-4r -ox -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None
+target,ufo2p,0x00050A20,func_00050A20,87,u_000502b0,partial,100.00,20261124-ladder-w4-b,attempt-1,0005,-4r -ox -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None
+target,ufo2p,0x00050A20,func_00050A20,87,u_000502b0,partial,100.00,20261124-ladder-w4-b,attempt-1,0006,-4r -ox -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None
+target,ufo2p,0x00050A20,func_00050A20,87,u_000502b0,partial,100.00,20261124-ladder-w4-b,attempt-1,0007,-4r -ox -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None
+target,ufo2p,0x00050A20,func_00050A20,87,u_000502b0,partial,100.00,20261124-ladder-w4-b,attempt-1,0008,-4r -ox -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None
+target,ufo2p,0x00050A20,func_00050A20,87,u_000502b0,partial,100.00,20261124-ladder-w4-b,attempt-2,0001,-4r -ox -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None
+target,ufo2p,0x00050A20,func_00050A20,87,u_000502b0,partial,100.00,20261124-ladder-w4-b,attempt-2,0002,-4r -ox -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None
+target,ufo2p,0x00050A20,func_00050A20,87,u_000502b0,partial,100.00,20261124-ladder-w4-b,attempt-2,0005,-4r -ox -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None
+target,ufo2p,0x00050A80,func_00050A80,87,u_000502b0,partial,100.00,20261115-terra-credits,attempt-1,0001,-4r -ox -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None;a3:PARTIAL/None
+target,ufo2p,0x00051BE0,func_00051BE0,134,u_00051be0,partial,100.00,20261203-haiku-terra-claude-haiku-5-5,attempt-1,0003,-4r -oneatx -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None;a3:PARTIAL/None
+target,ufo2p,0x00051BE0,func_00051BE0,134,u_00051be0,partial,100.00,20261203-haiku-terra-claude-haiku-5-5,attempt-2,0001,-4r -oneatx -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None;a3:PARTIAL/None
+target,ufo2p,0x00051BE0,func_00051BE0,134,u_00051be0,partial,100.00,20261203-haiku-terra-claude-haiku-5-5,attempt-3,0001,-4r -oneatx -s -fpi,False,a1:PARTIAL/None;a2:PARTIAL/None;a3:PARTIAL/None
+target,ufo2p,0x0005CCF0,func_0005CCF0,16,u_0005c940,(absent),,20261127-v2-lookalike-off,attempt-1,0003,-4r -oneatx -s -fpi,False,a1:PARTIAL/None
+target,ufo2p,0x0005CCF0,func_0005CCF0,16,u_0005c940,(absent),,20261127-v2-lookalike-off,attempt-1,0004,-4r -oneatx -s -fpi,False,a1:PARTIAL/None
+target,ufo2p,0x0005CCF0,func_0005CCF0,16,u_0005c940,(absent),,20261127-v2-lookalike-off,attempt-1,0005,-4r -oneatx -s -fpi,False,a1:PARTIAL/None
+target,ufo2p,0x0005CCF0,func_0005CCF0,16,u_0005c940,(absent),,20261127-v2-lookalike-off,attempt-1,0006,-4r -oneatx -s -fpi,False,a1:PARTIAL/None
+target,ufo2p,0x0005CCF0,func_0005CCF0,16,u_0005c940,(absent),,20261127-v2-lookalike-off,attempt-1,0007,-4r -oneatx -s -fpi,False,a1:PARTIAL/None
+target,ufo2p,0x0005CCF0,func_0005CCF0,16,u_0005c940,(absent),,20261127-v2-lookalike-off,attempt-1,0008,-4r -oneatx -s -fpi,False,a1:PARTIAL/None
+target,ufo2p,0x0005CCF0,func_0005CCF0,16,u_0005c940,(absent),,20261127-v2-lookalike-off,attempt-1,0009,-4r -oneatx -s -fpi,False,a1:PARTIAL/None
+target,ufo2p,0x0005CCF0,func_0005CCF0,16,u_0005c940,(absent),,20261127-v2-lookalike-off,attempt-1,0010,-4r -oneatx -s -fpi,False,a1:PARTIAL/None
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0002,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0003,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0004,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0005,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0006,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0007,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0008,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0009,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0010,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0011,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0012,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0013,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0014,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0015,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0016,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0017,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0018,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0019,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0020,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0021,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0022,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0024,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261101-023246,attempt-3,0025,-4r -s -fpi,True,
+sibling,tacp,0x000AB650,func_000AB650,31,u_000aa940,partial,100.00,20261113-cascade-deepseek-flash,attempt-1,0001,-4r -s -fpi,True,
