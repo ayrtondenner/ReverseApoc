@@ -787,7 +787,7 @@ def _board_row(index: int, count: int, n: int) -> str:
 
 def region_board(
     attempt_dir: Path, claim: Claim, size: int, *,
-    current: tuple[int, Mapping[str, Any]] | None = None,
+    current: tuple[int, Mapping[str, Any]] | None = None, shift: int | None = None,
 ) -> list[str]:  # fmt: skip
     """The region board of a claimed row of `size` bytes (none under BOARD_MIN_SIZE): per
     0x100 region from the row start, the plain check of this attempt with the fewest differing
@@ -795,7 +795,9 @@ def region_board(
     The checks are the ones the wrapper saved in <attempt dir>/checks/, plus `current`, the run
     being summarised as (number, document), which is not saved yet when the summary is built.
     Only the region counts check recorded are read: addresses on an implicit grid, never a
-    byte. Earlier attempts are not read: the context pack carries their notes."""
+    byte. Earlier attempts are not read: the context pack carries their notes. `shift` (spike
+    016e): the original's offset of the current run's first count-changing run; each region
+    after the one holding it is marked `shifted`, as its differences echo that run."""
     if size < BOARD_MIN_SIZE:
         return []
     entries = [(n, regions) for n, regions in _saved_regions(attempt_dir, claim.function)
@@ -810,8 +812,55 @@ def region_board(
     for index in range(width):
         # Past a check's last region neither side has a byte there: 0 differ.
         count, best = min((r[index] if index < len(r) else 0, k) for k, r in entries)
-        lines.append(_board_row(index, count, best))
+        shifted = shift is not None and index > shift // check.BOARD_REGION_BYTES
+        lines.append(_board_row(index, count, best) + ("  shifted" if shifted else ""))
     return lines
+
+
+# ---- the length line (spike 016e): a length change leads a 256 B+ row's board ----
+
+
+def _lengths_text(fn: Mapping[str, Any] | None) -> str:
+    """check's code lengths (functions[].shape) of ours and the original and their delta, or
+    nothing for a document without them."""
+    shape = fn.get("shape") if fn is not None else None
+    if not isinstance(shape, Mapping):
+        return ""
+    ours, original = shape["ours"]["length"], shape["original"]["length"]
+    delta = "same" if ours == original else f"{ours - original:+d} B"
+    return f"ours {ours} B, original {original} B ({delta}); "
+
+
+def _count_change(run: Mapping[str, Any], start: int) -> tuple[str, int]:
+    """The first count-changing run's clause and the original's offset of it: offsets, count
+    and class only, never an instruction's text."""
+    ours_at, original_at = (int(run[key], 16) - start for key in ("ours_at", "original_at"))
+    count = len(run["ours"]) - len(run["original"])
+    what = (f"{_plural(count, 'instruction')} inserted in ours" if count > 0
+            else f"{_plural(-count, 'instruction')} missing from ours")  # fmt: skip
+    return (f"first count change at original +0x{original_at:X}, ours +0x{ours_at:X}: {what} "
+            f"(class {run['class']}); fix it first: the regions after it are shifted "
+            "echoes"), original_at  # fmt: skip
+
+
+def _length_lead(claim: Claim, n: int, doc: Mapping[str, Any]) -> tuple[list[str], int | None]:
+    """The length line of run `n` and the original's offset of its first count-changing run
+    (None without one), from check's shape and the run's saved full diff. Nothing when the run
+    saved no diff (bytes ok) or it does not read: the class line says why, and this only
+    advises."""
+    try:
+        saved = _saved_diff(claim.attempt_dir, n)
+        if saved is None or "error" in saved:
+            return [], None
+        lengths = _lengths_text(_claimed(doc, claim))
+        first = next((run for run in saved["runs"] if len(run["ours"]) != len(run["original"])),
+                     None)  # fmt: skip
+        if first is None:
+            return [f"    length: {lengths}no run changes the instruction count"], None
+        text, shift = _count_change(first, claim.address)
+        return [f"    length: {lengths}{text}"], shift
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        return [], None
 
 
 def _claimed_size(claim: Claim, roots: Roots) -> int:
@@ -824,10 +873,13 @@ def _claimed_size(claim: Claim, roots: Roots) -> int:
 def _board(claim: Claim, n: int, doc: Mapping[str, Any]) -> list[str]:
     """The board for `attempt check`'s summary. A functions.csv or saved check that no longer
     reads is said in one line: the board only advises, and the run's evidence must still be
-    saved (an error escaping here would turn the run into a tool error)."""
+    saved (an error escaping here would turn the run into a tool error). At BOARD_MIN_SIZE and
+    up the length line leads (spike 016e)."""
     try:
-        return region_board(claim.attempt_dir, claim, _claimed_size(claim, ROOTS),
-                            current=(n, doc))  # fmt: skip
+        size = _claimed_size(claim, ROOTS)
+        lead, shift = _length_lead(claim, n, doc) if size >= BOARD_MIN_SIZE else ([], None)
+        return lead + region_board(claim.attempt_dir, claim, size, current=(n, doc),
+                                   shift=shift)  # fmt: skip
     except (OSError, ValueError) as exc:
         return [f"    region board: not shown ({_one_line(exc)})"]
 

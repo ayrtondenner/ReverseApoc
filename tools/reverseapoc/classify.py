@@ -213,15 +213,21 @@ class DiffInsn:
 
 @dataclass(frozen=True)
 class DiffRun:
-    """One differing run: our instructions beside the original's (either side may be empty)."""
+    """One differing run: our instructions beside the original's (either side may be empty),
+    and the address where each side's span starts (an empty side's: its next instruction, or
+    its end), which places an inserted or missing instruction (spike 016e)."""
 
     klass: str
     ours: tuple[DiffInsn, ...]
     original: tuple[DiffInsn, ...]
+    ours_at: int
+    original_at: int
 
     def to_json(self) -> dict[str, Any]:
         return {"class": self.klass, "ours": [insn.to_json() for insn in self.ours],
-                "original": [insn.to_json() for insn in self.original]}  # fmt: skip
+                "original": [insn.to_json() for insn in self.original],
+                "ours_at": f"0x{self.ours_at:08X}",
+                "original_at": f"0x{self.original_at:08X}"}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -255,6 +261,7 @@ class _Side:
     tokens: list[str]
     stack: list[str]
     masked: set[int]
+    va: int  # where the decode starts
 
     @classmethod
     def of(cls, code: bytes, va: int, masked: set[int]) -> _Side:
@@ -262,13 +269,19 @@ class _Side:
         tokens = _texts(code, va, masked)
         keys = [(token, _key_bytes(insn, masked))
                 for insn, token in zip(insns, tokens, strict=True)]  # fmt: skip
-        return cls(insns, keys, tokens, _texts(code, va, masked, stack=True), masked)
+        return cls(insns, keys, tokens, _texts(code, va, masked, stack=True), masked, va)
 
     def index(self) -> dict[int, int]:
         """Instruction address -> index; the address past the last instruction is the end."""
         index = {insn.va + insn.size: len(self.insns) for insn in self.insns[-1:]}
         index.update((insn.va, n) for n, insn in enumerate(self.insns))
         return index
+
+    def at(self, i: int) -> int:
+        """The address of instruction `i`; past the last one, the end of the decode."""
+        if i < len(self.insns):
+            return self.insns[i].va
+        return next((insn.va + insn.size for insn in self.insns[-1:]), self.va)
 
     def relocated(self, insn: Insn) -> bool:
         return not self.masked.isdisjoint(range(insn.va, insn.va + insn.size))
@@ -362,7 +375,7 @@ def diff_runs(ours: bytes, theirs: bytes, va: int, masked: set[int]) -> tuple[Di
     spans = [((i1, i2, j1, j2), _run_class(a, b, (i1, i2, j1, j2)))
              for tag, i1, i2, j1, j2 in opcodes if tag != "equal"]  # fmt: skip
     spans += [(span, "branch") for span in _strayed_jumps(a, b, opcodes)]
-    return tuple(DiffRun(klass, a.cells(i1, i2), b.cells(j1, j2))
+    return tuple(DiffRun(klass, a.cells(i1, i2), b.cells(j1, j2), a.at(i1), b.at(j1))
                  for (i1, i2, j1, j2), klass in sorted(spans))  # fmt: skip
 
 

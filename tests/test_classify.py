@@ -440,6 +440,19 @@ def test_an_inserted_instruction_is_class_size():
     assert runs(body(f"{INC_EAX} {INC_EAX}"), body(INC_EAX)) == [("size", 1, 0)]
 
 
+def test_a_run_says_where_each_side_starts():
+    """Spike 016e: an empty side's place is where its next instruction (or its end) is."""
+    ours = bytes.fromhex(f"7401 {INC_EAX} 41 c3")
+    theirs = bytes.fromhex(f"7401 {INC_EAX} {DEC_EAX} 41 c3")
+    (run,) = classify.diff_runs(ours, theirs, VA, NO_RELOCS)
+    assert (run.ours_at, run.original_at) == (VA + 3, VA + 3)
+    short = bytes.fromhex(f"{INC_EAX} c3")
+    (tail,) = classify.diff_runs(short, short + FILLER, VA, NO_RELOCS)
+    assert (tail.ours_at, tail.original_at) == (VA + 2, VA + 2)
+    first, _ = classify.diff_runs(*TWO_RUNS, VA, NO_RELOCS)
+    assert (first.ours_at, first.original_at) == (VA + 4, VA + 4)
+
+
 def test_nothing_fits_a_run_is_class_mixed():
     assert runs(body(INC_EAX), body(DEC_EAX)) == [("mixed", 1, 1)]
 
@@ -502,6 +515,8 @@ def test_full_diff_has_the_class_the_runs_and_checks_byte_count(tmp_path):
                   "relocated": False}],
         "original": [{"va": f"0x{ROW + 4:08X}", "mnemonic": "mov", "operands": "edx, ebx",
                       "relocated": False}],
+        "ours_at": f"0x{ROW + 4:08X}",
+        "original_at": f"0x{ROW + 4:08X}",
     }  # fmt: skip
 
 
