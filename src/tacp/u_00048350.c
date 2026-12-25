@@ -8,8 +8,42 @@
 #include "common.h"
 
 INCLUDE_ASM(func_00048350);
-INCLUDE_ASM(func_00049A10);
 INCLUDE_ASM(func_00049C30);
+
+s16 func_00049A10(s16 a, s16 b, s16 c, s16 d, s16 e, s16 f)
+{
+    s16 dx;
+    s16 dy;
+    s16 dz;
+    s16 r;
+
+    r = 0;
+    dx = d - a;
+    dy = e - b;
+    dz = f - c;
+    if (dx == 0 && dy == -1) {
+        r = 0;
+    } else if (dx == 1 && dy == -1) {
+        r = 1;
+    } else if (dx == 1 && dy == 0) {
+        r = 2;
+    } else if (dx == 1 && dy == 1) {
+        r = 3;
+    } else if (dx == 0 && dy == 1) {
+        r = 4;
+    } else if (dx == -1 && dy == 1) {
+        r = 5;
+    } else if (dx == -1 && dy == 0) {
+        r = 6;
+    } else if (dx == -1 && dy == -1) {
+        r = 7;
+    } else if (dz == -1) {
+        r = 8;
+    } else if (dz == 1) {
+        r = 9;
+    }
+    return r;
+}
 
 int func_00049B00(int a, int b, int c)
 {
