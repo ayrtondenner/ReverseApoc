@@ -59,7 +59,12 @@ MODEL_NAMES = {  # the display name per model id, for the Co-Authored-By line (0
     FABLE_MODEL: "Claude Fable 5.1",
     HAIKU_MODEL: "Claude Haiku 5.5",
     SONNET_MODEL: "Claude Sonnet 5.5",
+    # 2026-12-25: run as backends.toml arms only; the defaults above are unchanged
+    "claude-opus-5-6": "Claude Opus 5.6",
+    "claude-fable-5-2": "Claude Fable 5.2",
+    "claude-sonnet-5-6": "Claude Sonnet 5.6",
 }
+FABLE_MODELS = frozenset({FABLE_MODEL, "claude-fable-5-2"})  # take the Fable session budget
 ESCALATE_AFTER_PASSES = 2  # Phase 7 D-09: two capped Opus passes, then Fable
 MAX_TURNS = 40  # D-07
 MAX_BUDGET_USD = 5  # D-06 (Phase 7 D-07: per Opus session), a runaway guard

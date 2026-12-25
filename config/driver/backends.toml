@@ -54,6 +54,29 @@ model = "claude-sonnet-5-5"
 sends_disassembly = true
 max_workers = 10
 
+# Opus 5.6, Fable 5.2 and Sonnet 5.6 (owner, 2026-12-25), on the same Claude login. The worker
+# caps are set for held runs of up to 60 sessions (--hold: no landing, so no landing lock).
+[arms."claude-opus-5-6"]
+harness = "claude"
+backend = "anthropic"
+model = "claude-opus-5-6"
+sends_disassembly = true
+max_workers = 32
+
+[arms."claude-fable-5-2"]
+harness = "claude"
+backend = "anthropic"
+model = "claude-fable-5-2"
+sends_disassembly = true
+max_workers = 16
+
+[arms."claude-sonnet-5-6"]
+harness = "claude"
+backend = "anthropic"
+model = "claude-sonnet-5-6"
+sends_disassembly = true
+max_workers = 10
+
 # GPT-6 Luna and GPT-6.1 Sol through the Codex CLI on the owner's ChatGPT Plus login (07.2-13;
 # D-12, D-13, D-18: third and fourth in the run order). No base_url and no key_env: Codex signs
 # in with its own login, and the driver strips OPENAI_API_KEY and OPENAI_BASE_URL from the

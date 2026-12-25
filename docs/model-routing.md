@@ -235,6 +235,7 @@ assumptions to confirm at setup.
 | Arm | Harness | Backend | Model id | Key variable |
 |---|---|---|---|---|
 | `claude-opus-5-5`, `claude-fable-5-1`, `claude-haiku-5-5`, `claude-sonnet-5-5` | claude | anthropic | the arm name | none (the Claude Code login) |
+| `claude-opus-5-6`, `claude-fable-5-2`, `claude-sonnet-5-6` (since 2026-12-25; the default models are unchanged) | claude | anthropic | the arm name | none (the Claude Code login) |
 | `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-astra` | codex | openai | the arm name | none (the Codex CLI's ChatGPT Plus login) |
 | `gemini-flash` | agy | google | `gemini-3.8-flash-medium` | none (the agy Google AI Plus sign-in) |
 | `gpt-oss` | agy | google | `gpt-oss-120b-medium` | none (the agy sign-in) |

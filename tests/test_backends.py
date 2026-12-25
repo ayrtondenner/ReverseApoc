@@ -22,7 +22,8 @@ ROUTER_URL = "https://openrouter.ai/api"
 ROUTER_KEY = "OPENROUTER_API_KEY"
 RETIRED_KEYS = ("DEEPSEEK_API_KEY", "ZAI_API_KEY")  # the direct providers' (owner, 2026-11-10)
 OPUS = "claude-opus-5-5"
-CLAUDE_ARMS = ("claude-opus-5-5", "claude-fable-5-1", "claude-haiku-5-5", "claude-sonnet-5-5")
+CLAUDE_ARMS = ("claude-opus-5-5", "claude-fable-5-1", "claude-haiku-5-5", "claude-sonnet-5-5",
+               "claude-opus-5-6", "claude-fable-5-2", "claude-sonnet-5-6")  # fmt: skip
 FAKE_DEEPSEEK = "made-up-deepseek-value-0001"  # never a real key
 FAKE_ZAI = "made-up-zai-value-0002"
 PINS = ("ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL",

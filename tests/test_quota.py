@@ -414,6 +414,21 @@ def test_fable_has_a_fable_bar_figure_and_its_plan_a_fable_point():
         size(HAIKU, parse_budget("1%fableweek"), table, max_sessions=None)
 
 
+def test_the_holiday_arms_count_half():
+    """2026-12-25: until 2027-01-03 the Claude plan counts use at half, so the December arms sit
+    on a plan of twice claude-ultra's dollars per point; their per-session figures are
+    estimates until a run measures them."""
+    table = load_quota()
+    normal, holiday = table[FABLE].plan, table["claude-fable-5-2"].plan
+    assert holiday.usd_per_week_point == 2 * normal.usd_per_week_point
+    assert holiday.usd_per_fable_week_point == 2 * normal.usd_per_fable_week_point
+    assert "2027-01-03" in holiday.point_source
+    for name in ("claude-opus-5-6", "claude-fable-5-2", "claude-sonnet-5-6"):
+        assert table[name].plan is holiday and table[name].estimate, name
+    sizing = size("claude-fable-5-2", parse_budget("75%fableweek"), table, max_sessions=None)
+    assert sizing.sessions == 214
+
+
 def test_spent_reads_the_fable_week_from_cost():
     week = quota.spent(load_quota()[FABLE], quota.FABLE_WEEK, [_rec(5.2), _rec(10.4)], "r1")
     assert week.amount == Decimal("3") and "cost_usd at $5.2 a point" in week.how

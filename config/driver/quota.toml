@@ -50,6 +50,18 @@ point_source = "run 20261121-mix (59 Fable 5.1 and 46 Opus 5.5 sessions, 2026-11
 usd_per_fable_week_point = 5.2
 fable_point_source = "owner's meter (S) and the records (T), run 20261204-fable-opus: Fable 5.1's $248.47 of the records' cost_usd moved the separate Weekly Fable bar 48 points (0% to 35% before the 16:00 reset, 0% to 13% after), about $5.18 a point; only Fable sessions move it"
 
+# The holiday promotion (support.claude.com article 19096155): from 2026-12-21 11:00 PT to
+# 2027-01-03 16:00 PT what a Claude plan uses counts half, the Fable bar included. So this is
+# claude-ultra at twice the dollars per point, for the December arms. After 2027-01-03, move them
+# to claude-ultra and double their week figures.
+[plans."claude-ultra-holiday-2026"]
+name = "Claude Code Ultra (holiday half-count to 2027-01-03)"
+meter = "cost_usd"
+usd_per_week_point = 19.2
+point_source = "twice claude-ultra's 9.6 (run 20261121-mix), because use counts half until 2027-01-03 16:00 PT; not measured under the promotion"
+usd_per_fable_week_point = 10.4
+fable_point_source = "twice claude-ultra's 5.2 (run 20261204-fable-opus), because use counts half until 2027-01-03 16:00 PT; not measured under the promotion"
+
 [plans."chatgpt-plus"]
 name = "ChatGPT Plus (Codex CLI)"
 no_meter = "Codex drive sessions run --ephemeral and write no rollout, so ~/.codex's rate limits date from the last interactive session"
@@ -189,3 +201,26 @@ read = 2026-12-04
 matched = 4
 sessions = 201
 rate_source = "run 20261116-fable-ab, held, near-miss picks, 2 of 133 (Opus 1 of 157 on the same picks), and run 20261204-fable-opus, near-miss lane at 60% and up, 2 of 68"
+
+# The December arms (2026-12-25), estimates until their first run measures them.
+[arms."claude-opus-5-6"]
+plan = "claude-ultra-holiday-2026"
+week_percent = 0.04
+estimate = true
+source = "unmeasured: half of Opus 5.5's 0.08 (same prices, holiday half-count)"
+read = 2026-12-25
+
+[arms."claude-fable-5-2"]
+plan = "claude-ultra-holiday-2026"
+week_percent = 0.17
+fable_week_percent = 0.35
+estimate = true
+source = "unmeasured: half of Fable 5.1's 0.33 and 0.7 (holiday half-count), without crediting its lower price because sessions run to 45 minutes"
+read = 2026-12-25
+
+[arms."claude-sonnet-5-6"]
+plan = "claude-ultra-holiday-2026"
+week_percent = 0.01
+estimate = true
+source = "unmeasured: half of Sonnet 5.5's 0.02 (same prices, holiday half-count)"
+read = 2026-12-25

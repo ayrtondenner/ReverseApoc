@@ -247,6 +247,7 @@ from .session import (
     COPILOT_WRAPPER,
     FABLE_BUDGET_USD,
     FABLE_MODEL,
+    FABLE_MODELS,
     MAX_BUDGET_USD,
     MAX_TURNS,
     MODEL,
@@ -500,7 +501,7 @@ class DriveConfig:
     pack_variants: tuple[str, ...] = ()
 
     def budget_for(self, model: str) -> float:
-        """The per-session budget of `model` (D-07, D-25): Fable's for FABLE_MODEL, else Opus's."""
+        """The per-session budget of `model` (D-07, D-25): Fable's for FABLE_MODELS, else Opus's."""
         return session_budget(model, self.max_budget_usd, self.fable_budget_usd)
 
 
@@ -525,7 +526,7 @@ class GateRun:
 
 def session_budget(model: str, max_budget_usd: float, fable_budget_usd: float) -> float:
     """07-30 (D-07, D-25): a session's --max-budget-usd, picked by its requested model."""
-    return fable_budget_usd if model == FABLE_MODEL else max_budget_usd
+    return fable_budget_usd if model in FABLE_MODELS else max_budget_usd
 
 
 def _today() -> str:

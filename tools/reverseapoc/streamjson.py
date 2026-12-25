@@ -78,6 +78,9 @@ ACCEPTED_INIT_MODELS: Mapping[str, tuple[str, ...]] = {
     "claude-fable-5-1": ("claude-fable-5-1",),
     "claude-haiku-5-5": ("claude-haiku-5-5",),  # Phase 07.2 D-16, D-18
     "claude-sonnet-5-5": ("claude-sonnet-5-5",),
+    "claude-opus-5-6": ("claude-opus-5-6",),  # 2026-12-25, as arms
+    "claude-fable-5-2": ("claude-fable-5-2",),
+    "claude-sonnet-5-6": ("claude-sonnet-5-6",),
 }
 
 
@@ -99,11 +102,16 @@ class Price(NamedTuple):
 # modelUsage costUSD at the first real Haiku and Sonnet canary, as Opus's were. Haiku's second
 # price tier above 100K-token prompts is not modelled, which leaves `stream_usage` the lower
 # bound it is documented to be.
+# Opus 5.6, Fable 5.2 and Sonnet 5.6 (2026-12-25): input, output and cache read from Anthropic's
+# model table (claude-api skill, cached 2026-12-10); cache_creation at 2x input is assumed.
 PRICES_PER_MTOK: Mapping[str, Price] = {
     "claude-opus-5-5": Price(input=4.0, output=20.0, cache_read=0.20, cache_creation=8.0),
     "claude-fable-5-1": Price(input=10.0, output=50.0, cache_read=0.25, cache_creation=20.0),
     "claude-haiku-5-5": Price(input=0.10, output=0.50, cache_read=0.01, cache_creation=0.20),
     "claude-sonnet-5-5": Price(input=2.00, output=10.00, cache_read=0.20, cache_creation=4.00),
+    "claude-opus-5-6": Price(input=4.0, output=20.0, cache_read=0.20, cache_creation=8.0),
+    "claude-fable-5-2": Price(input=8.0, output=40.0, cache_read=0.20, cache_creation=16.0),
+    "claude-sonnet-5-6": Price(input=2.0, output=10.0, cache_read=0.10, cache_creation=4.0),
 }
 TOKENS_PER_MTOK = 1_000_000
 EXPECTED_TOOLS = ("Read", "Edit", "Write", "Glob", "Grep", "Bash")  # D-45's --tools

@@ -151,12 +151,31 @@ def test_arms_for_attempt_refuses_what_model_for_pass_refuses(pass_number, row, 
 
 def test_model_tables_agree():
     """T-07-125: every model the init check accepts has a co-author name and a price, and no
-    other (Phase 07.2 D-16: Haiku 5.5 and Sonnet 5.5 join the three tables)."""
-    models = {session.OPUS_MODEL, session.FABLE_MODEL, session.HAIKU_MODEL, session.SONNET_MODEL}
+    other (Phase 07.2 D-16: Haiku 5.5 and Sonnet 5.5 join the three tables; 2026-12-25: Opus
+    5.6, Fable 5.2 and Sonnet 5.6, as arms only)."""
+    models = {session.OPUS_MODEL, session.FABLE_MODEL, session.HAIKU_MODEL, session.SONNET_MODEL,
+              "claude-opus-5-6", "claude-fable-5-2", "claude-sonnet-5-6"}  # fmt: skip
     assert set(session.MODEL_NAMES) == set(ACCEPTED_INIT_MODELS) == models
     assert set(ACCEPTED_INIT_MODELS) <= set(PRICES_PER_MTOK)
     assert session.MODEL_NAMES[session.OPUS_MODEL] == "Claude Opus 5.5"
     assert session.MODEL_NAMES[session.FABLE_MODEL] == "Claude Fable 5.1"
+
+
+def test_the_december_models_join_as_arms_only():
+    """2026-12-25: the three ids' display names, prices (USD per MTok, read from the model table
+    of 2026-12-10) and per-session budget: Fable 5.2 gets the Fable one, the others Opus's. The
+    default models of a night are unchanged."""
+    assert session.MODEL_NAMES["claude-opus-5-6"] == "Claude Opus 5.6"
+    assert session.MODEL_NAMES["claude-fable-5-2"] == "Claude Fable 5.2"
+    assert session.MODEL_NAMES["claude-sonnet-5-6"] == "Claude Sonnet 5.6"
+    assert tuple(PRICES_PER_MTOK["claude-opus-5-6"]) == (4.0, 20.0, 0.20, 8.0)
+    assert tuple(PRICES_PER_MTOK["claude-fable-5-2"]) == (8.0, 40.0, 0.20, 16.0)
+    assert tuple(PRICES_PER_MTOK["claude-sonnet-5-6"]) == (2.0, 10.0, 0.10, 4.0)
+    assert {model: driver.session_budget(model, 5, 12.5) for model in session.MODEL_NAMES} == {
+        "claude-opus-5-5": 5, "claude-haiku-5-5": 5, "claude-sonnet-5-5": 5,
+        "claude-opus-5-6": 5, "claude-sonnet-5-6": 5,
+        "claude-fable-5-1": 12.5, "claude-fable-5-2": 12.5}  # fmt: skip
+    assert (session.OPUS_MODEL, session.FABLE_MODEL) == ("claude-opus-5-5", "claude-fable-5-1")
 
 
 def test_haiku_and_sonnet_ids():
