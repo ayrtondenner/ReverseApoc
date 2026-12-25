@@ -7,12 +7,58 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_00076240);
 INCLUDE_ASM(func_000764C0);
 INCLUDE_ASM(func_000768D0);
 INCLUDE_ASM(func_00076EF0);
 INCLUDE_ASM(func_000772A0);
 INCLUDE_ASM(func_00077560);
+
+struct unk_0008 {
+    /* 0x00 */ int x;
+    /* 0x04 */ int y;
+}; /* size: 0x8 */
+
+struct unk_0008 func_00076240(u8 *a, u8 *b)
+{
+    int r[2];
+    int x;
+    int y;
+
+    if (b[5] != 0) {
+        switch (b[6]) {
+        case 0:
+            x = b[0] * 16 + 192;
+            break;
+        case 1:
+            x = b[0] * 16 + 192 + b[2] * 16 / 2;
+            x -= a[14] * 16 / 2;
+            break;
+        case 2:
+            x = (b[0] + b[2]) * 16 + 192;
+            x -= a[14] * 16;
+            break;
+        }
+        switch (b[7]) {
+        case 0:
+            y = b[1] * 16 + 52;
+            break;
+        case 1:
+            y = b[1] * 16 + 52 + b[3] * 16 / 2;
+            y -= a[15] * 16 / 2;
+            break;
+        case 2:
+            y = (b[1] + b[3]) * 16 + 52;
+            y -= a[15] * 16;
+            break;
+        }
+    } else {
+        x = b[0] * 16 + 192;
+        y = b[1] * 16 + 52;
+    }
+    r[0] = x;
+    r[1] = y;
+    return *(struct unk_0008 *)r;
+}
 
 struct unk_02BE {
     /* 0x000 */ s16 id;
