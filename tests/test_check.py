@@ -2546,6 +2546,78 @@ def test_view_reuse_reads_the_object_once(two_exes, monkeypatch):
     assert len(reads) == 1
 
 
+# ---- 2026-12-25: a view's first check takes a sibling's object from the main build ----
+
+
+def main_object(env: Env) -> Path:
+    """Where ninja and a committed-tree check build the sibling (build/<exe>/obj)."""
+    return env.root / "build" / TWO_STEM / "obj" / f"{UNIT}.obj"
+
+
+def seed_main_build(env: Env, view: Path, roots: dict) -> None:
+    """The sibling's object and stamp, compiled from the view's bytes, in the main build only:
+    a fresh view of an unchanged tree, before its first check."""
+    assert_all_ok(view_check(env, StampingCompiler(), **roots))
+    obj, seed = sibling_object(view), main_object(env)
+    seed.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(obj, seed)
+    shutil.move(provenance_path(obj), provenance_path(seed))
+
+
+def test_first_view_check_takes_an_unchanged_sibling_from_the_main_build(two_exes):
+    """Run 20261225-spend: 40 first checks compiling all 233 units each ran past the wrapper's
+    time limit. The main build's object of an unchanged unit lands instead of a compile."""
+    view = make_view(two_exes)
+    roots = view_roots(view)
+    seed_main_build(two_exes, view, roots)
+    first = StampingCompiler()
+    assert_all_ok(view_check(two_exes, first, **roots))
+    assert compiled(first) == [(STEM, f"{UNIT}.c")]
+
+
+def edit_main_object(env: Env, view: Path) -> None:
+    # Reusing this object would be refused by the relocation check, so `ok` proves a compile.
+    main_object(env).write_bytes(omf_object(callee="func_00010020_"))
+
+
+def delete_main_stamp(env: Env, view: Path) -> None:
+    provenance_path(main_object(env)).unlink()
+
+
+def tear_main_stamp(env: Env, view: Path) -> None:
+    provenance_path(main_object(env)).write_text("{torn", encoding="utf-8")
+
+
+MAIN_CHANGES = {**CHANGES, "object": (no_setup, edit_main_object),
+                "stamp-missing": (no_setup, delete_main_stamp),
+                "stamp-torn": (no_setup, tear_main_stamp)}  # fmt: skip
+
+
+@pytest.mark.parametrize("case", list(MAIN_CHANGES))
+def test_first_view_check_compiles_a_sibling_the_main_build_does_not_match(two_exes, case):
+    """Any stamped input that differs between the main build and the view (or a changed object,
+    a missing or torn stamp) makes the view compile the unit, as before."""
+    setup, change = MAIN_CHANGES[case]
+    view = make_view(two_exes)
+    roots = {**view_roots(view), **setup(two_exes)}
+    seed_main_build(two_exes, view, roots)
+    change(two_exes, view)
+    first = StampingCompiler()
+    assert_all_ok(view_check(two_exes, first, **roots))
+    assert compiled(first) == BOTH
+
+
+@pytest.mark.parametrize("tree", [flags_copy, driver_not_view], ids=["flags-copy", "not-view"])
+def test_only_a_view_takes_objects_from_the_main_build(two_exes, tree):
+    """A flag re-gate's copy and a driver tree that is no view still compile every unit when the
+    main build holds a fresh object of each."""
+    assert_all_ok(view_check(two_exes, StampingCompiler()))
+    assert main_object(two_exes).is_file()
+    first = StampingCompiler()
+    assert_all_ok(view_check(two_exes, first, **tree(two_exes)))
+    assert compiled(first) == BOTH
+
+
 # ---- 261109-gzv: the window of ours beside the original's at the first difference -----------
 
 DIFFERING_OURS = GOOD_OURS[:-1] + b"\x40"  # the final ret made `inc eax`: never filler (not 90)

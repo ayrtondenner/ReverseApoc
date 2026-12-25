@@ -18,12 +18,12 @@ and compares each landed EXE's SHA-1 with config/targets.toml. A function whose 
 fails is refused, never landed, and makes its EXE's splice fail. `ninja verify`'s land step (no
 compile) lands an object only while its provenance stamp `<obj>.prov.json` matches today's
 source, cflags table, Watcom manifest and rule (`check_provenance`, DI-06 part a). A check of a
-D-24 view (`attempt check`) compiles every other unit once per attempt; a later check lands each
-other unit's object from the view's build/check-custom/ without compiling it while
-check_provenance's comparison holds for its bytes (the unit's source and rule, the cflags table,
-the Watcom manifest, the view's headers, the object itself), and recompiles it otherwise
-(261107-qzx). Any other tree compiles every unit on every check, so the gate and `ninja verify`
-are unchanged.
+D-24 view (`attempt check`) lands each other unit's object without compiling it, from the view's
+build/check-custom/ or else from the main build's build/<exe>/obj, while check_provenance's
+comparison holds for its bytes (the unit's source and rule, the cflags table, the Watcom
+manifest, the view's headers, the object itself), and compiles it otherwise (261107-qzx). The two
+builds' objects differ only in THEADR, the source path, which nothing lands. Any other tree
+compiles every unit on every check, so the gate and `ninja verify` are unchanged.
 
 Exit codes (`CheckResult.exit_code`): 0 only when every defined function scores 100.0, passes the
 relocation check and the byte comparison, and every splice SHA-1 matches with nothing refused;
@@ -1348,12 +1348,15 @@ def _sibling_object(
     *,
     src_root: Path,
     rule_path: str,
+    main_obj: Path,
 ) -> bytes:
     """The bytes of a unit the land step compiles: its stored object while _reused_object takes
-    it, else a fresh compile's."""
-    data = _reused_object(obj, src, options, src_root=src_root, rule_path=rule_path)
-    if data is not None:
-        return data
+    it, else the main build's (`main_obj`) on the same terms (run 20261225-spend: a view's first
+    check compiled all 233 units), else a fresh compile's."""
+    for stored in (obj, main_obj):
+        data = _reused_object(stored, src, options, src_root=src_root, rule_path=rule_path)
+        if data is not None:
+            return data
     _compile(compile_fn, src, obj, options, rule_path=rule_path,
              root=_compile_root_for(src_root))  # fmt: skip
     return obj.read_bytes()
@@ -1377,8 +1380,8 @@ def _land_exe(
     landed, refused = [], []
     # Without compile_fn the objects are ninja's; compiled here, they go where check_source puts
     # them for the same options, never over ninja's with other options (WR-01). In a D-24 view a
-    # unit not in `fresh` lands its stored object while its stamp is fresh, and is compiled
-    # otherwise (_sibling_object, 261107-qzx).
+    # unit not in `fresh` lands its stored object, or the main build's, while its stamp is
+    # fresh, and is compiled otherwise (_sibling_object, 261107-qzx).
     root = Path(build_dir) if compile_fn is None else object_root(build_dir, options)
     for unit in exe.units:
         src = Path(src_root) / exe.stem / f"{unit.unit}{SOURCE_SUFFIX}"
@@ -1390,8 +1393,9 @@ def _land_exe(
         # Each object is read once: the stamp check hashes what is parsed and landed.
         if compile_fn is not None and (exe.target.name, unit.unit) not in fresh:
             refuse_includes(src, text)
+            main_obj = UnitPaths.of(REPO_ROOT / "build", exe.stem, unit.unit).obj
             data = _sibling_object(compile_fn, src, obj, options, src_root=src_root,
-                                   rule_path=rule_path)  # fmt: skip
+                                   rule_path=rule_path, main_obj=main_obj)  # fmt: skip
         elif not obj.is_file():
             raise CheckError(f"{obj} not found: run ninja first (`ninja objects`) to compile "
                              f"{src}")  # fmt: skip
