@@ -8,12 +8,61 @@
 #include "common.h"
 
 INCLUDE_ASM(func_0005E910);
-INCLUDE_ASM(func_0005E970);
 INCLUDE_ASM(func_0005EA00);
 INCLUDE_ASM(func_0005EB20);
 void func_0005EDA0(void)
 {
     return;
+}
+
+/*
+ * One table of 0x18-byte records at D_001296A4: the byte at +0x01 and the word at +0x12 have
+ * their own symbols (D_001296A5, D_001296B6), so each is declared as a field column.
+ */
+struct unk_0018 {
+    /* 0x00 */ u8 f_00;
+    /* 0x01 */ u8 pad_01[0x17];
+}; /* size: 0x18 */
+extern struct unk_0018 D_001296A4[];
+extern struct unk_0018 D_001296A5[];
+
+struct unk_0018_word {
+    /* 0x00 */ s16 f_00;
+    /* 0x02 */ u8 pad_02[0x16];
+}; /* size: 0x18 */
+extern struct unk_0018_word D_001296B6[];
+
+struct unk_0012 {
+    /* 0x00 */ s16 f_00;
+    /* 0x02 */ u8 pad_02[0x10];
+}; /* size: 0x12 */
+extern struct unk_0012 D_00129EDE[];
+
+struct unk_026E {
+    /* 0x000 */ u8 pad_000[0x18D];
+    /* 0x18D */ u8 slot[0x2D];
+    /* 0x1BA */ u8 pad_1BA[0x5A];
+    /* 0x214 */ s16 value[0x2D];
+}; /* size: 0x26E, or more */
+
+/* Defined after func_0005EDA0: right before it, wcc386 drops this ret and runs into that one. */
+s16 func_0005E970(struct unk_026E *p)
+{
+    s16 best;
+    s16 i;
+    s16 k;
+
+    best = 0;
+    for (i = 0; i < 0x2D; i++) {
+        if (D_001296A4[p->slot[i]].f_00 == 2) {
+            k = D_001296A5[p->slot[i]].f_00;
+            if (best < D_00129EDE[D_001296A5[p->slot[i]].f_00].f_00
+                && p->value[i] < D_001296B6[p->slot[i]].f_00) {
+                best = D_00129EDE[k].f_00;
+            }
+        }
+    }
+    return best;
 }
 
 struct unk_02BE {
