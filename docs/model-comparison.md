@@ -929,6 +929,47 @@ agents), so the meter readings below include that work.
   separated here. Rough cross-check: about 33 Fable sessions had finished by 16:00. At 0.7%
   each that is about 23 Fable points, near the 27 read.
 
+## Fable 5.2, Opus 5.6 and Sonnet 5.6, held, beside Terra and Copilot Haiku (2026-12-25)
+
+The owner asked to spend out the Claude week (meters at 13:18: weekly 34%, Fable 46%; reset 16:00),
+the Copilot month and a Codex window, on the new arms. Every arm worked the same frozen list, the
+501 partial rows at 50% and up by bytes left (`--near-miss 50 --write-picks`), under `--hold` with
+`--session-minutes 45`. Most of the Claude use fell in the new week, because the first two launches
+failed.
+
+| Launch | Workers | Sessions | Result |
+|---|---|---|---|
+| `20261225-spend`, 13:18 | 60 | 0 finished | free memory under 1.5 GB for about 10 minutes; stopped |
+| `20261225-spend`, 13:55 | 40 | 37 | all gave up with no usable check ($47.38); stopped |
+| `20261225-spend2`, 15:40 | 30 | 303 | 5 functions held exact; stopped by the owner at 20:15, 4.5 h wall |
+
+The cause of the 40-worker failure and its fix (a63da886) are in [learnings.md](learnings.md).
+Figures below are `20261225-spend2` only (T).
+
+| Arm | Sessions | Held exact | Partial | Gave up | Flag hits | API-equivalent | Per session | Median session |
+|---|---|---|---|---|---|---|---|---|
+| Opus 5.6 | 104 | 5 | 77 | 22 | 43 | $74.50 | $0.72 | 24.4 min |
+| Fable 5.2 | 96 | 4 | 76 | 16 | 30 | $142.23 | $1.48 | 33.7 min |
+| Sonnet 5.6 | 36 | 0 | 26 | 10 | 20 | $9.53 | $0.26 | 19.7 min |
+| GPT-6.1 Terra | 22 | 0 | 13 | 9 | 9 | (Plus) | - | 15.4 min |
+| Haiku 5.5 (Copilot) | 45 | 0 | 37 | 8 | 3 | 119.2 credits | 2.6 credits | 18.0 min |
+
+- **Landed** (`--land-held`, all from Opus as the cheapest exact attempt): tacp `func_00049A10` and
+  `func_00066C40`; ufo2p `func_00027AA0`, `func_0005E970` and `func_00076240`. A clean `ninja verify`
+  reads UFO2P 226 and TACP 248 landed, SHA-1s unchanged, and `gate --all` passes.
+- **Opus 5.6 against Fable 5.2, paired.** On the 94 rows both finished, Opus held 5 and Fable 4, the
+  same four plus `func_0005E970`. On the 65 rows where both have a percent, Fable's best is higher on
+  29, Opus's on 13, equal on 23 (mean 1.8 points in Fable's favour). So Fable got closer more often,
+  Opus finished as many for half the dollars. One discordant match ranks nothing.
+- **Not a 5.5 against 5.6 result.** The session length, the check speed and the rows all differ from
+  the 2026-12-18 run. [held-v4](benchmarks/held-v4-models-55-vs-56.md) is the draft of that comparison.
+- **Flag hits:** a sweep reached 100% under another rule on 46 distinct functions of the 106 tried. The
+  list starts with the rows of fewest bytes left, and many of those wait on a flag rule, not on C.
+- **Diminishing returns:** the five functions were all first held between 16:29 and 18:11. The last two
+  hours, 122 sessions, held nothing new.
+- **45 minutes:** 27 of Fable's 96 sessions still hit the wall clock. Its match of `func_00076240` took
+  35.5 minutes, past the usual 30.
+
 ## Adding the next comparison
 
 1. Freeze a pick list once (`reverseapoc drive --dry-run --stratify A,B,C --write-picks

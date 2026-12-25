@@ -11,6 +11,23 @@ Entry format:
 - Why it matters and what we will do differently.
 ```
 
+## 2026-12-25: many sessions starting together starved on cold checks, not on memory alone
+
+- **What happened.** `20261225-spend` ran 60 workers, then 40. At 40, 37 sessions gave up without one
+  usable check, for $47.38 of API-equivalent Claude use. Docker's VM used about 1.3 of 12 threads.
+- **Why.** A session's first `attempt check` compiled all 233 units of both EXEs in its own view,
+  through the Windows bind mount. Alone that takes 224.5 s. Forty at once ran past the wrapper's
+  580 s limit. Runs at 20 to 30 workers had the same cost hidden in them: median first check 7.8 to
+  9.7 minutes.
+- **Fix (a63da886).** A view check takes the main build's object of a unit whose provenance stamp
+  matches the view's inputs exactly, and compiles it otherwise. The same first check takes 32.1 s with
+  an identical verdict. The gate and `ninja verify` still compile everything.
+- **Check before trusting a stamp.** All 233 stamps matched while every object's bytes differed. The
+  one difference is THEADR, the source path, which nothing lands.
+- **What we do differently.** Raise workers only after timing a cold first check at that load. 30
+  workers held steady here, with free memory between 1.3 and 6.7 GB. In a hold run a session that
+  fails for a tool reason still uses up its row for that run id, so restart under a new id.
+
 ## 2026-12-18: large near-miss rows stall on length shifts, not registers (spike 016)
 
 - Exact 0x100 regions are rare and cannot be combined: 51 of 62 Tier 1 near-miss rows of
