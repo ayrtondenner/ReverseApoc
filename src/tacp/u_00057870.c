@@ -13,11 +13,46 @@ INCLUDE_ASM(func_00057C70);
 INCLUDE_ASM(func_00057D20);
 INCLUDE_ASM(func_00057DE0);
 INCLUDE_ASM(func_00057F70);
-INCLUDE_ASM(func_00058090);
+
+struct unk_049C {
+    /* 0x000 */ u8 pad_000[0x2b2];
+    /* 0x2B2 */ s8 f_2B2;
+    /* 0x2B3 */ u8 pad_2B3[3];
+    /* 0x2B6 */ s8 f_2B6;
+    /* 0x2B7 */ u8 pad_2B7[0x1e5];
+};
+extern struct unk_049C tacrec_table[];
+extern int D_000E6C24;
+
+/* void: EAX holds the record pointer at ret. */
+void func_00058090(void)
+{
+    struct unk_049C *p;
+    u16 i;
+
+    p = tacrec_table;
+    for (i = 0; i < 60; i++) {
+        if (p->f_2B2 > D_000E6C24) {
+            p->f_2B2 -= D_000E6C24;
+        } else {
+            p->f_2B2 = 0;
+        }
+        if (p->f_2B6 > D_000E6C24) {
+            p->f_2B6 -= D_000E6C24;
+        } else {
+            p->f_2B6 = 0;
+        }
+        p++;
+    }
+}
+
 INCLUDE_ASM(func_00058110);
 INCLUDE_ASM(func_000581C0);
 INCLUDE_ASM(func_00058830);
 INCLUDE_ASM(func_00058A20);
+
+ /* size: 0x49C */
+
 struct unk_001A {
     /* 0x00 */ s8 type;
     /* 0x01 */ u8 f_01;
