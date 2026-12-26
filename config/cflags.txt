@@ -150,3 +150,4 @@ src/tacp/u_0001f9e0.c  wcc386@10.6 -4r -ox -s -fpi  # F-0140 approved ayrtondenn
 src/ufo2p/u_0005e910.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0141 approved ayrtondenner via Claude Code 2026-12-11
 src/ufo2p/u_00081a60.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0142 approved ayrtondenner via Claude Code 2026-12-11
 src/tacp/u_00010e50.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0143 approved ayrtondenner via Claude Code 2026-12-25
+src/tacp/u_00011af0.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0144 approved ayrtondenner via Claude Code 2026-12-25
