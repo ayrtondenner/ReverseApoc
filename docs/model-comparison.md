@@ -965,6 +965,12 @@ Figures below are `20261225-spend2` only (T).
   the 2026-12-18 run. [held-v4](benchmarks/held-v4-models-55-vs-56.md) is the draft of that comparison.
 - **Flag hits:** a sweep reached 100% under another rule on 46 distinct functions of the 106 tried. The
   list starts with the rows of fewest bytes left, and many of those wait on a flag rule, not on C.
+- **The flag hits were the larger yield.** `flags propose` over the run left 39 open proposals; 30
+  passed `flags regate` and 9 failed (6 break a matched function of the same unit). The owner approved
+  the 30, which landed 30 functions and 5,434 bytes the same evening, four of them 256 B and up. Their
+  commits credit Fable 5.2 on 18, Opus 5.6 on 17, Sonnet 5.6 on 5 and Terra on 1. 27 take
+  `-4r -oneatx -s -fpi`; F-0157 (tacp `func_000A0F50`) needs Watcom 10.5. After them UFO2P stands at
+  241 and TACP at 263 landed. So the match column above understates a run that ends in sweeps.
 - **Diminishing returns:** the five functions were all first held between 16:29 and 18:11. The last two
   hours, 122 sessions, held nothing new.
 - **45 minutes:** 27 of Fable's 96 sessions still hit the wall clock. Its match of `func_00076240` took
