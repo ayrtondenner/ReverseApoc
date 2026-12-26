@@ -11,11 +11,56 @@ INCLUDE_ASM(func_0009B0E0);
 INCLUDE_ASM(func_0009B140);
 INCLUDE_ASM(func_0009B9E0);
 INCLUDE_ASM(func_0009BCA0);
-INCLUDE_ASM(func_0009BD70);
 struct unk_0046 {
     /* 0x00 */ u8 pad_00[0x45];
     /* 0x45 */ u8 kind;
 }; /* size: not read (only the field at 0x45 is used) */
+
+/* s8 table, 0x30-byte rows, indexed by the slot value (0x0009BDAB) */
+extern s8 D_000EA2C0[];
+/* u8 table, 0x12-byte rows, indexed by the s8 read above (0x0009BDBB) */
+extern u8 D_002B2855[];
+
+/*
+ * Returns a small code for slot idx of self by self->kind: kind 0 maps the s16 slot
+ * value through two tables, kinds 1 and 2 return min(v / 10, 4) + 0x10 or + 0x15,
+ * an empty slot (-1) or another kind gives 0. The s16 slot array starts at 0x46.
+ */
+int func_0009BD70(struct unk_0046 *self, int idx)
+{
+    u8 kind;
+    int v;
+
+    kind = self->kind;
+    switch (kind) {
+    case 0:
+        v = ((s16 *)((u8 *)self + 0x46))[idx];
+        if (v == -1) {
+            return 0;
+        }
+        return D_002B2855[D_000EA2C0[v * 0x30] * 0x12] + 1;
+    case 1:
+        if (((s16 *)((u8 *)self + 0x46))[idx] == -1) {
+            return 0;
+        }
+        v = ((s16 *)((u8 *)self + 0x46))[idx] / 10;
+        if (v >= 4) {
+            v = 4;
+        }
+        return v + 0x10;
+    case 2:
+        if (((s16 *)((u8 *)self + 0x46))[idx] == -1) {
+            return 0;
+        }
+        v = ((s16 *)((u8 *)self + 0x46))[idx] / 10;
+        if (v >= 4) {
+            v = 4;
+        }
+        return v + 0x15;
+    default:
+        return 0;
+    }
+}
 
 int func_0009BE20(struct unk_0046 *p)
 {
