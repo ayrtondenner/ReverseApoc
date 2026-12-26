@@ -11,9 +11,46 @@ INCLUDE_ASM(func_00043800);
 INCLUDE_ASM(func_00043BE8);
 INCLUDE_ASM(func_00043C00);
 INCLUDE_ASM(func_00043F60);
-INCLUDE_ASM(func_00043FE0);
+
+/* An address and the dword saved from it. */
+struct unk_0008 {
+    /* 0x00 */ s32 *addr;
+    /* 0x04 */ s32 value;
+}; /* size: 0x8 */
+
+extern s32 *D_000E6080;
+extern struct unk_0008 *D_000E6D00;
 
 int func_00017000(int, int, int, int, int);
+void func_00026767(void *, u16, u16);
+
+/* void: EAX is unused after the call; the callers decide. */
+void func_00043FE0(void *arg0, s16 arg1, s16 arg2)
+{
+    s32 *src;
+    s16 count;
+    s16 row;
+    s16 i;
+
+    src = D_000E6080 + (arg1 >> 2) + arg2 * 160;
+    count = 3;
+    if (arg1 > 0x270) {
+        if (arg1 >= 0x278)
+            count = 1;
+        else
+            count = 2;
+    }
+    for (row = 0; row < 8; row++) {
+        for (i = 0; i < count; i++) {
+            D_000E6D00->addr = src;
+            D_000E6D00->value = *src;
+            D_000E6D00++;
+            src++;
+        }
+        src += 160 - count;
+    }
+    func_00026767(arg0, arg1, arg2);
+}
 
 void func_000440B0(void)
 {
