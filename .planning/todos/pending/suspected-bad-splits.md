@@ -166,3 +166,12 @@ The owner ruled C for the wrongly cut draft units (u_0002da30 to u_0002faf0 and 
 First build a deterministic report of every interior jump that crosses a draft unit line, then
 review the clusters it finds and re-cut the confirmed ones in one batch. Not A: re-cutting now
 touches six units with matched C on a guess.
+
+## Candidate (2026-12-27): tacp func_0004F340 holds func_0004F470's jump table
+
+Fable 5.2 (20261225-spend2), Astra and Sol (20261226-codex) each gave up on tacp func_0004F470 without
+a check, for the same reason: its dispatch at 0x0004F486 jumps through a table at 0x0004F3AC, inside
+func_0004F340's row (0x0004F340 to 0x0004F464). Fable counted 46 entries, which is 0xB8 bytes and ends
+exactly at 0x0004F464. So the likely fix is a split of that row at 0x0004F3AC, with the rest marked
+data-in-code before func_0004F470. Not checked against the disassembly yet; the owner rules on it
+(`config/tacp/boundary-fixes.csv`).

@@ -976,6 +976,24 @@ Figures below are `20261225-spend2` only (T).
 - **45 minutes:** 27 of Fable's 96 sessions still hit the wall clock. Its match of `func_00076240` took
   35.5 minutes, past the usual 30.
 
+## Copilot Haiku, then Astra and Sol, on the near-miss rows left over (2026-12-26/27)
+
+Two runs that landed as they went, one attempt a row, on lists cut from the 501 rows of 2026-12-25.
+
+| Run | Arm | Rows | Sessions | Matched | Flag hits | Spent |
+|---|---|---|---|---|---|---|
+| `20261226-copilot` | Haiku 5.5 (Copilot), 6 workers | 160 that `20261225-spend2` never reached | 100 | 2, and 1 exact that could not land | 4 | 320.3 credits |
+| `20261226-codex` | GPT-6 Astra, 1 worker | 80 that neither GPT arm had tried, flag-stuck rows left out | 27 | 0 | 0 | about four 5-hour windows |
+| `20261226-codex` | GPT-6.1 Sol, 1 worker | the same 80 | 27 | 0 | 0 | with Astra |
+
+- **Landed:** ufo2p `func_000A3050` and `func_00051150`; then ufo2p `func_0002E480` under F-0178.
+- **Exact but not landed:** tacp `func_00080110` (508 B). It needs `#pragma intrinsic(sqrt)`, which waits
+  on an owner ruling (todo func-00080110-sqrt-intrinsic).
+- **Codex quota.** The first 5-hour window held 15 sessions of Astra and Sol together, about 6.7% a
+  session, against quota.toml's 3.6%. It filled in about 25 minutes. The run then waited for the next
+  window each time and never went on to paid credits. The owner stopped it after 54 sessions.
+- **Copilot quota:** 3.2 credits a session. The owner's meter read 1,115.6 of 1,500 before the run.
+
 ## Adding the next comparison
 
 1. Freeze a pick list once (`reverseapoc drive --dry-run --stratify A,B,C --write-picks
