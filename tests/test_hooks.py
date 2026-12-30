@@ -485,6 +485,52 @@ def test_matching_denies_every_pragma(repo, text):
     assert not always(write(native(_unit(repo)), SCAFFOLD + text)).deny
 
 
+INTRINSIC_ALLOWED = [  # owner ruling 2026-12-30: the one named exception to D-18
+    "#pragma intrinsic(sqrt)\n",
+    "#pragma intrinsic(abs, labs)\n",
+    "  #  pragma  intrinsic ( memcpy,memset ) /* inline */\n",
+    "#pragma \\\n intrinsic(_rotl)\n",
+]
+INTRINSIC_REFUSED = [
+    "#pragma intrinsic()\n",
+    "#pragma intrinsic(sqrt,)\n",
+    "#pragma intrinsic\n",
+    "#pragma intrinsic(func_00080110)\n",
+    "#pragma intrinsic(sqrt, func_00080110)\n",
+    "#pragma intrinsic(_InterlockedIncrement)\n",  # H/NT only: no DOS library function
+    "#pragma intrinsic(sqrt) aux f = 0x90\n",
+    "#pragma intrinsic(sqrt) #pragma pack(1)\n",
+    "#pragma intrinsics(sqrt)\n",
+    "#pragma function(sqrt)\n",
+    "%:pragma intrinsic(sqrt)\n",
+    "??=pragma intrinsic(sqrt) x\n",
+    '_Pragma("intrinsic(sqrt)")\n',
+    "__pragma(intrinsic(sqrt))\n",
+]
+
+
+@pytest.mark.parametrize("text", INTRINSIC_ALLOWED)
+def test_matching_allows_pragma_intrinsic_of_library_functions(repo, text):
+    """In the view unit only: a header keeps the full ban."""
+    unit = _view_unit(repo)
+    decision = matching(in_repo(write(native(unit), SCAFFOLD + text), repo))
+    assert not decision.deny, decision.reason
+    header = repo / "include" / "foo.h"
+    assert matching(in_repo(write(native(header), text), repo)).deny
+
+
+@pytest.mark.parametrize("text", INTRINSIC_REFUSED)
+def test_matching_denies_every_other_intrinsic_spelling(repo, text):
+    unit = _view_unit(repo)
+    assert matching(in_repo(write(native(unit), SCAFFOLD + text), repo)).deny
+
+
+def test_a_pragma_after_an_intrinsic_one_is_still_named(repo):
+    text = "#pragma intrinsic(sqrt)\n#pragma pack(1)\n"
+    assert hooks.asm_problem(text, any_pragma=True, intrinsic=True).startswith("line 2 ")
+    assert hooks.asm_problem(text, any_pragma=True).startswith("line 1 ")  # headers: the full ban
+
+
 def test_matching_allows_pragma_words_outside_code(repo):
     unit = _view_unit(repo)
     for text in ["/* #pragma off (check_stack) */\n", 'char *s = "#pragma once";\n',

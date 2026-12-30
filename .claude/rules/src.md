@@ -23,6 +23,10 @@ paths:
   (`#pragma aux`, and `#pragma on/off (check_stack)`, which changes code the way a flag does),
   and the matching hook blocks it. Calling-convention pragmas come only in human-reviewed
   commits. Default `__watcall` needs no pragma.
+  One named exception (owner ruling 2026-12-30): `#pragma intrinsic(<names>)` for compiler
+  library functions, in a unit and never in a header, where the original inlines the function
+  (`sqrt`, `abs`). Write the prototype yourself (`double sqrt(double);`); Watcom's own headers
+  stay banned. The names allowed are `hooks.INTRINSICS`.
 - Never touch `orig/`, hash manifests under `config/`, or build scripts to make a check pass.
 - Lint gate: `clang -fsyntax-only -std=gnu89 -Werror=declaration-after-statement` with the
   compat header and `-nostdlibinc`: C89's freestanding headers (`<stdarg.h>`, `<stddef.h>`,

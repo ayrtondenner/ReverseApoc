@@ -388,11 +388,13 @@ def _check_names(exe: str, unit: str, owners: Mapping[int, FunctionRow]) -> None
 
 def unit_asm_problem(src: Path) -> str | None:
     """Why the unit file `src` may not land, or None: the Claude Code hook's matching-layer scan
-    (hooks.asm_problem, strict: any #pragma, inline asm, `_Pragma`), which a Codex, agy or
+    (hooks.asm_problem, strict: any #pragma but `#pragma intrinsic` of library functions,
+    inline asm, `_Pragma`), which a Codex, agy or
     Copilot session never ran. A missing file is check's to report."""
     if not Path(src).is_file():
         return None
-    problem = hooks.asm_problem(read_source(src), any_pragma_aux=True, any_pragma=True)
+    problem = hooks.asm_problem(read_source(src), any_pragma_aux=True, any_pragma=True,
+                                intrinsic=True)  # fmt: skip
     return None if problem is None else f"{src}: {hooks._MATCHING_ASM_RULE}: {problem}"
 
 

@@ -159,6 +159,20 @@ _CODE_BODY = "="  # `#pragma aux name = <bytes>` emits code; `parm [eax]` and th
 # A `#pragma` directive of any kind (the matching layer during the pilot, M14), also spelled
 # with the `%:` digraph for `#` (fix round 2 N6; configure's scanner does not translate it).
 _PRAGMA = re.compile(r"\s*(#|%:)\s*pragma(?![A-Za-z0-9_])")
+# Owner ruling 2026-12-30, the one named exception to D-18: `#pragma intrinsic(<names>)` in a unit,
+# never in a header, each name one that Watcom 10.6's own DOS headers list in that pragma.
+_PRAGMA_INTRINSIC = re.compile(r"\s*#\s*pragma\s+intrinsic\s*\(([^()]*)\)\s*")
+INTRINSICS = frozenset(
+    # MATH.H
+    "log cos sin tan sqrt fabs pow atan2 fmod acos asin atan cosh exp log10 sinh tanh "
+    # STDLIB.H
+    "abs div labs ldiv _rotl _rotr _lrotl _lrotr "
+    # STRING.H
+    "movedata _fmemchr _fmemcmp _fmemcpy _fmemset _fstrcat _fstrcmp _fstrcpy _fstrlen "
+    "memchr memcmp memcpy memset strcat strchr strcmp strcpy strlen "
+    # CONIO.H, I86.H
+    "inp inpw inpd outp outpw outpd _disable _enable".split()
+)
 
 # D-17: the matching-session layer. The claim and the notes path come from the driver's env.
 CLAIM_ENV = "REVERSEAPOC_CLAIM"
@@ -205,7 +219,8 @@ CHECK_TIMEOUT_MS = 600_000
 # The rule each source denial names: an #include problem is neither inline asm nor a #pragma.
 _ALWAYS_ASM_RULE = "no inline asm in src/ or include/ (D-16, coding rules)"
 _MATCHING_ASM_RULE = ("no inline asm and no #pragma of any kind during the pilot (D-18, M14; "
-                      "flags and pragmas are owner-only)")  # fmt: skip
+                      "flags and pragmas are owner-only), except #pragma intrinsic(<library "
+                      "functions>) in a unit")  # fmt: skip
 INCLUDE_RULE = "an #include names only a bare header name (CR-02, configure's D-12 rule)"
 ATTEMPT_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")  # a func_/D_ placeholder or a symbol name
 _LINE_NUMBER = "[1-9][0-9]{0,5}"  # 1 to 6 decimal digits, no leading zero
@@ -629,11 +644,20 @@ def _preprocessor_operator(logical: str) -> bool:
     return _HASH_OPERATOR.search(logical, lead.end() if lead else 0) is not None
 
 
-def _inline_asm(logical: str, *, any_pragma_aux: bool, any_pragma: bool = False) -> str | None:
+def intrinsic_names(logical: str) -> frozenset[str]:
+    """The library functions a `#pragma intrinsic(...)` line names, comments already blanked;
+    empty for any other line, an empty name or a name outside INTRINSICS."""
+    found = _PRAGMA_INTRINSIC.fullmatch(logical)
+    names = frozenset(name.strip() for name in found.group(1).split(",")) if found else frozenset()
+    return names if names <= INTRINSICS else frozenset()
+
+
+def _inline_asm(logical: str, *, any_pragma_aux: bool, any_pragma: bool = False,
+                intrinsic: bool = False) -> str | None:  # fmt: skip
     found = _INLINE_ASM.search(logical) or _PRAGMA_OPERATOR.search(logical)
     if found is not None:
         return f"inline assembly `{found.group()}`"
-    if any_pragma and _PRAGMA.match(logical):
+    if any_pragma and _PRAGMA.match(logical) and not (intrinsic and intrinsic_names(logical)):
         return "a #pragma directive"
     keyword = _PRAGMA_KEYWORDS.search(logical) if any_pragma else None
     if keyword is not None:
@@ -646,10 +670,12 @@ def _inline_asm(logical: str, *, any_pragma_aux: bool, any_pragma: bool = False)
     return None
 
 
-def asm_problem(text: str, *, any_pragma_aux: bool = False, any_pragma: bool = False) -> str | None:
+def asm_problem(text: str, *, any_pragma_aux: bool = False, any_pragma: bool = False,
+                intrinsic: bool = False) -> str | None:  # fmt: skip
     """Why `text` (a src/ or include/ file) is refused, or None: inline asm (`_asm`, `__asm`,
     `_Pragma`) or a code-emitting `#pragma aux` (any `#pragma aux` with `any_pragma_aux`, D-18;
-    any `#pragma` directive at all with `any_pragma`, M14) in its code, read through
+    any `#pragma` directive at all with `any_pragma`, M14, but with `intrinsic`, for a unit,
+    `#pragma intrinsic` of INTRINSICS names, owner ruling 2026-12-30) in its code, read through
     configure's D-12 scanner (translation phases 1-2, backslash continuations spliced, comments
     and literals blanked). Text the scanner cannot read as wcc386 does (a lone CR) is refused
     too."""
@@ -659,7 +685,8 @@ def asm_problem(text: str, *, any_pragma_aux: bool = False, any_pragma: bool = F
     except cfg._ConditionalError as exc:
         return f"the text cannot be read as wcc386 reads it: {exc}"
     for first, _last, logical in cfg._logical_lines(code.split("\n")):
-        found = _inline_asm(logical, any_pragma_aux=any_pragma_aux, any_pragma=any_pragma)
+        found = _inline_asm(logical, any_pragma_aux=any_pragma_aux, any_pragma=any_pragma,
+                            intrinsic=intrinsic)  # fmt: skip
         if found is not None:
             return f"line {first + 1} (logical line start): {found}"
     return None
@@ -681,7 +708,7 @@ def include_problem(text: str) -> str | None:
 
 def _source_problem(
     tool: str, tool_input: Mapping, path: str, *, asm_rule: str, any_pragma_aux: bool,
-    any_pragma: bool = False,
+    any_pragma: bool = False, intrinsic: bool = False,
 ) -> str:  # fmt: skip
     """The deny reason for an edit in src/ or include/, or '': an inline-asm or pragma problem
     under `asm_rule`, an #include problem under INCLUDE_RULE."""
@@ -690,7 +717,8 @@ def _source_problem(
     text = _post_edit_text(tool, tool_input, path)
     if text is None:
         return f"{asm_rule}: an edit whose old_string is not in the file verbatim cannot be checked"
-    problem = asm_problem(text, any_pragma_aux=any_pragma_aux, any_pragma=any_pragma)
+    problem = asm_problem(text, any_pragma_aux=any_pragma_aux, any_pragma=any_pragma,
+                          intrinsic=intrinsic)  # fmt: skip
     if problem:
         return f"{asm_rule}: {problem}"
     include = include_problem(text)
@@ -3659,7 +3687,8 @@ def _matching_write(
     if _under(rels[0], "src") or _under(rels[0], "include") or rels[0] == unit_rel:
         problem = _source_problem(payload["tool_name"], tool_input, canonical(raw, _cwd(payload)),
                                   asm_rule=_MATCHING_ASM_RULE, any_pragma_aux=True,
-                                  any_pragma=True)  # fmt: skip
+                                  any_pragma=True,
+                                  intrinsic=not _under(rels[0], "include"))  # fmt: skip
         if problem:
             return _deny(problem)
     return NO_OPINION

@@ -321,6 +321,7 @@ def test_pragma_policy_is_every_pragma():
         text = path.read_text(encoding="utf-8")
         assert "no `#pragma` of any kind" in text, path
         assert "human-reviewed" in text, path
+        assert "#pragma intrinsic(" in text, path  # owner ruling 2026-12-30, the one exception
 
 
 # ---- 07-35: view mode (D-15, D-19, D-24) ----

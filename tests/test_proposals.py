@@ -385,6 +385,7 @@ def test_header_path_problems(path):
 BAD_TEXTS = {
     "inline-asm": ("void f(void) { __asm { nop } }\n", "inline assembly"),
     "pragma-aux-code": ("#pragma aux f = 0x90\n", "#pragma"),
+    "pragma-intrinsic": ("#pragma intrinsic(sqrt)\n", "#pragma"),  # units only
     "pragma-pack": ("#pragma pack(1)\n", "#pragma"),
     "pragma-operator": ('_Pragma("pack(1)")\n', "inline assembly"),
     "include-path": ('#include "../x.h"\n', "include"),

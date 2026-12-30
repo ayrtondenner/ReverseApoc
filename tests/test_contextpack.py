@@ -1051,3 +1051,33 @@ def test_in_address_order_leaves_an_ordered_unit_and_unknown_names_alone():
                "static int helper(void)\n{\n    return 1;\n}\n\n"
                "int func_00010010(void)\n{\n    return helper();\n}\n")  # fmt: skip
     assert contextpack.in_address_order(ordered, ORDER_STARTS.get) == ordered
+
+
+# ---- `#pragma intrinsic` (owner ruling 2026-12-30) goes with the definition that needs it ----
+
+_INTRINSIC_SOURCE = """#include "common.h"
+
+double sqrt(double);
+#pragma intrinsic(sqrt)
+#pragma intrinsic(abs)
+
+int func_00010000(int a)
+{
+    return (int)sqrt((double)a);
+}
+"""
+
+
+def test_splice_carries_the_intrinsic_pragma_of_a_called_library_function():
+    unit = '#include "common.h"\n\nINCLUDE_ASM(func_00010000);\n'
+    spliced = contextpack.splice_definition(unit, "func_00010000", _INTRINSIC_SOURCE)
+    assert spliced.count("double sqrt(double);\n#pragma intrinsic(sqrt)\n") == 1
+    assert "abs" not in spliced  # nothing calls it
+    again = contextpack.splice_definition(spliced, "func_00010000", _INTRINSIC_SOURCE)
+    assert again.count("#pragma intrinsic(sqrt)") == 1
+
+
+def test_splice_still_drops_every_other_pragma():
+    unit = '#include "common.h"\n\nINCLUDE_ASM(func_00010000);\n'
+    source = _INTRINSIC_SOURCE.replace("#pragma intrinsic(sqrt)", "#pragma pack(1)")
+    assert "#pragma" not in contextpack.splice_definition(unit, "func_00010000", source)

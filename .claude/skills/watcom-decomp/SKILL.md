@@ -25,7 +25,7 @@ You make one claimed function byte-identical to the original, proven by `attempt
 | Marker | `INCLUDE_ASM(func_XXXXXXXX);` (one argument). |
 
 Never:
-- write a `#pragma` of any kind (`#pragma aux`, `#pragma on/off (check_stack)`, any other), `_asm`, `__asm` or `_Pragma` (the hook blocks them);
+- write a `#pragma` (`aux`, any but `intrinsic`), `_asm`, `__asm` or `_Pragma` (the hook blocks them). If the target inlines a library function yours calls (`fsqrt`), add `#pragma intrinsic(sqrt)` after its prototype;
 - write a header, in `include/` or in the view's `view/include/`;
 - edit `config/cflags.txt` or anything else in `config/`, the view's copies under `view/config/` included, or `include/common.h`, `include/watcom_compat.h`, tools, tests or build files;
 - rename a `func_`/`D_` placeholder or your own function, in the unit or anywhere else;
@@ -75,7 +75,7 @@ Extern types, from how the target listing touches the data:
 ## Pragmas
 
 <!-- claude-only: the "Never" list above bans the same pragmas in the Codex, agy and Copilot prompts, which must fit one command line -->
-- Agents write no `#pragma` of any kind during the pilot: not `#pragma aux` (a calling convention, registers, forcing a match), and not `#pragma on/off (check_stack)`, which changes code the way a flag does. Flags are owner-only.
+- Agents write no `#pragma` of any kind during the pilot but one, `#pragma intrinsic(<names>)` of C library functions (`sqrt`, `abs`, `memcpy`, `strlen`), in the unit, with the prototype written out and no Watcom header: not `#pragma aux` (a calling convention, registers, forcing a match), and not `#pragma on/off (check_stack)`, which changes code the way a flag does. Flags are owner-only.
 - Calling-convention pragmas come only in human-reviewed commits.
 <!-- /claude-only -->
 - Default `__watcall` needs no pragma. A register difference is a C-shape or flags question; record it in notes.md.

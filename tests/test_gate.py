@@ -1436,6 +1436,13 @@ def test_gate_refuses_a_unit_with_a_pragma_or_inline_asm(tree, line):
     assert not tree.status(UFO).exists()
 
 
+def test_gate_accepts_a_unit_with_pragma_intrinsic(tree):
+    """Owner ruling 2026-12-30: `#pragma intrinsic(<library names>)` is allowed in matched C."""
+    banned_unit(tree, "#pragma intrinsic(sqrt)")
+    result = run_gate(tree, f"ufo2p/{UNIT_A}")
+    assert result.exit_code == 0, result.problems
+
+
 def test_a_codex_arm_landing_with_pragma_aux_is_refused(tree, monkeypatch, capsys):
     """A Codex (or agy, or Copilot) session never runs the Claude Code hook. The driver lands
     every arm's view unit alike: driver._land copies its bytes to src/<exe>/<unit>.c, then the

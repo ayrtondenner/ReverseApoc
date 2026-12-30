@@ -650,10 +650,10 @@ def with_source(record: dict[str, Any], path: Path, text: str | None) -> dict[st
 # ---- source intake ----
 
 def refusal(text: str) -> str | None:
-    """Why `text` may not be compiled (a #pragma or inline assembly), or None. The CLAUDE.md
-    hard rule (no inline assembly to force a match) through the one scan the hook and gate use:
-    hooks.asm_problem, strict like the matching layer."""
-    problem = hooks.asm_problem(text, any_pragma_aux=True, any_pragma=True)
+    """Why `text` may not be compiled (a #pragma but `intrinsic`, or inline assembly), or None.
+    The CLAUDE.md hard rule (no inline assembly to force a match) through the one scan the
+    hook and gate use: hooks.asm_problem, strict like the matching layer."""
+    problem = hooks.asm_problem(text, any_pragma_aux=True, any_pragma=True, intrinsic=True)
     if problem is None:
         return None
     return f"{problem}: #pragma and inline assembly are not allowed"

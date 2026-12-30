@@ -2340,8 +2340,9 @@ def _context_paths(roots: Roots, stem: str) -> list[Path]:
 # checkout's configure.py (contextpack.definitions loads it). Not the whole package
 # (_tool_files): a driver change would then re-check every over-cap row the next night.
 PACK_CODE = (*(Path(__file__).parent / f"{name}.py" for name in (
-    "attempt", "contextpack", "asm", "check", "functions", "ghidra", "le", "signatures",
-    "status", "structs", "structure", "symbols", "targets", "unitdefs", "x86", "fileio", "lift")),
+    "attempt", "contextpack", "asm", "check", "functions", "ghidra", "hooks", "le",
+    "signatures", "status", "structs", "structure", "symbols", "targets", "unitdefs", "x86",
+    "fileio", "lift")),
     REPO_ROOT / "configure.py")  # fmt: skip
 
 

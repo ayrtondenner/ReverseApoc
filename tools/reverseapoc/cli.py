@@ -1160,7 +1160,8 @@ def _add_judge_command(sub: argparse._SubParsersAction) -> None:
     )
     p.add_argument("exe", metavar="EXE", help="manifest name or its stem (case-insensitive)")
     p.add_argument("address", metavar="ADDR", help="the function's start, hex (0x optional)")
-    p.add_argument("file", type=Path, metavar="FILE", help="C89 source: no #pragma, no asm")
+    p.add_argument("file", type=Path, metavar="FILE",
+                   help="C89 source: no #pragma but intrinsic, no asm")  # fmt: skip
     p.add_argument("--orig", type=Path, default=DEFAULT_ORIG, help=default)
     p.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST, help=default)
     p.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help=default)
@@ -1370,7 +1371,8 @@ def _add_search_command(sub: argparse._SubParsersAction) -> None:
     p = sub.add_parser("search", help=about, description=about)
     p.add_argument("exe", metavar="EXE", help="manifest name or its stem (case-insensitive)")
     p.add_argument("address", metavar="ADDR", help="the function's start, hex (0x optional)")
-    p.add_argument("file", type=Path, metavar="FILE", help="C89 source: no #pragma, no asm")
+    p.add_argument("file", type=Path, metavar="FILE",
+                   help="C89 source: no #pragma but intrinsic, no asm")  # fmt: skip
     p.add_argument("--orig", type=Path, default=DEFAULT_ORIG, help=default)
     p.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST, help=default)
     p.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help=default)

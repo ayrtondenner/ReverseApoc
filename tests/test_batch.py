@@ -231,6 +231,12 @@ def test_refusal_is_the_hooks_scan_and_names_the_line():
     assert reason is not None and "line 3" in reason, reason
 
 
+def test_refusal_accepts_pragma_intrinsic_of_a_library_function():
+    text = "double sqrt(double);\n#pragma intrinsic(sqrt)\ndouble f(double a) { return sqrt(a); }\n"
+    assert batch.refusal(text) is None
+    assert batch.refusal(text.replace("(sqrt)\n", "(f)\n", 1)) is not None
+
+
 def test_refusal_accepts_plain_c89():
     text = "extern int g_count;\nint f(int a)\n{\n    return a + g_count;\n}\n"
     assert batch.refusal(text) is None

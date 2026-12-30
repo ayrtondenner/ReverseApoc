@@ -29,7 +29,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from . import asm, check, ghidra, structs, structure, unitdefs
+from . import asm, check, ghidra, hooks, structs, structure, unitdefs
 from .fileio import write_atomic
 from .functions import KIND_DATA_IN_CODE, KIND_GAME, KIND_THUNK, FunctionRow
 from .le import SRC_OFF32, Fixup
@@ -788,6 +788,7 @@ _OPENS = frozenset({"if", "ifdef", "ifndef"})
 _COMMON_H = '#include "common.h"'
 DECL, DEF, INCLUDE, MACRO, MARKER, DIRECTIVE = ("decl", "def", "include", "define", "marker",
                                                 "directive")  # fmt: skip
+INTRINSIC = "intrinsic"  # `#pragma intrinsic(...)` of library functions, `used` their names
 
 
 @dataclass(frozen=True)
@@ -812,8 +813,9 @@ def _idents(code: str) -> frozenset[str]:
 
 
 def _directive(line: str) -> _Item:
-    """An #include (copied), a #define (copied when needed) or any other directive (never
-    copied: configure.py allows no live conditional, and an #undef is the target's business)."""
+    """An #include (copied), a #define or a `#pragma intrinsic` (copied when needed) or any
+    other directive (never copied: configure.py allows no live conditional, and an #undef is
+    the target's business)."""
     kind = _DIRECTIVE.match(line).group(1)
     text = line.strip()
     if kind == "include":
@@ -821,6 +823,8 @@ def _directive(line: str) -> _Item:
     define = _DEFINE_NAME.match(line)
     if define is not None:
         return _Item(MACRO, text, frozenset({define.group(1)}), _idents(_blank(line)))
+    if names := hooks.intrinsic_names(_blank(line)):
+        return _Item(INTRINSIC, text, frozenset(), names)
     return _Item(DIRECTIVE, text, frozenset(), frozenset())
 
 
@@ -941,7 +945,8 @@ def _needed(items: Sequence[_Item], definition: str, own: str) -> list[_Item]:
             used |= item.used
             grew = True
     return [item for k, item in enumerate(items)
-            if k in chosen or (item.kind == INCLUDE and item.text != _COMMON_H)]  # fmt: skip
+            if k in chosen or (item.kind == INCLUDE and item.text != _COMMON_H)
+            or (item.kind == INTRINSIC and item.used & used)]  # fmt: skip
 
 
 def _same(text: str) -> str:
