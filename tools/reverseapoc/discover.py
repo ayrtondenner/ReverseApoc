@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from bisect import bisect_right
 from collections import defaultdict
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any
@@ -334,31 +334,36 @@ class _EndScan(_Image):
         fx = self.fixups.get(va)
         return va + fx.size if fx is not None else None
 
-    def padding_size(self, va: int, limit: int) -> int:
-        """Size of the padding item at `va` (a zero byte or a filler instruction), else 0."""
+    def padding_size(self, va: int, limit: int, filler: Callable[[x86.Insn], bool]) -> int:
+        """Size of the padding item at `va` (a zero byte or an instruction `filler` accepts),
+        else 0."""
         if self.flat[va] == 0:
             return 1
         if va in self.sites:
             return 0
         insn = x86.decode_one(bytes(self.flat[va : min(va + _MAX_INSN, limit)]), va)
-        return insn.size if insn is not None and x86.is_filler(insn) else 0
+        return insn.size if insn is not None and filler(insn) else 0
 
     def only_padding(self, va: int, limit: int) -> bool:
-        """True when [va, limit) holds only filler instructions, zero bytes and jump tables (a
-        leading table of the next function)."""
+        """True when [va, limit) holds only alignment filler in any register, zero bytes and
+        jump tables (a leading table of the next function)."""
         while va < limit:
             if (end := self.table_end(va)) is not None:
                 va = end
                 continue
-            if not (size := self.padding_size(va, limit)):
+            if not (size := self.padding_size(va, limit, x86.is_alignment_filler)):
                 return False
             va += size
         return True
 
     def ends_here(self, va: int, limit: int) -> bool:
-        """True when a terminal instruction ending at `va` ends the function: padding starts at
-        `va`, or only jump tables and padding remain up to `limit`."""
-        return va >= limit or bool(self.padding_size(va, limit)) or self.only_padding(va, limit)
+        """True when a terminal instruction ending at `va` ends the function: eax-only filler or
+        a zero byte starts at `va`, or a jump table does and only jump tables and padding remain
+        up to `limit`. Only behind a table does the padding count in any register (the 6-byte
+        `lea r, [r+0]`): accepting it right after a ret would move matched functions' ends."""
+        if va >= limit or self.padding_size(va, limit, x86.is_filler):
+            return True
+        return self.table_at(va) is not None and self.only_padding(va, limit)
 
     def end_of(self, start: int, limit: int) -> int:
         """The first padding byte after a terminal instruction in [start, limit), or the end of
@@ -392,13 +397,14 @@ class _EndScan(_Image):
 
 
 def ends(discovery: Discovery, le: LE) -> dict[int, int]:
-    """End of every start by the D-07 rule: the first padding byte (filler or zero) after a
-    terminal instruction, or the end of a terminal instruction followed only by jump tables and
-    padding up to the next start, or the end of the jump tables right after a terminal
-    instruction when no jump target or case label of the function's code scanned so far lies
-    behind them (05-REVIEW row 11); else the next start (or the object end). Ranges never
-    overlap; code after a function's padding or trailing tables that has no start of its own
-    is left uncovered (a gap). Decoding never reads past the containing object."""
+    """End of every start by the D-07 rule: the first padding byte (eax-only filler or zero)
+    after a terminal instruction, or the end of a terminal instruction followed by a jump table
+    and then only jump tables and padding (filler in any register) up to the next start, or the
+    end of the jump tables right after a terminal instruction when no jump target or case label
+    of the function's code scanned so far lies behind them (05-REVIEW row 11); else the next
+    start (or the object end). Ranges never overlap; code after a function's padding or trailing
+    tables that has no start of its own is left uncovered (a gap). Decoding never reads past the
+    containing object."""
     scan = _EndScan(le, discovery.jump_tables)
     starts = discovery.starts
     result = {}

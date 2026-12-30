@@ -328,6 +328,30 @@ def test_table_then_padding_still_ends_at_padding():
     assert disc.ends(found, le) == {CODE: table, NEXT: NEXT + 1}
 
 
+LEA_PADDING = b"\x8d\x80" + bytes(4) + b"\x8d\x92" + bytes(4)  # lea eax,[eax+0]; lea edx,[edx+0]
+
+
+def test_table_then_lea_padding_ends_before_the_table():
+    """ret, a jump table, then the 6-byte `lea r, [r+0]` padding up to the next start: the
+    function ends at its ret, as with any other padding (tacp func_0004F340)."""
+    le, table = table_function([CODE + 7], LEA_PADDING)
+    assert table + TABLE_ENTRY + len(LEA_PADDING) == NEXT
+    found = discover(le, runtime_starts=[NEXT])
+    assert found.jump_tables == ((table, table + TABLE_ENTRY),)
+    assert disc.ends(found, le) == {CODE: table, NEXT: NEXT + 1}
+
+
+def test_lea_padding_without_a_table_stays_in_the_function():
+    """The same padding right after the ret, with no jump table before it, is not an end: the
+    function still runs to the next start."""
+    b = CODE + len(RET + LEA_PADDING)
+    patches = {CODE: RET + LEA_PADDING, b: RET + bytes(CODE + NEXT_VSIZE - b - len(RET))}
+    le = make_le(patches, entry=0, objects=small_code(NEXT_VSIZE))
+    found = discover(le, runtime_starts=[b])
+    assert found.starts == (CODE, b)
+    assert disc.ends(found, le) == {CODE: b, b: b + 1}
+
+
 def test_case_label_after_the_table_stays_in_the_function():
     """ret, the jump table, then a case label of that table: the code after the table is reached
     by the function, so the function goes on to its next terminal instruction."""
