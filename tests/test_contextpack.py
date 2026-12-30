@@ -1121,6 +1121,19 @@ def test_splice_carries_every_form_of_a_macro(written: str, carried: str):
     assert spliced == f'#include "common.h"\n\n{carried}\n\n{body}'
 
 
+@pytest.mark.parametrize("later", ["", "\ndouble sqrt(double);\n"], ids=["none", "after-it"])
+def test_splice_puts_the_intrinsic_pragma_after_a_carried_prototype(later: str):
+    """wcc386 ignores `#pragma intrinsic(f)` when a prototype of f follows it, so the unit's own
+    pragma does not stand for the source's once the prototype is carried after it."""
+    head = '#include "common.h"\n\n#pragma intrinsic(sqrt)\n\nINCLUDE_ASM(func_0000FFF0);\n\n'
+    tail = "\nINCLUDE_ASM(func_00010040);\n"
+    unit = f"{head}INCLUDE_ASM(func_00010000);\n{later}{tail}"
+    spliced = contextpack.splice_definition(unit, "func_00010000", _INTRINSIC_SOURCE)
+    block = _INTRINSIC_SOURCE.split("\n\n", 1)[1].replace("#pragma intrinsic(abs)\n", "")
+    assert spliced == f"{head}{block}{later and chr(10)}{tail}"
+    assert contextpack.splice_definition(spliced, "func_00010000", _INTRINSIC_SOURCE) == spliced
+
+
 # ---- a prototype with and without `extern` is one declaration (C89 6.1.2.2, 6.5.1) ----
 
 CALLEE = "void func_00010010(void)"

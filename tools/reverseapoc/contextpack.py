@@ -978,15 +978,18 @@ def _carried(unit: str, span: tuple[int, int], function: str, needed: Sequence[_
     """splice_definition's declarations: (the texts of `needed` to put at `span`, in file
     order; the spans after `span` of the unit's own copies of them, to drop). An item the unit
     holds before `span` stays where it is; one that only declares `function` is left to its
-    definition; a prototype and its definition's head are put there once. SpliceConflict names
-    each name an item declares that the unit declares otherwise. The unit's items inside `span`
-    (the definition replaced) are not compared."""
+    definition; a prototype and its definition's head are put there once. A `#pragma intrinsic`
+    of a name put there goes after it even when the unit holds one before `span`: wcc386 ignores
+    the pragma when a prototype of the name follows it. SpliceConflict names each name an item
+    declares that the unit declares otherwise. The unit's items inside `span` (the definition
+    replaced) are not compared."""
     start, end = span
     mine = [item for item in _items(unit) if not start <= item.span[0] < end]
     carried: list[str] = []
     moved: list[tuple[int, int]] = []
     clashes: list[str] = []
     seen: set[str] = set()
+    put: set[str] = set()  # the names declared at `span`
     for item in needed:
         names = item.declared - {function}
         if item.declared and not names:
@@ -995,11 +998,14 @@ def _carried(unit: str, span: tuple[int, int], function: str, needed: Sequence[_
         same = [m for m in mine if _compared(m) == key]
         clashes += sorted({name for m in mine if _compared(m) != key
                            for name in (m.declared - {function}) & names})  # fmt: skip
-        if any(m.span[0] < start for m in same) or (names and key in seen):
+        held = any(m.span[0] < start for m in same)
+        if (held and not (item.kind == INTRINSIC and item.used & put)) or (names and key in seen):
             continue
         seen.add(key)
+        put |= names
         carried.append(item.text)
-        moved += [m.span for m in same if m.kind != DEF]  # a definition stays put
+        moved += [m.span for m in same  # a definition stays put, and so does what is before
+                  if m.kind != DEF and m.span[0] >= end]  # fmt: skip
     if clashes:
         raise SpliceConflict(", ".join(dict.fromkeys(clashes)))
     return carried, moved
