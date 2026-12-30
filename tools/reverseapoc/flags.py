@@ -643,25 +643,31 @@ def _next_id(proposals: Iterable[Proposal]) -> str:
     return f"F-{max(numbers, default=0) + 1:04d}"
 
 
-def _candidate(ctx: _Context, pid: str, hit: Hit) -> tuple[str, str]:
+def _candidate(ctx: _Context, pid: str, hit: Hit) -> tuple[str, str, str]:
     """Copy the C that hit to build/flags/<id>/<unit>.c, its functions in address order
-    (_ordered): (its path, its LF sha256)."""
+    (_ordered): (its path, its LF sha256, ""), or, when they cannot be put in that order, the
+    C as it hit and why."""
     data = hit.snapshot.read_bytes()
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise FlagsError(f"{hit.snapshot}: not UTF-8 ({exc})") from None
-    ordered = _ordered(ctx, hit.exe, text)
+    try:
+        ordered, why = _ordered(ctx, hit.exe, text, _relative(ctx.repo, hit.snapshot)), ""
+    except FlagsError as exc:
+        ordered, why = text, str(exc)
     rel = FLAGS_DIR / pid / f"{hit.unit}.c"
     (ctx.repo / rel).parent.mkdir(parents=True, exist_ok=True)
     write_atomic(ctx.repo / rel, data if ordered == text else ordered.encode("utf-8"))
-    return rel.as_posix(), lf_sha256(ordered)
+    return rel.as_posix(), lf_sha256(ordered), why
 
 
 def _new_proposal(repo: Path, ctx: _Context, pid: str, hit: Hit) -> Proposal:
-    candidate, sha = _candidate(ctx, pid, hit)
+    """The proposal `pid` of one hit; FAILED with the reason when its C cannot be put in address
+    order, so one bad hit never aborts a propose or a rebuild (owner, 2026-12-30)."""
+    candidate, sha, why = _candidate(ctx, pid, hit)
     rule, *alternatives = hit.specs
-    return Proposal(
+    made = Proposal(
         id=pid, exe=hit.exe, unit=hit.unit, glob=unit_rule_path(hit.exe, hit.unit), rule=rule,
         base=ctx.base(hit.exe, hit.unit), functions=(hit.function,),
         keeps=ctx.keeps(hit.exe, hit.unit),
@@ -671,12 +677,18 @@ def _new_proposal(repo: Path, ctx: _Context, pid: str, hit: Hit) -> Proposal:
         regate_log="", approved_by="", approved_date="", reason="", variant_sha256="",
         reverted=(),
     )  # fmt: skip
+    return _failed(made, why) if why else made
 
 
-def _ordered(ctx: _Context, exe: str, text: str) -> str:
+def _ordered(ctx: _Context, exe: str, text: str, where: str) -> str:
     """`text` with every function defined at its address position (spike 014 E2, owner ruling
-    2026-12-08: F-0021's hit, appended after its sibling, made -oneatx pad the sibling)."""
-    return contextpack.in_address_order(text, lambda name: ctx.c_start(exe, name))
+    2026-12-08: F-0021's hit, appended after its sibling, made -oneatx pad the sibling). A name
+    it declares two ways where a function moves is a FlagsError naming it and `where`."""
+    try:
+        return contextpack.in_address_order(text, lambda name: ctx.c_start(exe, name))
+    except contextpack.SpliceConflict as exc:
+        raise FlagsError(f"{where} declares {exc} differently in two places, so its functions "
+                         "cannot be put in address order; merge them by hand") from None
 
 
 _MARKER = contextpack.INCLUDE_ASM_MARKER
@@ -765,10 +777,12 @@ def _merge(repo: Path, ctx: _Context, existing: Proposal, hit: Hit) -> Proposal:
     merged = dataclasses.replace(merged, functions=functions,
                                  keeps=ctx.keeps(hit.exe, hit.unit),
                                  siblings=ctx.siblings(hit.exe, hit.unit, functions))  # fmt: skip
-    held = (existing.rule, *existing.alternatives) if existing.rule else ()
+    if not existing.rule:  # it failed before: the reason stays the first one
+        return _failed(merged, existing.reason)
+    held = (existing.rule, *existing.alternatives)
     common = [rule for rule in held if rule in hit.specs]
     if not common:
-        before = ", ".join(held) or "no rule in common"
+        before = ", ".join(held)
         return _failed(merged, f"no rule gives 100% for every function: "
                                f"{', '.join(existing.functions)} under {before}; "
                                f"{hit.function} under {', '.join(hit.specs)}")  # fmt: skip
@@ -939,7 +953,7 @@ def _adopted(repo: Path, ctx: _Context, p: Proposal, hits: Sequence[Hit],
     if missing:
         raise FlagsError(f"{p.id}: the candidate {p.candidate} does not define "
                          f"{', '.join(missing)}")  # fmt: skip
-    text = _ordered(ctx, p.exe, text)
+    text = _ordered(ctx, p.exe, text, f"{p.id}: the candidate {p.candidate}")
     return dataclasses.replace(
         p, rule=common[0], alternatives=tuple(common[1:]), functions=functions,
         base=ctx.base(p.exe, p.unit), keeps=ctx.keeps(p.exe, p.unit),
@@ -1723,7 +1737,7 @@ def _regate_one(env: _Regate, p: Proposal) -> tuple[Proposal, tuple[Variant, ...
     except FlagsError as exc:
         refused = Variant(AS_WRITTEN, EXIT_MISMATCH, (_ascii(str(exc)),))
     else:
-        text = _ordered(ctx, p.exe, text)
+        text = _ordered(ctx, p.exe, text, f"{p.id}: the candidate {p.candidate}")
         if text != queued:  # approve lands this text, pinned by the queue's candidate_sha256
             write_atomic(env.repo / p.candidate, text.encode("utf-8"))
             p = dataclasses.replace(p, candidate_sha256=lf_sha256(text))

@@ -1293,6 +1293,55 @@ def test_adopt_pins_the_candidate_in_address_order(tmp_path):
     assert _in_order(text, f"int {F30}(", f"int {F50}(") and q.candidate_sha256 == lf_sha256(text)
 
 
+# One bad hit never aborts a whole propose (owner, 2026-12-30): C that declares a name two ways
+# and has a function to move fails its own proposal, with the file and the names in the reason.
+CLASH = (f'/* clash */\n#include "apoc.h"\n\nextern int D_00300000;\n\nint D_00300000;\n\n'
+         f"INCLUDE_ASM({F50});\n\nint {F30}(int a)\n{{\n    return a + D_00300000;\n}}\n")
+CLASH_HIT = f"build/driver/{RUN}/ufo2p/{F30}/attempt-1/checks/0001.c"
+
+
+def test_propose_fails_only_the_hit_that_cannot_be_put_in_address_order(tmp_path):
+    repo = make_repo(tmp_path)
+    fine, unit = "func_00070000", "u_00070000"
+    make_attempt(repo, F30, checks=[(1, True, sweep_doc(F30, hits={5}), CLASH)])
+    make_attempt(repo, fine, unit=unit,
+                 checks=[(1, True, sweep_doc(fine, unit=unit, hits={5}), c_text(fine))])
+    report = flags.propose([RUN], repo=repo)
+    assert report.added == ("F-0001", "F-0002")
+    bad, good = flags.read_queue(queue_of(repo))
+    assert (bad.functions, bad.status, bad.rule) == ((F30,), "failed", "")
+    assert CLASH_HIT in bad.reason and "D_00300000" in bad.reason
+    assert (repo / bad.candidate).read_text(encoding="utf-8") == CLASH  # to merge by hand
+    assert bad.candidate_sha256 == lf_sha256(CLASH)
+    assert (good.functions, good.status, good.rule) == ((fine,), "proposed", spec(5))
+    assert flags.rebuild(["F-0001"], repo=repo) == (bad,)  # nor does it abort a rebuild
+
+
+def test_a_later_hit_of_the_unit_keeps_why_the_proposal_failed(tmp_path):
+    repo = make_repo(tmp_path)
+    _decl_unit(repo, CLASH, c_text(F50, marked=(F30,)))
+    flags.propose([RUN], repo=repo)
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.functions, p.status, p.rule, len(p.evidence)) == ((F30, F50), "failed", "", 2)
+    assert CLASH_HIT in p.reason and "D_00300000" in p.reason
+
+
+def test_adopt_and_regate_name_the_candidate_that_cannot_be_put_in_address_order(tmp_path):
+    repo = regate_repo(tmp_path, candidate=CLASH)
+    make_attempt(repo, F30, checks=[(1, True, sweep_doc(F30, hits={5}), CLASH)])
+    (p,) = flags.read_queue(queue_of(repo))
+    flags.write_queue(queue_of(repo), [dataclasses.replace(
+        p, evidence=(CLASH_HIT.replace(".c", ".json"),))])
+    before, fake = queue_of(repo).read_bytes(), FakeCheck()
+    why = f"F-0001: the candidate {re.escape(p.candidate)} declares D_00300000 differently"
+    with pytest.raises(flags.FlagsError, match=why):
+        flags.adopt(["F-0001"], repo=repo)
+    with pytest.raises(flags.FlagsError, match=why):
+        flags.regate(["F-0001"], repo=repo, check_fn=fake)
+    assert queue_of(repo).read_bytes() == before and fake.calls == []
+    assert (repo / p.candidate).read_text(encoding="utf-8") == CLASH
+
+
 def test_cli_regate(tmp_path, monkeypatch, capsys):
     repo = regate_repo(tmp_path)
     monkeypatch.setattr(check, "check_unit", FakeCheck())
