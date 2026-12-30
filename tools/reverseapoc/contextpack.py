@@ -781,6 +781,7 @@ def definitions(text: str, pattern: re.Pattern[str] | None = None) -> dict[str, 
 _COMMENT_OR_LITERAL = re.compile(r"/\*.*?\*/|//[^\n]*|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'",
                                  re.S)  # fmt: skip
 _IDENT = re.compile(unitdefs._IDENT)
+_CONTINUED = re.compile(r"\\[ \t]*\r?\n")  # as _line_end reads a line that goes on
 _DIRECTIVE = re.compile(r"[ \t]*#[ \t]*(\w*)")
 _DEFINE_NAME = re.compile(r"[ \t]*#[ \t]*define[ \t]+(\w+)")
 _IF_ZERO = re.compile(r"[ \t]*#[ \t]*if[ \t]+0\b")
@@ -804,8 +805,9 @@ class _Item:
 
 
 def _blank(text: str) -> str:
-    """`text` with comments and literals turned into spaces, newlines kept: same length."""
-    return _COMMENT_OR_LITERAL.sub(lambda m: _NOT_NEWLINE.sub(" ", m.group()), text)
+    """`text` with every character of a comment or literal a space, a line break too (the line
+    it is in runs on, as it does for the compiler): same length."""
+    return _COMMENT_OR_LITERAL.sub(lambda m: " " * len(m.group()), text)
 
 
 def _idents(code: str) -> frozenset[str]:
@@ -815,15 +817,18 @@ def _idents(code: str) -> frozenset[str]:
 def _directive(line: str) -> _Item:
     """An #include (copied), a #define or a `#pragma intrinsic` (copied when needed) or any
     other directive (never copied: configure.py allows no live conditional, and an #undef is
-    the target's business)."""
-    kind = _DIRECTIVE.match(line).group(1)
-    text = line.strip()
+    the target's business), read with its comments blanked and its continued lines joined; its
+    text starts at its `#`."""
+    blank = _blank(line)
+    logical = _CONTINUED.sub("", blank)
+    kind = _DIRECTIVE.match(logical).group(1)
+    text = line[len(blank) - len(blank.lstrip()) :].rstrip()
     if kind == "include":
         return _Item(INCLUDE, text, frozenset(), frozenset())
-    define = _DEFINE_NAME.match(line)
+    define = _DEFINE_NAME.match(logical)
     if define is not None:
-        return _Item(MACRO, text, frozenset({define.group(1)}), _idents(_blank(line)))
-    if names := hooks.intrinsic_names(_blank(line)):
+        return _Item(MACRO, text, frozenset({define.group(1)}), _idents(logical))
+    if names := hooks.intrinsic_names(logical):
         return _Item(INTRINSIC, text, frozenset(), names)
     return _Item(DIRECTIVE, text, frozenset(), frozenset())
 
@@ -905,9 +910,9 @@ def _items(text: str) -> list[_Item]:
         line_start = i == 0 or blank[i - 1] == "\n"
         if depth == 0 and line_start and _DIRECTIVE.match(blank, i) and not blank[start:i].strip():
             stop = _line_end(blank, i)
-            line = text[i:stop]
-            first = i + len(line) - len(line.lstrip())
-            items.append(replace(_directive(line), span=(first, first + len(line.strip()))))
+            item = _directive(text[i:stop])
+            last = i + len(text[i:stop].rstrip())
+            items.append(replace(item, span=(last - len(item.text), last)))
             start = i = stop
             continue
         char = blank[i]

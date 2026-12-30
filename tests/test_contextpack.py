@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from conftest import REPO_ROOT, build_le_image, fixup_record
-from reverseapoc import asm, contextpack, structs
+from reverseapoc import asm, contextpack, hooks, structs
 from reverseapoc.contextpack import (
     PACK_CAP,
     ContextPackError,
@@ -1081,6 +1081,44 @@ def test_splice_still_drops_every_other_pragma():
     unit = '#include "common.h"\n\nINCLUDE_ASM(func_00010000);\n'
     source = _INTRINSIC_SOURCE.replace("#pragma intrinsic(sqrt)", "#pragma pack(1)")
     assert "#pragma" not in contextpack.splice_definition(unit, "func_00010000", source)
+
+
+@pytest.mark.parametrize(
+    ("written", "carried"),
+    [
+        ("#pragma intrinsic(sqrt, \\\n    fabs)", None),  # None: carried whole, as written
+        ("#pragma intrinsic(sqrt, \\\r\n    fabs)", None),
+        ("#pragma intrinsic(sqrt) /* a\n   b */", None),
+        ("/* c */ #pragma intrinsic(sqrt)", "#pragma intrinsic(sqrt)"),
+        ("/* a\n   b */ #pragma intrinsic(sqrt)", "#pragma intrinsic(sqrt)"),
+    ],
+    ids=["continued", "continued-crlf", "comment-runs-on", "after-a-comment", "after-two-lines"],
+)
+def test_splice_carries_every_form_of_the_intrinsic_pragma(written: str, carried: str | None):
+    """The forms hooks.asm_problem accepts and wcc386 honours: a comment is one space and a
+    backslash-newline nothing (C89 translation phases 2 and 3)."""
+    source = _INTRINSIC_SOURCE.replace("#pragma intrinsic(sqrt)", written)
+    assert hooks.asm_problem(source, any_pragma=True, intrinsic=True) is None
+    unit = '#include "common.h"\n\nINCLUDE_ASM(func_00010000);\n'
+    spliced = contextpack.splice_definition(unit, "func_00010000", source)
+    assert f"double sqrt(double);\n{carried or written}\n\nint func_00010000" in spliced
+
+
+@pytest.mark.parametrize(
+    ("written", "carried"),
+    [
+        ("/* c */ #define A 1", "#define A 1"),
+        ("#define A 1 /* a\n   b */", "#define A 1 /* a\n   b */"),
+        ("#define \\\n    A 1", "#define \\\n    A 1"),
+    ],
+    ids=["after-a-comment", "comment-runs-on", "continued"],
+)
+def test_splice_carries_every_form_of_a_macro(written: str, carried: str):
+    unit = '#include "common.h"\n\nINCLUDE_ASM(func_00010000);\n'
+    body = "int func_00010000(void)\n{\n    return A;\n}\n"
+    source = f'/* c */ #include "common.h"\n\n{written}\n\n{body}'
+    spliced = contextpack.splice_definition(unit, "func_00010000", source)
+    assert spliced == f'#include "common.h"\n\n{carried}\n\n{body}'
 
 
 # ---- a prototype with and without `extern` is one declaration (C89 6.1.2.2, 6.5.1) ----
