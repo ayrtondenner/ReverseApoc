@@ -2065,11 +2065,18 @@ def test_held_v2b_dropped_exactly_the_matched_picks(tmp_path):
     assert {line for line in _listed(HELD_V2) if line in matched} == set(_HELD_V2B_DROPPED)
 
 
-def test_held_v2b_size_groups():
-    """All three dropped picks were under 64 B: 31, 118 and 122 picks remain."""
+def test_held_v2b_size_groups(tmp_path):
+    """All three dropped picks were under 64 B: 31, 118 and 122 picks remain, by the sizes at the
+    base commit (a later boundary fix moves a row's size, never the frozen set)."""
     from reverseapoc import driver
 
-    sizes = reverseapoc.stats.read_sizes(REPO_ROOT / "config")
+    if reverseapoc.stats.is_shallow(REPO_ROOT):
+        pytest.skip("shallow clone: the base commit may be missing")
+    for exe in ("ufo2p", "tacp"):
+        (tmp_path / exe).mkdir()
+        (tmp_path / exe / "functions.csv").write_bytes(
+            _show(_HELD_V2B_BASE, f"config/{exe}/functions.csv"))
+    sizes = reverseapoc.stats.read_sizes(tmp_path)
     groups = [0, 0, 0]
     for key in driver.read_picks(HELD_V2B):
         groups[0 if sizes[key] < 64 else 1 if sizes[key] < 128 else 2] += 1

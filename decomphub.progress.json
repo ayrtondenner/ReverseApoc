@@ -8,7 +8,7 @@
       "scope": "Bytes of UFO2P.EXE's game and thunk functions rebuilt byte for byte from C, over all game and thunk bytes plus the bytes inside unit spans that no function row covers yet (mostly alignment filler). The Watcom runtime and data in code are excluded.",
       "measurement": {
         "kind": "percent",
-        "value": 3.1964
+        "value": 3.1991
       }
     },
     {
@@ -17,7 +17,7 @@
       "scope": "Bytes of TACP.EXE's game and thunk functions rebuilt byte for byte from C, over all game and thunk bytes plus the bytes inside unit spans that no function row covers yet (mostly alignment filler). The Watcom runtime and data in code are excluded.",
       "measurement": {
         "kind": "percent",
-        "value": 3.3386
+        "value": 3.3414
       }
     },
     {
