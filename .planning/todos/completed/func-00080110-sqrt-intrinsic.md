@@ -21,3 +21,10 @@ source: run 20261226-copilot (Copilot Haiku 5.5), attempt 1, checks/0003.c; foun
   F-0134 (ufo2p func_00030500, `abs` from `<stdlib.h>`).
 - **Done when** the ruling is recorded in src.md and docs/coding-style.md, and the function is landed
   through the gate or marked as waiting on it.
+
+## Done (2026-12-30)
+
+- **Ruling (owner, 2026-12-30):** `#pragma intrinsic(<names>)` for compiler library functions is allowed in
+  matched C, a named exception to D-18 (src.md, docs/coding-style.md, `hooks.INTRINSICS`).
+- **Landed:** checks/0003.c with `double sqrt(double);` and `#pragma intrinsic(sqrt)` in place of the
+  include: 508 B, objdiff 100%, reloc ok, under the unit's `-4r -oneatx -s -fpi`. TACP 264.
