@@ -175,3 +175,26 @@ func_0004F340's row (0x0004F340 to 0x0004F464). Fable counted 46 entries, which 
 exactly at 0x0004F464. So the likely fix is a split of that row at 0x0004F3AC, with the rest marked
 data-in-code before func_0004F470. Not checked against the disassembly yet; the owner rules on it
 (`config/tacp/boundary-fixes.csv`).
+
+## Landed (2026-12-30): 26 jump tables out of the row before their function
+
+- The candidate above holds. func_0004F340 ends at the `ret` at 0x0004F3AB; the 46 entries at 0x0004F3AC
+  all point at instruction starts inside func_0004F470, whose `cmp ax, 0x2d` bounds the index at 46.
+- **Cause, a tool bug and not a one-off.** The table and the next start are parted by 6-byte padding
+  (`lea eax, [eax+0]`, `lea edx, [edx+0]`), which `x86.is_filler` does not know, so the end rule kept the
+  table. The rule now takes padding in any register behind a jump table only
+  (docs/toolchain.md, "Function boundaries"). The owner approved the rule fix in place of a
+  boundary-fixes.csv ruling.
+- **Effect:** 26 rows end at their table and 26 `D_` rows are new, 13 per EXE; no matched row moved.
+  ufo2p 22040, 25D40, 2FFC0, 34B90, 4AB30, 4AF90, 52100, 63DD0, 86380, 89240, A9AF0, AC510, B84A0; tacp
+  161B0, 3BAC0, 42110, 4D360, 4F340, 50E40, 52740, 61520, 68570, 72EA0, 840C0, 888C0, B2510. Nine are
+  partial in status.csv, scored against the longer row: 4AB30, 4AF90, 52100, AC510; 4D360, 4F340, 61520,
+  68570, B2510. A next attempt re-judges them.
+- **Mechanics:** the same 2,560 members. ufo2p 0x00086380 and tacp 0x0004D570 go from member to closure
+  (out of the tier queue). Tiers 1 to 4 re-signed on 2026-12-30 (owner: "Yes, re-sign all four").
+- **Left, 6 rows with another fault,** a table whose cases all belong to another row but which does not
+  follow a plain `ret` and padding. Read-only facts, no ruling asked yet:
+  - ufo2p 0x0009A8D0 (table 0x0009A8F8, 50 entries), tacp 0x00045D10 (0x00045EB0, 8) and tacp 0x00093C0C
+    (0x00093C14, 23): the bytes before the table do not decode as a function, so the row may be data;
+  - ufo2p 0x00078618 (0x00078634, 8), ufo2p 0x00078BC8 (0x00078BE4, 6) and tacp 0x000891E4 (0x000891F4,
+    12): the row goes on after the table.
