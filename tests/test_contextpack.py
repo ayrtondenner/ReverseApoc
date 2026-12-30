@@ -1081,3 +1081,55 @@ def test_splice_still_drops_every_other_pragma():
     unit = '#include "common.h"\n\nINCLUDE_ASM(func_00010000);\n'
     source = _INTRINSIC_SOURCE.replace("#pragma intrinsic(sqrt)", "#pragma pack(1)")
     assert "#pragma" not in contextpack.splice_definition(unit, "func_00010000", source)
+
+
+# ---- a prototype with and without `extern` is one declaration (C89 6.1.2.2, 6.5.1) ----
+
+CALLEE = "void func_00010010(void)"
+
+
+def _clashing(declaration: str, definition: str, use: str) -> str:
+    """A unit whose last function (the lowest address) moves to the top past `definition` and
+    uses the name that `declaration` and `definition` both declare."""
+    return (f'#include "common.h"\n\n{declaration}\n\n{definition}\n\n'
+            f"void func_00010000(void)\n{{\n    {use};\n}}\n")  # fmt: skip
+
+
+@pytest.mark.parametrize("storage", ["extern ", ""], ids=["extern", "plain"])
+@pytest.mark.parametrize("before", [True, False], ids=["declared-first", "declared-later"])
+def test_in_address_order_takes_a_prototype_and_its_definition_as_one(before: bool, storage: str):
+    """A function declared (`extern` or not) and defined in one file is no conflict with
+    itself, and the file still declares it once, before its caller."""
+    prototype, body = f"{storage}{CALLEE};", f"{CALLEE}\n{{\n}}"
+    later = "void func_00010040(void)\n{\n}"
+    parts = [prototype, later] if before else [later, prototype]
+    text = contextpack.in_address_order(_clashing("\n\n".join(parts), body, "func_00010010()"),
+                                        ORDER_STARTS.get)  # fmt: skip
+    declared, caller, callee, last = _positions(
+        text, f"{CALLEE};", "void func_00010000(void)", body, later)  # fmt: skip
+    assert declared < caller < callee < last
+    assert text.count(f"{CALLEE};") == 1 and text.count(body) == 1
+
+
+@pytest.mark.parametrize(
+    ("declaration", "definition", "use", "name"),
+    [
+        ("extern void func_00010010(int);", f"{CALLEE}\n{{\n}}", "func_00010010()",
+         "func_00010010"),
+        (f"static {CALLEE};", f"{CALLEE}\n{{\n}}", "func_00010010()", "func_00010010"),
+        (f"extern {CALLEE};", f"static {CALLEE}\n{{\n}}", "func_00010010()", "func_00010010"),
+        ("extern int D_00020000;", "int D_00020000;", "D_00020000 = 1", "D_00020000"),
+        ("extern void (*D_00020000)(void);", "void (*D_00020000)(void);", "D_00020000()",
+         "D_00020000"),
+        ("extern int func_00010010(void), D_00020000;", "int func_00010010(void), D_00020000;",
+         "D_00020000 = 1", "D_00020000"),
+    ],
+    ids=["parameter-type", "static-prototype", "static-definition", "data", "function-pointer",
+         "data-beside-a-prototype"],
+)  # fmt: skip
+def test_in_address_order_still_refuses_a_real_disagreement(
+    declaration: str, definition: str, use: str, name: str
+):
+    unit = _clashing(declaration, f"{definition}\n\nINCLUDE_ASM(func_00010040);", use)
+    with pytest.raises(contextpack.SpliceConflict, match=name):
+        contextpack.in_address_order(unit, ORDER_STARTS.get)

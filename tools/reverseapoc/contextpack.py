@@ -956,28 +956,43 @@ def _same(text: str) -> str:
     return " ".join(kept.split())
 
 
+_EXTERN_PROTOTYPE = re.compile(r"extern ([^(]*?(\w+) ?\(.*)")  # on _same text
+
+
+def _compared(item: _Item) -> str:
+    """The text `_carried` compares an item by: `_same`, less the `extern` of a declaration of
+    one function and nothing else, which C89 (6.1.2.2) gives the same linkage without it. Data
+    keeps its `extern`: without it the declaration is a definition."""
+    text = _same(item.text)
+    found = _EXTERN_PROTOTYPE.fullmatch(text)
+    return found[1] if found and item.declared == {found[2]} else text
+
+
 def _carried(unit: str, span: tuple[int, int], function: str, needed: Sequence[_Item]
              ) -> tuple[list[str], list[tuple[int, int]]]:  # fmt: skip
     """splice_definition's declarations: (the texts of `needed` to put at `span`, in file
     order; the spans after `span` of the unit's own copies of them, to drop). An item the unit
     holds before `span` stays where it is; one that only declares `function` is left to its
-    definition. SpliceConflict names each name an item declares that the unit declares
-    otherwise. The unit's items inside `span` (the definition replaced) are not compared."""
+    definition; a prototype and its definition's head are put there once. SpliceConflict names
+    each name an item declares that the unit declares otherwise. The unit's items inside `span`
+    (the definition replaced) are not compared."""
     start, end = span
     mine = [item for item in _items(unit) if not start <= item.span[0] < end]
     carried: list[str] = []
     moved: list[tuple[int, int]] = []
     clashes: list[str] = []
+    seen: set[str] = set()
     for item in needed:
         names = item.declared - {function}
         if item.declared and not names:
             continue
-        key = _same(item.text)
-        same = [m for m in mine if _same(m.text) == key]
-        clashes += sorted({name for m in mine if _same(m.text) != key
+        key = _compared(item)
+        same = [m for m in mine if _compared(m) == key]
+        clashes += sorted({name for m in mine if _compared(m) != key
                            for name in (m.declared - {function}) & names})  # fmt: skip
-        if any(m.span[0] < start for m in same):
+        if any(m.span[0] < start for m in same) or (names and key in seen):
             continue
+        seen.add(key)
         carried.append(item.text)
         moved += [m.span for m in same if m.kind != DEF]  # a definition stays put
     if clashes:
