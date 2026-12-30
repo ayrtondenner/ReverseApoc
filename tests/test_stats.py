@@ -2222,6 +2222,60 @@ def test_held_v3_draw(tmp_path, capsys):
         print("\n".join(f"{exe} 0x{start:08X}" for exe, start in drawn))
 
 
+# ---- held-v4 (docs/benchmarks/held-v4-models-55-vs-56.md): Opus and Sonnet 5.5 against 5.6 ----
+# Never-attempted rows of 256 to 1023 B the tier queue serves, _HELD_V4_COUNT of them at random:
+# the sorted population shuffled with the seed, less the rows whose pack is over the cap.
+
+HELD_V4 = REPO_ROOT / "config" / "benchmarks" / "held-v4.txt"
+_HELD_V4_SEED = 20261226
+_HELD_V4_BASE = "4cf01e57"  # the commit whose config and attempt log the draw was read from
+_HELD_V4_POPULATION = 273
+_HELD_V4_COUNT = 120
+_HELD_V4_OVER_CAP = (("tacp", 0x00022670),)  # PackOverCap at the base, left out
+
+
+def _held_v4_shuffled(root: Path, commit: str) -> list[tuple[str, int]]:
+    """The population at `commit` (held-v3's L stratum rule), in the draw's shuffled order."""
+    import random
+
+    for name in _HELD_V2_CONFIG:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_bytes(_show(commit, f"config/{name}"))
+    records = [json.loads(line) for line in
+               _show(commit, "progress/attempts.jsonl").decode("utf-8").splitlines() if line]
+    _, order = _held_v3_strata(_queued(root), reverseapoc.stats.read_sizes(root),
+                               _status_rows(root), records, frozenset())  # fmt: skip
+    random.Random(_HELD_V4_SEED).shuffle(order)
+    return order
+
+
+def test_held_v4_is_the_recorded_draw(tmp_path):
+    """The header's recipe at the base commit reproduces the file; a clone without that commit
+    (a shallow CI checkout) skips."""
+    if reverseapoc.stats.is_shallow(REPO_ROOT):
+        pytest.skip("shallow clone: the base commit may be missing")
+    order = _held_v4_shuffled(tmp_path, _HELD_V4_BASE)
+    assert len(order) == _HELD_V4_POPULATION
+    drawn = [key for key in order if key not in _HELD_V4_OVER_CAP][:_HELD_V4_COUNT]
+    assert _listed(HELD_V4) == [f"{exe} 0x{start:08X}" for exe, start in drawn]
+
+
+def test_held_v4_reads_as_a_picks_file_and_is_reserved():
+    from reverseapoc import driver
+
+    picks = driver.read_picks(HELD_V4)
+    assert len(picks) == _HELD_V4_COUNT
+    header = HELD_V4.read_text(encoding="utf-8")
+    assert _HELD_V4_BASE in header and str(_HELD_V4_SEED) in header
+    assert driver.reserved_sets(REPO_ROOT / "config")["held-v4.txt"] == picks
+
+
+def test_no_held_v4_pick_is_on_the_hand_off_board():
+    from reverseapoc import driver
+
+    assert not driver.read_picks(HELD_V4) & driver.handoff_keys(REPO_ROOT / "config")
+
+
 # ---- todo drive-worker-throughput: the driver's steps per attempt (`stats --run`) ----
 
 

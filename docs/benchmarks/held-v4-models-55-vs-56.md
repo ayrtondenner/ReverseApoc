@@ -1,8 +1,8 @@
-# Pre-registration draft: Opus and Sonnet 5.5 against 5.6 on fresh rows (held-v4)
+# Pre-registration: Opus and Sonnet 5.5 against 5.6 on fresh rows (held-v4)
 
-Drafted 2026-12-25. This is a draft: it becomes binding when committed together with the frozen pick
-list, before the first session. After that it is not edited; a
-deviation goes into the results with its reason.
+Drafted 2026-12-25, frozen 2026-12-30, committed with the frozen pick list and the analysis script
+before the first session. It is not edited after that; a deviation goes into the results with its
+reason.
 
 ## Question
 
@@ -13,38 +13,50 @@ it would cost more than both pairs together, and most of a Weekly Fable bar.
 ## Picks
 
 - **Population:** tier-queue rows (`member` or `hub`) of 256 to 1023 B with no attempt record and no
-  status row. 275 rows on 2026-12-25 (read-only count; signed asm and hand-off rows still to be
-  removed at the freeze).
+  status row, less the signed asm list's held rows and the hand-off board: 273 rows at `4cf01e57` (275
+  on 2026-12-25; the 2026-12-30 jump-table fix moved row sizes).
 - **Why this size:** only 1 never-attempted row of 64 to 255 B is left and none under 64 B. Rows of
   1 KB and up have never matched (143 sessions to 2026-11-18, 53 on 2026-12-18).
-- **Draw:** 120 rows at random, seed 20261226, frozen in `config/benchmarks/held-v4.txt` and named in
-  `reserved.txt` in the same commit. A row whose pack is over the cap is replaced by the next in the
-  shuffled order, before the freeze only.
-- **Side effect:** held-v3's draft draws its larger rows from the same population. This leaves about 155.
+- **Draw:** the sorted population shuffled with seed 20261226, the first 120 rows whose pack fits its cap,
+  frozen in `config/benchmarks/held-v4.txt` and named in `reserved.txt` in the same commit. One row was
+  over the cap (tacp 0x00022670) and the next took its place. 58 rows are under 512 B and 62 from 512 B
+  up, before that swap.
+- **Side effect:** held-v3's draft draws its larger rows from the same population. This leaves 153.
 
 ## Conditions
 
-One drive, four arms side by side, 6 workers each (24; today's run is steady at 30):
+One drive, four arms side by side, 6 workers each (24; the 2026-12-25 run was steady at 30):
 
-    uv run reverseapoc drive --hold --detach --log <log> --run <date>-v4-models \
+    uv run reverseapoc drive --hold --detach --log <log> --run 20261230-v4-models \
       --picks config/benchmarks/held-v4.txt --attempts 1 --session-minutes 45 \
       --pack-variant effort-medium --max-sessions 480 \
       --arm claude-opus-5-5=6 --arm claude-opus-5-6=6 \
       --arm claude-sonnet-5-5=6 --arm claude-sonnet-5-6=6
 
+A launch after midnight keeps its own date in the run id.
+
 - **Effort is pinned to medium.** The API defaults differ: Sonnet 5.5 defaults to high, the other three
   to medium. What Claude Code sends when no effort is given is not verified, so the run sets it.
 - Same commit, image, skill and matched set for every arm. A hold run lands nothing, and no arm sees
   another arm's work.
+- Packs are built with the listings, signature tables and struct shapes regenerated on 2026-12-30. Until
+  then `build/signatures/` did not match functions.csv, so recent packs had no callee signatures: a
+  score here is not comparable with an earlier run's.
 - Claude arms only: an effort variant refuses other harnesses, and nothing goes to OpenAI or GitHub.
 
 ## Analysis (fixed before the run)
 
-- **Unit:** a row both models of a pair finished. A session that ended on a tool fault or a timed-out
-  check with no score is listed and its row is left out of that pair.
-- **Primary, per pair:** best objdiff percent, 5.6 minus 5.5, Wilcoxon signed-rank, two-sided. An exact
-  match counts as 100. A row where only one model has a score is counted and reported, not imputed.
-- **Two tests, Holm-adjusted, alpha 0.05.**
+- **Script:** `reverseapoc.pairedpct`, committed with this file, run once and unchanged:
+  `python -m reverseapoc.pairedpct --pair <run>-claude-opus-5-5 <run>-claude-opus-5-6 --pair
+  <run>-claude-sonnet-5-5 <run>-claude-sonnet-5-6`.
+- **Score of a row:** the best objdiff percent of the finished record's checks (`check.best_percent`); an
+  exact match counts as 100. A session cut short by a tool fault or a guardrail is not finished. A
+  finished session with no measured check has no score.
+- **Unit:** a row where both models of a pair have a score. A row where only one has one, or neither, is
+  listed and counted, never imputed.
+- **Primary, per pair:** 5.6 minus 5.5, Wilcoxon signed-rank, two-sided. Zero differences are dropped, tied
+  sizes take their mean rank, and p is exact over all sign assignments.
+- **Two tests, Holm-adjusted, alpha 0.05.** A pair at or above it reads "no difference shown".
 - **Secondary:** exact matches (exact McNemar, `stats --compare`), sweep hits under other flags, cost
   per session, minutes per session, checks per session. These decide nothing.
 - **Why percent and not matches:** matches will be few at this size, and McNemar needs at least 6
@@ -66,14 +78,17 @@ up to 33% after it ends (2027-01-03, 16:00 PT). About 7 to 9 hours.
 
 ## Steps
 
-1. After 20261225-spend2 ends: land its exact matches, finish the flag proposals, commit.
-2. Test first: extend `tests/test_stats.py` to reproduce the held-v4 draw, as for held-v2.
-3. Freeze the list, reserve it, commit this file, dry-run, show the owner the dry run.
-4. Launch only on the owner's yes to that exact command.
-5. Commit the analysis script before it first reads the records. Then `stats --compare`, land the exact
-   matches, release held-v4 from `reserved.txt`, write up in `docs/model-comparison.md` and the paper.
+1. Freeze: this file, the list, its reservation, its tests and the script in one commit. Done before any
+   session.
+2. Dry-run the command without `--hold` (the driver refuses the two together); it must list the 120 rows
+   on every arm.
+3. Launch. The owner allowed drive launches in this session without a further question (2026-12-30). Only
+   the owner stops it.
+4. If the run dies for a tool reason, it restarts under a new run id, and the results name the dead run.
+5. Run the script, then `stats --compare`. Land the exact matches, release held-v4 from `reserved.txt`,
+   propose the flag hits, write up in `docs/model-comparison.md` and the paper.
 
-## Owner decisions (defaults in place)
+## Owner decisions (the defaults stand, 2026-12-30)
 
 1. Pairs: Opus and Sonnet (default), or add Fable 5.1 / 5.2.
 2. Effort: medium for all (default), or each model's own default, which tests the product as shipped.
