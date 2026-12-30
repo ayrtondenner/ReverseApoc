@@ -56,6 +56,7 @@ row's C, the file the record names, at the row's marker, copied to build/flags/<
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import os
 import re
@@ -643,28 +644,36 @@ def _next_id(proposals: Iterable[Proposal]) -> str:
     return f"F-{max(numbers, default=0) + 1:04d}"
 
 
+def _hit_text(repo: Path, hit: Hit) -> str:
+    """The C that hit; a FlagsError naming its file when it is not UTF-8."""
+    try:
+        return hit.snapshot.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise FlagsError(f"{_relative(repo, hit.snapshot)}: not UTF-8 ({exc})") from None
+
+
 def _candidate(ctx: _Context, pid: str, hit: Hit) -> tuple[str, str, str]:
     """Copy the C that hit to build/flags/<id>/<unit>.c, its functions in address order
-    (_ordered): (its path, its LF sha256, ""), or, when they cannot be put in that order, the
-    C as it hit and why."""
-    data = hit.snapshot.read_bytes()
+    (_ordered): (its path, its LF sha256, ""), or, when it is not UTF-8 or they cannot be put
+    in that order, the C as it hit and why."""
+    data, why = hit.snapshot.read_bytes(), ""
     try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError as exc:
-        raise FlagsError(f"{hit.snapshot}: not UTF-8 ({exc})") from None
-    try:
-        ordered, why = _ordered(ctx, hit.exe, text, _relative(ctx.repo, hit.snapshot)), ""
+        text = _hit_text(ctx.repo, hit)
+        ordered = _ordered(ctx, hit.exe, text, _relative(ctx.repo, hit.snapshot))
+        data = data if ordered == text else ordered.encode("utf-8")
     except FlagsError as exc:
-        ordered, why = text, str(exc)
+        why = str(exc)
     rel = FLAGS_DIR / pid / f"{hit.unit}.c"
     (ctx.repo / rel).parent.mkdir(parents=True, exist_ok=True)
-    write_atomic(ctx.repo / rel, data if ordered == text else ordered.encode("utf-8"))
-    return rel.as_posix(), lf_sha256(ordered), why
+    write_atomic(ctx.repo / rel, data)
+    sha = hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()  # lf_sha256, of any bytes
+    return rel.as_posix(), sha, why
 
 
 def _new_proposal(repo: Path, ctx: _Context, pid: str, hit: Hit) -> Proposal:
-    """The proposal `pid` of one hit; FAILED with the reason when its C cannot be put in address
-    order, so one bad hit never aborts a propose or a rebuild (owner, 2026-12-30)."""
+    """The proposal `pid` of one hit; FAILED with the reason when its C is not UTF-8 or cannot be
+    put in address order, so one bad hit never aborts a propose or a rebuild (owner,
+    2026-12-30)."""
     candidate, sha, why = _candidate(ctx, pid, hit)
     rule, *alternatives = hit.specs
     made = Proposal(
@@ -683,12 +692,15 @@ def _new_proposal(repo: Path, ctx: _Context, pid: str, hit: Hit) -> Proposal:
 def _ordered(ctx: _Context, exe: str, text: str, where: str) -> str:
     """`text` with every function defined at its address position (spike 014 E2, owner ruling
     2026-12-08: F-0021's hit, appended after its sibling, made -oneatx pad the sibling). A name
-    it declares two ways where a function moves is a FlagsError naming it and `where`."""
+    it declares two ways where a function moves is a FlagsError naming it and `where`, and so is
+    a function that cannot be moved."""
     try:
         return contextpack.in_address_order(text, lambda name: ctx.c_start(exe, name))
     except contextpack.SpliceConflict as exc:
         raise FlagsError(f"{where} declares {exc} differently in two places, so its functions "
                          "cannot be put in address order; merge them by hand") from None
+    except contextpack.ContextPackError as exc:
+        raise FlagsError(f"{where}: {exc}") from None
 
 
 _MARKER = contextpack.INCLUDE_ASM_MARKER
@@ -708,29 +720,32 @@ def _committed(repo: Path, exe: str, unit: str) -> str | None:
 
 def _declares_as_committed(committed: str | None, function: str, text: str) -> bool:
     """Whether `function`'s definition in `text` declares what it uses as the committed unit
-    does: it splices into that unit with no SpliceConflict. A prototype of a function the unit
+    does: it splices into that unit with no ContextPackError. A prototype of a function the unit
     defines is compared with that definition's head (F-0013's E1062). No committed unit,
     nothing to disagree with."""
     if committed is None:
         return True
     try:
         _spliced(committed, function, text)
-    except contextpack.SpliceConflict:
+    except contextpack.ContextPackError:
         return False
     return True
 
 
 def _taken(repo: Path, hits: Sequence[Hit]) -> list[Hit]:
     """One hit per function, in the order each function first hit (owner ruling 2026-11-24,
-    F-0013): its first hit whose C agrees with the committed unit (_declares_as_committed),
-    else its latest."""
+    F-0013): its first hit whose C agrees with the committed unit (_declares_as_committed; C
+    that is not UTF-8 never does), else its latest."""
     groups: dict[str, list[Hit]] = {}
     for hit in hits:
         groups.setdefault(hit.function, []).append(hit)
     committed = _committed(repo, hits[0].exe, hits[0].unit)
 
     def agrees(name: str, hit: Hit) -> bool:
-        return _declares_as_committed(committed, name, hit.snapshot.read_bytes().decode("utf-8"))
+        try:
+            return _declares_as_committed(committed, name, _hit_text(repo, hit))
+        except FlagsError:
+            return False
 
     return [next((h for h in group if agrees(name, h)), group[-1])
             for name, group in groups.items()]  # fmt: skip
@@ -789,11 +804,14 @@ def _merge(repo: Path, ctx: _Context, existing: Proposal, hit: Hit) -> Proposal:
     path = repo / existing.candidate
     hitting = f"{hit.evidence.removesuffix('.json')}.c"
     try:
-        text = _spliced(path.read_bytes().decode("utf-8"), hit.function,
-                        hit.snapshot.read_bytes().decode("utf-8"))  # fmt: skip
+        text = _spliced(path.read_bytes().decode("utf-8"), hit.function, _hit_text(repo, hit))
+    except FlagsError as exc:
+        return _failed(merged, str(exc))
     except contextpack.SpliceConflict as exc:
         return _failed(merged, f"{hitting} (for {hit.function}) and {existing.candidate} "
                                f"declare {exc} differently; merge them by hand")  # fmt: skip
+    except contextpack.ContextPackError as exc:
+        return _failed(merged, f"{hitting} (for {hit.function}): {exc}")
     if text is None:
         return _failed(merged, f"{hit.function}'s definition in {hitting} cannot "
                                f"be put into {existing.candidate}")  # fmt: skip
@@ -1725,7 +1743,8 @@ def _regate_one(env: _Regate, p: Proposal) -> tuple[Proposal, tuple[Variant, ...
     order (spike 014 E2), then checked under the proposal's rule and, while it fails, under
     each alternative in order (spike 014 E3, owner ruling 2026-12-08). The first rule that
     passes becomes the rule, every other one an alternative; when none passes the proposal
-    keeps its rule and the first rule's failure. The log names every rule tried."""
+    keeps its rule and the first rule's failure. A candidate that cannot be put together or in
+    order fails unchecked. The log names every rule tried."""
     committed = env.config / "cflags.txt"
     sha = cflags_sha256(committed)
     work = env.work(p)
@@ -1733,11 +1752,12 @@ def _regate_one(env: _Regate, p: Proposal) -> tuple[Proposal, tuple[Variant, ...
     queued = (env.repo / p.candidate).read_bytes().decode("utf-8")
     refused, spliced, text = None, (), queued
     try:
-        text, spliced = _with_matched(env.repo, p, queued)
+        merged, names = _with_matched(env.repo, p, queued)
+        text = _ordered(ctx, p.exe, merged, f"{p.id}: the candidate {p.candidate}")
+        spliced = names
     except FlagsError as exc:
         refused = Variant(AS_WRITTEN, EXIT_MISMATCH, (_ascii(str(exc)),))
     else:
-        text = _ordered(ctx, p.exe, text, f"{p.id}: the candidate {p.candidate}")
         if text != queued:  # approve lands this text, pinned by the queue's candidate_sha256
             write_atomic(env.repo / p.candidate, text.encode("utf-8"))
             p = dataclasses.replace(p, candidate_sha256=lf_sha256(text))

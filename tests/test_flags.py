@@ -1300,19 +1300,35 @@ CLASH = (f'/* clash */\n#include "apoc.h"\n\nextern int D_00300000;\n\nint D_003
 CLASH_HIT = f"build/driver/{RUN}/ufo2p/{F30}/attempt-1/checks/0001.c"
 
 
-def test_propose_fails_only_the_hit_that_cannot_be_put_in_address_order(tmp_path):
+BAD_HITS = {  # the hit's bytes, and what the reason names beside its file
+    "declared-two-ways": (CLASH.encode(), "D_00300000"),
+    # a conditional the D-12 parser refuses: no definition is found to move
+    "cannot-be-moved": (f"#ifdef A\n#endif\n{c_text(F30, marked=(F50,))}".encode(), F30),
+    "not-utf-8": (CLASH.replace("clash", "caf\u00e9").encode("latin-1"), "not UTF-8"),
+}
+
+
+def _attempt_with(repo: Path, function: str, data: bytes, attempt: int = 1) -> None:
+    root = make_attempt(repo, function, attempt=attempt,
+                        checks=[(1, True, sweep_doc(function, hits={5}), "")])
+    (root / "checks" / "0001.c").write_bytes(data)
+
+
+@pytest.mark.parametrize("case", BAD_HITS)
+def test_propose_fails_only_the_hit_that_cannot_be_put_in_address_order(tmp_path, case):
     repo = make_repo(tmp_path)
     fine, unit = "func_00070000", "u_00070000"
-    make_attempt(repo, F30, checks=[(1, True, sweep_doc(F30, hits={5}), CLASH)])
+    data, named = BAD_HITS[case]
+    _attempt_with(repo, F30, data)
     make_attempt(repo, fine, unit=unit,
                  checks=[(1, True, sweep_doc(fine, unit=unit, hits={5}), c_text(fine))])
     report = flags.propose([RUN], repo=repo)
     assert report.added == ("F-0001", "F-0002")
     bad, good = flags.read_queue(queue_of(repo))
     assert (bad.functions, bad.status, bad.rule) == ((F30,), "failed", "")
-    assert CLASH_HIT in bad.reason and "D_00300000" in bad.reason
-    assert (repo / bad.candidate).read_text(encoding="utf-8") == CLASH  # to merge by hand
-    assert bad.candidate_sha256 == lf_sha256(CLASH)
+    assert CLASH_HIT in bad.reason and named in bad.reason
+    assert (repo / bad.candidate).read_bytes() == data  # as it hit, to mend by hand
+    assert bad.candidate_sha256 == hashlib.sha256(data).hexdigest()
     assert (good.functions, good.status, good.rule) == ((fine,), "proposed", spec(5))
     assert flags.rebuild(["F-0001"], repo=repo) == (bad,)  # nor does it abort a rebuild
 
@@ -1326,19 +1342,75 @@ def test_a_later_hit_of_the_unit_keeps_why_the_proposal_failed(tmp_path):
     assert CLASH_HIT in p.reason and "D_00300000" in p.reason
 
 
-def test_adopt_and_regate_name_the_candidate_that_cannot_be_put_in_address_order(tmp_path):
+def test_a_later_hit_that_is_not_utf_8_fails_the_proposal_it_joins(tmp_path):
+    """Merged into the unit's open proposal, or read again when that one is built from all its
+    hits (F30's first hit disagrees with the committed unit)."""
+    data, named = BAD_HITS["not-utf-8"]
+    repo = make_repo(tmp_path / "merged")
+    make_attempt(repo, F30, checks=[(1, True, sweep_doc(F30, hits={5}), c_text(F30))])
+    _attempt_with(repo, F50, data)
+    flags.propose([RUN], repo=repo)
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.functions, p.status, p.rule) == ((F30, F50), "failed", "")
+    assert CLASH_HIT.replace(F30, F50) in p.reason and named in p.reason
+
+    repo = make_repo(tmp_path / "built")
+    (repo / "src" / "ufo2p").mkdir(parents=True)
+    _commit_src(repo, CONFLICT_B)  # T_0008 is a short there, an int in F30's first hit
+    make_attempt(repo, F30, checks=[(1, True, sweep_doc(F30, hits={5}), CONFLICT_A)])
+    _attempt_with(repo, F30, data, attempt=2)
+    flags.propose([RUN], repo=repo)
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.functions, p.status, len(p.evidence)) == ((F30,), "failed", 2)
+    assert CLASH_HIT.replace("attempt-1", "attempt-2") in p.reason and named in p.reason
+
+
+def test_a_later_hit_that_cannot_be_read_as_c_fails_the_proposal_it_joins(tmp_path, monkeypatch):
+    def broken(*args):
+        raise contextpack.ContextPackError("made up")
+
+    repo = make_repo(tmp_path)
+    hitting = _decl_unit(repo)
+    monkeypatch.setattr(flags, "_spliced", broken)
+    flags.propose([RUN], repo=repo)
+    (p,) = flags.read_queue(queue_of(repo))
+    assert (p.functions, p.status, p.rule) == ((F30, F50), "failed", "")
+    assert hitting in p.reason and "made up" in p.reason
+
+
+def test_regate_fails_only_the_candidate_that_cannot_be_put_in_address_order(tmp_path):
+    """The bad candidate is recorded FAILED, unchecked and unchanged; the next id still runs."""
+    repo = regate_repo(tmp_path, candidate=CLASH)
+    (bad,) = flags.read_queue(queue_of(repo))
+    text, name = c_text(OTHER, tag="hit"), "u_00089980"
+    good = dataclasses.replace(
+        bad, id="F-0002", unit=name, glob=f"src/ufo2p/{name}.c", functions=(OTHER,),
+        candidate=f"build/flags/F-0002/{name}.c", candidate_sha256=lf_sha256(text))
+    (repo / good.candidate).parent.mkdir(parents=True)
+    (repo / good.candidate).write_text(text, encoding="utf-8", newline="\n")
+    flags.write_queue(queue_of(repo), [bad, good])
+    fake = FakeCheck()
+    report = flags.regate(["F-0001", "F-0002"], repo=repo, check_fn=fake)
+    first, second = flags.read_queue(queue_of(repo))
+    assert (first.status, first.regate_exit, first.rule) == ("failed", 1, bad.rule)
+    assert f"the candidate {bad.candidate} declares D_00300000 differently" in first.reason
+    assert first.candidate_sha256 == bad.candidate_sha256
+    assert (repo / bad.candidate).read_text(encoding="utf-8") == CLASH
+    assert second.status == "regated" and report.exit_code == 1
+    assert [call["unit"] for call in fake.calls] == [name]
+
+
+def test_adopt_names_the_candidate_that_cannot_be_put_in_address_order(tmp_path):
     repo = regate_repo(tmp_path, candidate=CLASH)
     make_attempt(repo, F30, checks=[(1, True, sweep_doc(F30, hits={5}), CLASH)])
     (p,) = flags.read_queue(queue_of(repo))
     flags.write_queue(queue_of(repo), [dataclasses.replace(
         p, evidence=(CLASH_HIT.replace(".c", ".json"),))])
-    before, fake = queue_of(repo).read_bytes(), FakeCheck()
+    before = queue_of(repo).read_bytes()
     why = f"F-0001: the candidate {re.escape(p.candidate)} declares D_00300000 differently"
     with pytest.raises(flags.FlagsError, match=why):
         flags.adopt(["F-0001"], repo=repo)
-    with pytest.raises(flags.FlagsError, match=why):
-        flags.regate(["F-0001"], repo=repo, check_fn=fake)
-    assert queue_of(repo).read_bytes() == before and fake.calls == []
+    assert queue_of(repo).read_bytes() == before
     assert (repo / p.candidate).read_text(encoding="utf-8") == CLASH
 
 
