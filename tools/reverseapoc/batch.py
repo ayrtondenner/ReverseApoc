@@ -656,7 +656,8 @@ def refusal(text: str) -> str | None:
     problem = hooks.asm_problem(text, any_pragma_aux=True, any_pragma=True, intrinsic=True)
     if problem is None:
         return None
-    return f"{problem}: #pragma and inline assembly are not allowed"
+    return (f"{problem}: #pragma (but `#pragma intrinsic` of library functions) and inline "
+            "assembly are not allowed")  # fmt: skip
 
 
 def read_ascii(path: Path) -> str:

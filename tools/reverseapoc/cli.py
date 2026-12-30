@@ -1089,11 +1089,13 @@ def _add_check_command(sub: argparse._SubParsersAction) -> None:
 
 
 class _Refused(Exception):
-    """A source the batch verbs will not compile (#pragma or inline assembly)."""
+    """A source the batch verbs will not compile (inline assembly, or any #pragma but
+    `#pragma intrinsic` of library functions)."""
 
 
 def _judged_text(path: Path) -> str:
-    """FILE as ASCII; _Refused for a #pragma or inline assembly."""
+    """FILE as ASCII; _Refused for inline assembly or any #pragma but `#pragma intrinsic` of
+    library functions."""
     text = batch.read_ascii(path)
     reason = batch.refusal(text)
     if reason is not None:

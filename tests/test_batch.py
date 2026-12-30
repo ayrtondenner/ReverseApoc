@@ -234,7 +234,8 @@ def test_refusal_is_the_hooks_scan_and_names_the_line():
 def test_refusal_accepts_pragma_intrinsic_of_a_library_function():
     text = "double sqrt(double);\n#pragma intrinsic(sqrt)\ndouble f(double a) { return sqrt(a); }\n"
     assert batch.refusal(text) is None
-    assert batch.refusal(text.replace("(sqrt)\n", "(f)\n", 1)) is not None
+    reason = batch.refusal(text.replace("(sqrt)\n", "(f)\n", 1))
+    assert reason is not None and "but `#pragma intrinsic` of library functions" in reason
 
 
 def test_refusal_accepts_plain_c89():

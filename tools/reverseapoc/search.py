@@ -1392,8 +1392,9 @@ def _archived(exe: ExeInputs, start: int, kept: Kept) -> archive.Entry:
 
 
 def _seed_text(source: str, name: str) -> str | None:
-    """`source` ready to stand for the base, or None: not ASCII, refused by the check (a
-    #pragma or inline assembly), or with no definition of `name`."""
+    """`source` ready to stand for the base, or None: not ASCII, refused by the check (inline
+    assembly, or any #pragma but `#pragma intrinsic` of library functions), or with no
+    definition of `name`."""
     if not source.isascii() or batch.refusal(source) is not None:
         return None
     try:

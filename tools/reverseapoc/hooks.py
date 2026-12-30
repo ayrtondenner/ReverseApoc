@@ -43,7 +43,8 @@ turns a failure of uv or the import into a block, and each handler's `"timeout":
   audit reuses); without the unit
   file it writes nothing (07-13 removed the Phase 6 single-session allowlist of src/<exe>/<unit>.c
   and new include/*.h), with no `#pragma` of any kind during the pilot (D-18, 06-15 fix
-  round 1 M14: `#pragma on/off (check_stack)` changes code the way a flag does); read only
+  round 1 M14: `#pragma on/off (check_stack)` changes code the way a flag does) but
+  `#pragma intrinsic` of library functions, in a unit (owner ruling 2026-12-30); read only
   inside the repository and never a .env* file (a Glob pattern or Grep glob may hold plain
   {a,b} alternatives, each expansion judged by the same rule; [ ] classes are refused,
   261109-gzw), and, in a session of a non-Anthropic arm (REVERSEAPOC_EGRESS=1, 07.2-12, D-10),
