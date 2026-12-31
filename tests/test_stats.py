@@ -2260,14 +2260,15 @@ def test_held_v4_is_the_recorded_draw(tmp_path):
     assert _listed(HELD_V4) == [f"{exe} 0x{start:08X}" for exe, start in drawn]
 
 
-def test_held_v4_reads_as_a_picks_file_and_is_reserved():
+def test_held_v4_reads_as_a_picks_file_and_is_released():
+    """Reserved from the freeze until run 20261230-v4-models was analysed and landed."""
     from reverseapoc import driver
 
     picks = driver.read_picks(HELD_V4)
     assert len(picks) == _HELD_V4_COUNT
     header = HELD_V4.read_text(encoding="utf-8")
     assert _HELD_V4_BASE in header and str(_HELD_V4_SEED) in header
-    assert driver.reserved_sets(REPO_ROOT / "config")["held-v4.txt"] == picks
+    assert "held-v4.txt" not in driver.reserved_sets(REPO_ROOT / "config")
 
 
 def test_no_held_v4_pick_is_on_the_hand_off_board():

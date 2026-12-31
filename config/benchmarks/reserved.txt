@@ -7,4 +7,5 @@
 # refuses the drive. Release a set by deleting its line in a commit.
 # held-v2.txt and held-v2b.txt were released together on 2026-12-10, after the held pair's
 # runs (20261127-v2-base, 20261127-v2-lookalike-off) and `drive --land-held '20261127-v2-*'`.
-held-v4.txt  # 2026-12-30, until the -v4-models run is analysed and landed
+# held-v4.txt was released on 2026-12-31, after run 20261230-v4-models, its registered analysis and
+# `drive --land-held '20261230-v4-models-*'`.
