@@ -7,12 +7,153 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_000BD4A0);
+struct unk_02BE {
+    /* 0x000 */ s16 unk_000;
+    /* 0x002 */ char text[0x13];
+    /* 0x015 */ u8 active;
+    /* 0x016 */ u8 pad_16[0x2A8];
+}; /* size: 0x2BE */
+
+struct unk_0018 {
+    /* 0x00 */ u8 pad_00[0x14];
+    /* 0x14 */ s32 unk_14;
+}; /* size: 0x18 */
+
+struct unk_000C {
+    /* 0x00 */ u8 pad_00[8];
+    /* 0x08 */ s32 unk_08;
+}; /* size: 0x0C */
+
+extern struct unk_02BE D_000D942E[];
+extern struct unk_0018 *D_00182D78;
+extern struct unk_000C *D_0017FB4C;
+extern int *D_00182D5C;
+extern int D_00182CB0;
+extern int D_00182DEC;
+extern char D_000D46CC[];
+extern char D_000D46E4[];
+extern char D_000D46E8[];
+extern char D_000D46F0[];
+extern char D_00249778[];
+extern s16 D_000D4CD6;
+extern s16 D_000D4CD8;
+extern s16 D_000D4CDA;
+extern s16 D_000D4CDC;
+extern s16 D_000D4D14;
+extern s32 D_0013B3AC;
+extern s32 D_0013B3B0[];
+extern s32 D_0013B3D0[];
+extern s32 D_0013B3F0[];
+extern s32 D_0013B8C4;
+
+int sprintf(char *s, const char *fmt, ...);
+void func_00016864(void);
+void func_0001695B(void);
+void func_000178EE(int a, int b, int c, int d);
+void func_00018A00(char *name);
+/* No parameter list: func_000BD4A0 passes the text as an int, func_000BE130 as a char *. */
+void func_00027020();
+void func_0002E430(void);
+void func_0002E470(int a);
+void func_0002E640(int x0, int y0, int x1, int y1, int a, int *b, int c,
+                   void (*fn)(void), int d);
+void func_0002F220(void);
+void func_0005E430(s16 arg0);
+s32 func_0005F110(s16 a, s16 kind);
+s32 func_0005F290(s16 a);
+s32 func_0005F320(s16 a);
+int func_00063800(int a, int b);
+void func_00091730(struct unk_02BE *p, int x, int y);
+signed char func_000B7800(char *name);
+void func_000BE0E0(void);
+void func_000BE130(void);
+void func_000BE270(void);
+void func_000BE280(int a);
+void func_000BEFB0(void);
+
+void func_000BD4A0(int arg0)
+{
+    int i;
+    struct unk_02BE *p;
+    int x;
+    int y;
+
+    func_0002E430();
+    func_0002F220();
+    func_0002E470(D_00182CB0);
+    func_00018A00(D_000D46CC);
+    func_0005E430(3);
+    D_000D4CD6 = 0;
+    D_000D4CDA = 640;
+    D_000D4CD8 = 0;
+    D_000D4CDC = 480;
+    D_000D4D14 = 320;
+    func_00027020(func_00063800(0x25, 0x2a), 0xe6, 0x140, 6, 2);
+    for (i = 0, p = D_000D942E; i < 8; i++, p++) {
+        if (p->active) {
+            x = (i % 4) * 36 + 24;
+            y = (i / 4) * 36 + 53;
+            func_00091730(p, x, y);
+            func_0002E640(x, y, x + 32, y + 32, 0, 0, 0, func_000BE0E0, 0);
+        }
+    }
+    D_000D4CD6 = 572;
+    D_000D4CDA = 640;
+    D_000D4CD8 = 9;
+    D_000D4CDC = 25;
+    sprintf(D_00249778, D_000D46E4, D_0017FB4C->unk_08);
+    func_00027020((int)D_00249778, 0, 572, 9, 0);
+    func_0001695B();
+    func_000178EE(D_00182CB0, D_00182DEC, 480, 160);
+    if (arg0) {
+        for (i = 0, p = D_000D942E; i < 8; i++, p++) {
+            if (p->active) {
+                D_0013B3F0[i] = func_0005F110(i, 30) + func_0005F110(i, 31);
+                D_0013B3D0[i] = D_0013B3B0[i] =
+                    D_0013B3F0[i] - func_0005F290(i) - func_0005F320(i);
+            }
+        }
+        D_0013B3AC = D_0013B8C4 = 0;
+    }
+    func_00016864();
+    func_000BE130();
+    func_000BEFB0();
+    func_0002E640(602, 443, 636, 477, 0, D_00182D5C + D_00182D78->unk_14,
+                  func_000B7800(D_000D46E8), func_000BE270, 0);
+    func_0002E640(602, 443, 636, 477, 0, D_00182D5C + D_00182D78->unk_14,
+                  func_000B7800(D_000D46F0), func_000BE270, 0);
+    func_000BE280(2);
+}
+
 INCLUDE_ASM(func_000BD760);
 INCLUDE_ASM(func_000BDA80);
 INCLUDE_ASM(func_000BDDC0);
 INCLUDE_ASM(func_000BE0E0);
-INCLUDE_ASM(func_000BE130);
+
+extern int D_0013B8C0;
+
+void func_000181A6(short x, short y, short w, short h);
+void func_0006B8B0(short x, short y, int w, int h, int e);
+
+void func_000BE130(void)
+{
+    D_000D4CD6 = 0x16;
+    D_000D4CDA = 0xA6;
+    D_000D4CD8 = 0x33;
+    D_000D4CDC = 0x7B;
+    func_000181A6(0x16, 0x33, 0xA6, 0x7B);
+    func_0006B8B0(D_0013B8C0 % 4 * 36 + 0x16, D_0013B8C0 / 4 * 36 + 0x33, 0x24, 0x24, -4);
+    func_0001695B();
+    D_000D4CD6 = 0xF;
+    D_000D4CDA = 0xAD;
+    D_000D4CD8 = 0x7D;
+    D_000D4CDC = 0x8C;
+    func_000181A6(0xF, 0x7D, 0xAD, 0x8C);
+    D_000D4D14 = 0x5E;
+    func_00027020(D_000D942E[D_0013B8C0].text, 0, 0x5E, 0x7D, 0);
+    func_0001695B();
+}
+
 extern int D_0013B8CC;
 
 void func_000BE270(void)
