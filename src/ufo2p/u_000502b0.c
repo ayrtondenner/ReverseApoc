@@ -10,23 +10,54 @@
 INCLUDE_ASM(func_000502B0);
 INCLUDE_ASM(func_000504E0);
 INCLUDE_ASM(func_000505A0);
-INCLUDE_ASM(func_00050A20);
-INCLUDE_ASM(func_00050A80);
-
-extern short D_000D504C;
 extern short hover_info_changed;
 extern short D_00183A80;
 extern int D_000D4D58;
 extern int D_000D4D5C;
 extern unsigned short D_000D5064;
 extern int D_000E12F8;
-extern short D_000D4D70;
-extern short D_000D4D72;
-extern short D_000D4D74;
-extern short D_00183B04;
-extern short D_00183B06;
-
 void func_0005EDF0(void);
+
+void func_00050920(void)
+{
+    register int one;
+    int zero;
+    short wide;
+
+    if (D_000D4D58 == 600) {
+        one = 1;
+        func_0005EDF0();
+        D_000E12F8 = one;
+    }
+    zero = 0;
+    wide = 1;
+    D_000D4D58 = zero;
+    D_000D4D5C = zero;
+    hover_info_changed = wide;
+    D_00183A80 = wide;
+}
+
+void func_00050970(void)
+{
+    register int one;
+    int two;
+    short zero;
+    short wide;
+
+    if (D_000D4D58 == 600) {
+        one = 1;
+        func_0005EDF0();
+        D_000E12F8 = one;
+    }
+    two = 1;
+    zero = 0;
+    wide = 1;
+    D_000D4D58 = two;
+    D_000D4D5C = two;
+    D_000D5064 = zero;
+    hover_info_changed = wide;
+    D_00183A80 = wide;
+}
 
 void func_000509C0(void)
 {
@@ -51,6 +82,60 @@ void func_000509C0(void)
     hover_info_changed = wide;
     D_00183A80 = wide;
 }
+
+void func_00050A20(void)
+{
+    register int one;
+    int four;
+    int other;
+    short zero;
+    short wide;
+
+    if (D_000D4D58 == 600) {
+        one = 1;
+        func_0005EDF0();
+        D_000E12F8 = one;
+    }
+    four = 4;
+    other = 1;
+    zero = 0;
+    wide = 1;
+    D_000D4D58 = four;
+    D_000D4D5C = other;
+    D_000D5064 = zero;
+    hover_info_changed = wide;
+    D_00183A80 = wide;
+}
+void func_00050A80(void)
+{
+    register int one;
+    int six;
+    int other;
+    short zero;
+    short wide;
+
+    if (D_000D4D58 == 600) {
+        one = 1;
+        func_0005EDF0();
+        D_000E12F8 = one;
+    }
+    six = 6;
+    other = 1;
+    zero = 0;
+    wide = 1;
+    D_000D4D58 = six;
+    D_000D4D5C = other;
+    D_000D5064 = zero;
+    hover_info_changed = wide;
+    D_00183A80 = wide;
+}
+
+extern short D_000D504C;
+extern short D_000D4D70;
+extern short D_000D4D72;
+extern short D_000D4D74;
+extern short D_00183B04;
+extern short D_00183B06;
 
 extern short D_000D4E28;
 extern unsigned char D_000D5060;
@@ -103,47 +188,6 @@ void func_00050BB0(void)
     one = 1;
     func_0005EDF0();
     D_000E12F8 = one;
-}
-
-void func_00050920(void)
-{
-    register int one;
-    int zero;
-    short wide;
-
-    if (D_000D4D58 == 600) {
-        one = 1;
-        func_0005EDF0();
-        D_000E12F8 = one;
-    }
-    zero = 0;
-    wide = 1;
-    D_000D4D58 = zero;
-    D_000D4D5C = zero;
-    hover_info_changed = wide;
-    D_00183A80 = wide;
-}
-
-void func_00050970(void)
-{
-    register int one;
-    int two;
-    short zero;
-    short wide;
-
-    if (D_000D4D58 == 600) {
-        one = 1;
-        func_0005EDF0();
-        D_000E12F8 = one;
-    }
-    two = 1;
-    zero = 0;
-    wide = 1;
-    D_000D4D58 = two;
-    D_000D4D5C = two;
-    D_000D5064 = zero;
-    hover_info_changed = wide;
-    D_00183A80 = wide;
 }
 
 short func_00050C30(void)
