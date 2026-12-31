@@ -831,13 +831,18 @@ def _hook_entries(settings: dict) -> list[dict]:
 
 
 # CLI 2.1.308's built-in plugins (cc-plugin-<alias>, on by default); the key drops the
-# `cc-plugin-` prefix, as two probes proved on 2026-10-25 (canary1 FAILed on all three).
-CLI_BUILTIN_PLUGINS = {"agents-md@builtin", "telemetry@builtin", "plugin-authoring@builtin"}
+# `cc-plugin-` prefix, as two probes proved on 2026-10-25 (canary1 FAILed on all three). CLI
+# 2.1.358 adds the last four, whose keys keep the prefix: the short form left all four on
+# (canary-opus56-358 and -358b FAILed, two probes, 2026-12-31).
+CLI_BUILTIN_PLUGINS = {"agents-md@builtin", "telemetry@builtin", "plugin-authoring@builtin",
+                       "cc-plugin-privacy@builtin", "cc-plugin-flag-gate@builtin",
+                       "cc-plugin-flag@builtin", "cc-plugin-verbs@builtin"}  # fmt: skip
 
 
 def test_driver_settings_switch_off_the_cli_builtin_plugins():
     """canary1 (CLI 2.1.308): init listed cc-plugin-agents-md, cc-plugin-telemetry and
-    cc-plugin-plugin-authoring; the short `<alias>@builtin: false` keys switch them off."""
+    cc-plugin-plugin-authoring; the short `<alias>@builtin: false` keys switch them off. The
+    four of CLI 2.1.358 need the full `cc-plugin-<alias>@builtin` key."""
     driver_file = REPO_ROOT / "config" / "driver" / "claude-settings.json"
     plugins = json.loads(driver_file.read_text(encoding="utf-8"))["enabledPlugins"]
     for key in sorted(CLI_BUILTIN_PLUGINS):

@@ -64,8 +64,13 @@ class RunResult:
 # 2026-12-11, the first Haiku call: --safe-mode alone still loaded the user's plugins and three
 # built-in ones, which init_problems refuses. No user settings (--setting-sources project, the
 # temp cwd has none) and the built-ins off, as config/driver/claude-settings.json does.
+# CLI 2.1.358 added the last four; their keys keep the cc-plugin- prefix.
 SETTINGS = json.dumps({"enabledPlugins": {"agents-md@builtin": False, "telemetry@builtin": False,
-                                          "plugin-authoring@builtin": False},
+                                          "plugin-authoring@builtin": False,
+                                          "cc-plugin-privacy@builtin": False,
+                                          "cc-plugin-flag-gate@builtin": False,
+                                          "cc-plugin-flag@builtin": False,
+                                          "cc-plugin-verbs@builtin": False},
                        "autoMemoryEnabled": False, "disableClaudeAiConnectors": True})  # fmt: skip
 
 

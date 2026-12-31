@@ -10,6 +10,7 @@ import pytest
 
 from reverseapoc import backends, cli, leakage_run, session
 from reverseapoc.session import SessionResult
+from test_hooks import CLI_BUILTIN_PLUGINS
 
 HAIKU = backends.Arm("claude-haiku-5-5", "claude", "anthropic", "claude-haiku-5-5", True, 10)
 OPUS = backends.Arm("claude-opus-5-5", "claude", "anthropic", "claude-opus-5-5", True, 10)
@@ -77,8 +78,7 @@ def test_argv_is_one_turn_with_no_tools_no_customizations_and_a_fixed_system_pro
     # config/driver/claude-settings.json turns them off; no hook, no other key.
     assert pairs["--setting-sources"] == "project"
     settings = json.loads(pairs["--settings"])
-    assert settings["enabledPlugins"] == {"agents-md@builtin": False, "telemetry@builtin": False,
-                                          "plugin-authoring@builtin": False}  # fmt: skip
+    assert settings["enabledPlugins"] == dict.fromkeys(CLI_BUILTIN_PLUGINS, False)
     assert "hooks" not in settings and settings["disableClaudeAiConnectors"] is True
 
 
