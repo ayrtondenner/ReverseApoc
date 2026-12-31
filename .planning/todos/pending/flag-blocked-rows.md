@@ -282,3 +282,9 @@ tool authors only). So both hand candidates were written to the proposal's own
 for F-0029 the two clean C files added as evidence (for the co-author lookup). Then
 `flags regate` ran. **F-0029 and F-0018 now wait on `flags approve` (owner).** F-0013 waits on a
 fix for func_0007A0A0.
+
+## Status (2026-12-31): two of the last rows landed
+
+- tacp func_000AB650 landed by hand (Q4 A). ufo2p func_00050A20 and func_00050A80 landed under F-0214:
+  `-oneatx` does not merge the equal tails that blocked them under `-ox`.
+- The table's other rows were settled in November and December. Left of this list: none known.

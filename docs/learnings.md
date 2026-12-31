@@ -16,9 +16,10 @@ Entry format:
 - **What happened.** held-v4 registered the best percent under the unit's own flags as its measure. By it
   Opus 5.5 came closer than 5.6. Yet Opus 5.6 reached 100% under some rule on 48 of 120 rows and 5.5 on 23.
 - **Why.** The skill stops a session at a sweep hit, so a hit session ends early with its low own-flags
-  score. The measure and the stop rule pull against each other. It is not the whole reason: without the
-  rows with a hit Opus 5.5 still leads (docs/model-comparison.md, held-v4).
-- **What we do differently.** Register "exact under any flags" first and the percent second, and look at
+  score. The measure and the stop rule pull against each other. How much of the result that explains is
+  open: the rows without a hit are selected on the outcome (docs/model-comparison.md, held-v4).
+- **What we do differently.** Register "exact under any flags" first and the percent second, sweep every
+  session's best C after the run so an arm that sweeps less is not counted as solving less, and look at
   what the stop rules do to a measure before freezing it.
 
 ## 2026-12-30: packs had no callee signatures from the November splits on

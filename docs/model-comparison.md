@@ -987,8 +987,8 @@ Two runs that landed as they went, one attempt a row, on lists cut from the 501 
 | `20261226-codex` | GPT-6.1 Sol, 1 worker | the same 80 | 27 | 0 | 0 | with Astra |
 
 - **Landed:** ufo2p `func_000A3050` and `func_00051150`; then ufo2p `func_0002E480` under F-0178.
-- **Exact but not landed:** tacp `func_00080110` (508 B). It needs `#pragma intrinsic(sqrt)`, which waits
-  on an owner ruling (todo func-00080110-sqrt-intrinsic).
+- **Exact but not landed:** tacp `func_00080110` (508 B). It needed `#pragma intrinsic(sqrt)`, which
+  the owner allowed on 2026-12-30; it landed that day (51d82514).
 - **Codex quota.** The first 5-hour window held 15 sessions of Astra and Sol together, about 6.7% a
   session, against quota.toml's 3.6%. It filled in about 25 minutes. The run then waited for the next
   window each time and never went on to paid credits. The owner stopped it after 54 sessions.
@@ -1013,14 +1013,15 @@ Left out for want of a score: tacp 0x00013AB0, ufo2p 0x0004A690 and ufo2p 0x0001
 
 **Registered secondary measures** (they decide nothing):
 
-| Arm | Exact | Sweep hits | Exact under the unit's or other flags | Checks | Minutes | Timed out | API-equivalent |
+| Arm | Exact | Sweep hits | Exact under the unit's or other flags | Checks | Minutes | Timed out | Recorded cost |
 |---|---|---|---|---|---|---|---|
 | Opus 5.5 | 6 | 17 | 23 | 7.7 | 32.1 | 30 | $1.48 |
 | Opus 5.6 | 9 | 39 | 48 | 5.9 | 27.0 | 3 | $1.26 |
 | Sonnet 5.5 | 3 | 4 | 7 | 7.8 | 32.4 | 15 | $0.78 |
 | Sonnet 5.6 | 8 | 27 | 35 | 6.9 | 30.0 | 17 | $0.59 |
 
-Checks, minutes and dollars are means a session. Exact matches, McNemar: Opus 4 only-5.6 against 1
+Checks, minutes and dollars are means a session; the dollars are the records' `cost_usd` (an estimate for a
+timed-out session), not the list-price figure `stats` prints as API-equivalent. Exact matches, McNemar: Opus 4 only-5.6 against 1
 only-5.5, p = 0.38; Sonnet 5 against 0, p = 0.06. Neither is a difference shown.
 
 **The two measures point in opposite directions, and the design explains part of it.** The registered
@@ -1029,15 +1030,22 @@ score is the percent under the unit's own flags. The skill tells a session to st
 after 4.0 checks and 19 minutes, at 76.1% under the unit's flags. The score reads a function that is
 solved but for its flag rule as a poor attempt. **Exploratory, not registered:**
 
-- Without the rows where either model had a hit, Opus 5.5 still leads (78 rows, mean -2.85, p = 0.010),
-  so the stop rule is not the whole reason. Sonnet 5.6 then leads by 0.95 points (92 rows, p = 0.026).
+- On the rows where neither model had a hit, Opus 5.5 leads (78 rows, mean -2.85, p = 0.010) and so does
+  Sonnet 5.6 (92 rows, +0.95, p = 0.026; 84 rows, +0.52, p = 0.10 without the exact ones). This cut is
+  selected on the outcome: it drops mostly the rows 5.6 solved. So it cannot say how much of the
+  registered Opus result the stop rule explains.
 - Counting a hit as 100, the Opus pair shows no difference (mean +1.6, p = 0.37) and Sonnet 5.6 leads by
   4.9 points (p < 0.001).
 - Exact under any flags: Opus 5.6 48 against 23 (27 only-5.6, 2 only-5.5) and Sonnet 5.6 35 against 7 (28
   and 0), both p < 0.001.
 
-These cuts were chosen after seeing the data. A next comparison should register "exact under any flags" as
-its primary measure.
+- That count also measures how often a model sweeps, since a hit exists only where a session ran `check
+  --sweep`. Sessions that swept: 93 and 103 (Opus 5.5, 5.6), 74 and 93 (Sonnet 5.5, 5.6). 43 of Sonnet 5.5's
+  sessions ended neither exact nor swept, against 20 of Sonnet 5.6's.
+
+These cuts were chosen after seeing the data and their p values are not adjusted for how many were tried. A
+next comparison should register "exact under any flags" as its primary measure and sweep every session's
+best C after the run, the same way for each arm.
 
 **What this run cannot say.** Claude Code 2.1.311 predates the 5.6 models (its changelog adds them in
 2.1.354) and logs them as `unrecognized_model`. It sent both Opus models the same output limit, thinking
@@ -1048,7 +1056,9 @@ Packs had callee signatures again (see learnings, 2026-12-30), so scores do not 
 **What landed (2026-12-31).** The run's 26 exact sessions cover 11 functions: 8 by `--land-held`, 3 merged by
 hand where two models had declared one struct differently. Its sweep hits gave 34 flag proposals; 30 passed
 the re-gate, five of them after a hand merge, plus F-0213 as an owner proposal. The owner approved them:
-38 functions, 16,215 bytes, one of them (F-0206, func_000A8970, 448 bytes) from an older run. So the flag hits were again the larger yield, three functions to one.
+38 functions, 16,215 bytes, one of them (F-0206, func_000A8970, 448 bytes) from an older run. So the flag hits were again the larger yield, three functions to one. F-0185 followed the same day: tacp
+func_0006DFE0 (288 bytes), with the missed func_0006E250 (47 bytes) written by hand. In all, 49 of the 120
+rows are matched.
 
 ## Adding the next comparison
 

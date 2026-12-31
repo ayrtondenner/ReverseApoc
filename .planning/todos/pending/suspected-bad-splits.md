@@ -198,3 +198,11 @@ data-in-code before func_0004F470. Not checked against the disassembly yet; the 
     (0x00093C14, 23): the bytes before the table do not decode as a function, so the row may be data;
   - ufo2p 0x00078618 (0x00078634, 8), ufo2p 0x00078BC8 (0x00078BE4, 6) and tacp 0x000891E4 (0x000891F4,
     12): the row goes on after the table.
+
+## Landed (2026-12-31): tacp 0x0006E100 split at 0x0006E250
+
+- Owner ruling 2026-12-31. `ret` at 0x0006E244, filler, then an aligned `push ebx; push edx`. Nothing references
+  the start: the original inlined the function in func_0006DFE0, whose C is exact only with it in the unit.
+  Both landed under F-0185. Members and tiers did not change, so nothing was re-signed.
+- A missed start of this kind leaves no reference at all. A scan for "ret, filler, 16-aligned push" inside a
+  row would list the others.
