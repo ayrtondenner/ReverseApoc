@@ -67,8 +67,74 @@ void func_00058CA0(s16 a, int b, int c, struct unk_0024 *d, s16 e, s16 f, s16 g)
 
 INCLUDE_ASM(func_00058D60);
 INCLUDE_ASM(func_00058DD0);
-INCLUDE_ASM(func_000591F0);
 INCLUDE_ASM(func_00059310);
+
+struct unk_0030 {
+    /* 0x00 */ s8 b00;
+    /* 0x01 */ u8 pad_01[0x2f];
+}; /* size: 0x30 */
+
+struct unk_0012 {
+    /* 0x00 */ u8 b00;
+    /* 0x01 */ u8 pad_01[0x11];
+}; /* size: 0x12 */
+
+struct unk_0010 {
+    /* 0x00 */ s16 w00;
+    /* 0x02 */ u8 pad_02[0xe];
+}; /* size: 0x10 */
+
+/* One 0x26-byte record seen from three of its fields' symbols. */
+struct unk_0026 {
+    /* 0x00 */ s16 w00;
+    /* 0x02 */ u8 pad_02[0x24];
+}; /* size: 0x26 */
+
+struct unk_0026b {
+    /* 0x00 */ s8 b00;
+    /* 0x01 */ u8 pad_01[0x25];
+}; /* size: 0x26 */
+
+extern s16 D_000E9E40;
+extern char D_000E9E44[];
+extern s16 D_000EA084;
+extern struct unk_0030 D_000EA2C0[];
+extern s16 D_0028E10A;
+extern s16 D_0028E10C;
+extern struct unk_0026 D_002B1EF8[];
+extern struct unk_0026b D_002B1F16[];
+extern struct unk_0026 D_002B1F18[];
+extern struct unk_0010 D_002B2620[];
+extern struct unk_0012 D_002B2855[];
+extern u8 D_002D1568;
+extern s8 D_002D1569;
+extern void func_00038C20(int, int, int, int, int, int, int, char *);
+extern int func_00038CF0(void (*)(void), char *);
+extern void func_00058DD0(void);
+
+void func_000591F0(void)
+{
+    int i;
+    s16 n;
+
+    D_000EA084 = 0;
+    if (!D_0027A0EA)
+        func_00038C20(0x108, 0x1ae, 0x70, D_0028E10A, 1, 0x1e, 1, D_000E9E44);
+    else
+        func_00038C20(0x108, 0x1ae, 0x70, D_0028E10A, 1, 6, 1, D_000E9E44);
+    func_00038CF0(func_00058DD0, D_000E9E44);
+    i = D_002B2620[D_002B2855[D_000EA2C0[D_000E9E40].b00].b00].w00;
+    D_002D1569 = D_002B1F16[i].b00;
+    n = D_002B1EF8[i].w00;
+    n /= D_002B1F18[i].w00;
+    if (D_002D1569 != -1) {
+        D_0028E10C = n / 2;
+        func_00038C20(0x108, 0x1cc, 0x70, D_0028E10C, 1, n, 1, D_000E9E44);
+        func_00038CF0(func_00058DD0, D_000E9E44);
+    }
+    D_002D1568 = 0;
+    func_00058DD0();
+}
 
 /* Record returned by func_00021180 (a free entry of the 0x16-byte table at D_0011F118). */
  /* size: 0x16 */
