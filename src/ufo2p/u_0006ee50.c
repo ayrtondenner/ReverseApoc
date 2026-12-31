@@ -9,15 +9,74 @@
 
 INCLUDE_ASM(func_0006EE50);
 INCLUDE_ASM(func_0006EEF0);
-INCLUDE_ASM(func_0006F3C0);
 
 extern char D_000D5060[];
 void func_0006F830(int);
-extern char D_00183A68[];
+extern unsigned short D_00183A68;
 extern u8 *D_0018276C;
 
 int func_00070B70(int);
 unsigned short func_0005CD00(int);
+
+extern unsigned char D_000DEEFE[];
+extern int D_000E0CCC;
+extern int D_000E0D48[];
+extern int D_000E0E0C[];
+extern int daily_history[27][56];
+void func_0004DFD0(void);
+
+/* First compiled definition of the unit: its switch table D_0006F380 must lead the object.
+ * EAX is unused at ret: void. */
+void func_0006F3C0(void)
+{
+    short i, k, j, count, threshold, changed;
+    unsigned short roll;
+    int update;
+    u8 *row;
+
+    update = 0;
+    if (!D_000D5060[0]) {
+        row = D_0018276C;
+        for (i = 0; i < D_00183A68; i++, row += 0xe2) {
+            for (k = 0; k < 14; k++) {
+                count = row[0xd4 + k];
+                threshold = D_000DEEFE[k];
+                changed = 0;
+                j = 0;
+                if (count > 0) do {
+                    roll = func_0005CD00(100);
+                    if (roll < threshold) changed++;
+                    j++;
+                } while (j < count);
+                if (changed) {
+                    update = D_000E0CCC;
+                    switch (k) {
+                    case 1:
+                        daily_history[row[0xc8]][0] += changed * D_000E0E0C[row[0xc8]] * D_000E0D48[*(short *)(row + 0xaa)];
+                        if (daily_history[row[0xc8]][0] > 200) daily_history[row[0xc8]][0] = 200;
+                        row[0xd5] -= changed;
+                        break;
+                    case 13: row[0xe1] -= changed; row[0xd5] += changed; break;
+                    case 0: row[0xd4] -= changed; row[0xd6] += changed; break;
+                    case 2: row[0xd6] -= changed; row[0xd7] += changed * 4; break;
+                    case 3: row[0xd7] -= changed; row[0xd8] += changed; break;
+                    case 4:
+                        row[0xd8] -= changed;
+                        roll = func_0005CD00(100);
+                        if ((short)roll < 20) row[0xd5] += changed;
+                        else if ((short)roll < 60) row[0xd9] += changed;
+                        else if ((short)roll < 80) row[0xdb] += changed;
+                        else row[0xdc] += changed;
+                        break;
+                    default: row[0xd4 + k] -= changed; break;
+                    }
+                }
+            }
+            row[0xd4] += row[0xdf];
+        }
+    }
+    if (update) func_0004DFD0();
+}
 
 u8 *func_0006F600(u8 *arg)
 {
@@ -31,7 +90,7 @@ u8 *func_0006F600(u8 *arg)
     for (i = 0; i < 10; i++) items[i] = 0;
     x = *(s16 *)(arg + 2) + (*(s16 *)(arg + 4) - *(s16 *)(arg + 2)) / 2;
     y = *(s16 *)(arg + 6) + (*(s16 *)(arg + 8) - *(s16 *)(arg + 6)) / 2;
-    for (p = D_0018276C; p < D_0018276C + *(u16 *)D_00183A68 * 0xe2; p += 0xe2) {
+    for (p = D_0018276C; p < D_0018276C + D_00183A68 * 0xe2; p += 0xe2) {
         if (p != arg) {
             xx = *(s16 *)(p + 2) + (*(s16 *)(p + 4) - *(s16 *)(p + 2)) / 2;
             yy = *(s16 *)(p + 6) + (*(s16 *)(p + 8) - *(s16 *)(p + 6)) / 2;
@@ -57,7 +116,7 @@ L6F80E:;
     func_0006F830(r_edx);
     r_edx = r_edx + 1;
 L6F816:;
-    if (r_edx < (*(unsigned short *)((D_00183A68)))) goto L6F80E;
+    if (r_edx < D_00183A68) goto L6F80E;
 L6F822:;
     return;
 }
@@ -138,7 +197,7 @@ int func_0006FC80(int arg)
 
     total = 0;
     row = D_0018276C;
-    for (row_index = 0; row_index < *(unsigned short *)(D_00183A68);) {
+    for (row_index = 0; row_index < D_00183A68;) {
         sum = 0;
         if (row[0xc8] == arg) {
             for (k = 0; k < 14; k++) {
