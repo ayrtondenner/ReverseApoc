@@ -9,15 +9,10 @@
 
 INCLUDE_ASM(func_0005E910);
 INCLUDE_ASM(func_0005EA00);
-INCLUDE_ASM(func_0005EB20);
-void func_0005EDA0(void)
-{
-    return;
-}
 
 /*
- * One table of 0x18-byte records at D_001296A4: the byte at +0x01 and the word at +0x12 have
- * their own symbols (D_001296A5, D_001296B6), so each is declared as a field column.
+ * One table of 0x18-byte records at D_001296A4: the bytes at +0x01, +0x0E and +0x0F and the words
+ * at +0x10 and +0x12 have their own symbols, so each is declared as a field column.
  */
 struct unk_0018 {
     /* 0x00 */ u8 f_00;
@@ -25,12 +20,149 @@ struct unk_0018 {
 }; /* size: 0x18 */
 extern struct unk_0018 D_001296A4[];
 extern struct unk_0018 D_001296A5[];
+extern struct unk_0018 D_001296B2[];
+extern struct unk_0018 D_001296B3[];
 
 struct unk_0018_word {
     /* 0x00 */ s16 f_00;
     /* 0x02 */ u8 pad_02[0x16];
 }; /* size: 0x18 */
+extern struct unk_0018_word D_001296B4[];
 extern struct unk_0018_word D_001296B6[];
+
+struct unk_0276 {
+    /* 0x000 */ u8 pad_000[0x02];
+    /* 0x002 */ s16 f_02;
+    /* 0x004 */ u8 pad_004[0x2C];
+    /* 0x030 */ s16 x;
+    /* 0x032 */ s16 y;
+    /* 0x034 */ s16 z;
+    /* 0x036 */ u8 pad_036[0x2E];
+    /* 0x064 */ s16 f_64;
+    /* 0x066 */ s16 f_66;
+    /* 0x068 */ u8 pad_068[0x67];
+    /* 0x0CF */ u8 f_CF;
+    /* 0x0D0 */ s16 f_D0;
+    /* 0x0D2 */ u8 pad_0D2[0x35];
+    /* 0x107 */ u8 f_107;
+    /* 0x108 */ u8 pad_108[0x02];
+    /* 0x10A */ s16 f_10A;
+    /* 0x10C */ u8 pad_10C[0x20];
+    /* 0x12C */ s16 f_12C;
+    /* 0x12E */ u8 pad_12E[0x5E];
+    /* 0x18C */ u8 kind;
+    /* 0x18D */ u8 slot[0x2D];
+    /* 0x1BA */ s16 count[0x2D];
+    /* 0x214 */ s16 value[0x2D];
+    /* 0x26E */ u8 pad_26E[0x08];
+}; /* size: 0x276 */
+extern struct unk_0276 D_00160FD8[];
+
+struct unk_016A_item {
+    /* 0x00 */ u8 x;
+    /* 0x01 */ u8 y;
+    /* 0x02 */ u8 pad_02[0x06];
+}; /* size: 0x08 */
+
+struct unk_016A {
+    /* 0x000 */ s16 count;
+    /* 0x002 */ struct unk_016A_item item[0x2D];
+}; /* size: 0x16A */
+extern struct unk_016A D_0012A31C[];
+
+struct unk_0034 {
+    /* 0x00 */ u8 pad_00[0x0E];
+    /* 0x0E */ u8 f_0E;
+    /* 0x0F */ u8 pad_0F[0x25];
+}; /* size: 0x34 */
+extern struct unk_0034 D_00153068[];
+
+extern s32 D_000D5054;
+extern s16 hover_info_changed;
+
+u16 *func_0005C910(s32 x, s32 y, s32 z);
+s16 func_0005FD80(s16 id, s32 b);
+s32 func_0004E3B0(struct unk_0276 *p);
+s32 func_0004E2F0(struct unk_0276 *p);
+s32 func_000604B0(struct unk_0276 *p);
+void func_000607A0(struct unk_0276 *p);
+s16 func_00073000(struct unk_0276 *unit, int index);
+void func_0006BD50(void);
+void func_0005F460(struct unk_0276 *p);
+
+/* Defined right before func_0005EDA0: wcc386 drops this ret and runs into that one. */
+void func_0005EB20(struct unk_0276 *p)
+{
+    struct unk_016A *rec;
+    struct unk_0034 *tile;
+    s32 x;
+    s16 ok;
+    s16 i;
+    s16 j;
+    s16 w;
+    s16 h;
+    struct unk_016A_item *a;
+    struct unk_016A_item *b;
+
+    rec = &D_0012A31C[p->kind];
+    ok = 0;
+    if (p->f_02 == 0) {
+        ok = 1;
+    }
+    if (ok == 0 && p->f_02 == 1) {
+        x = p->x;
+        tile = &D_00153068[*func_0005C910(x, p->y, p->z - 1)];
+        if (tile->f_0E != 0) {
+            ok = func_0005FD80(p - D_00160FD8, -1);
+        } else {
+            ok = 1;
+        }
+    }
+    if (ok != 0) {
+        if (func_0004E3B0(p) != 0) {
+            hover_info_changed = 1;
+        }
+        if (func_0004E2F0(p) == 7 && func_000604B0(p) != 0) {
+            func_000607A0(p);
+        }
+        p->f_64 = 0;
+        p->f_CF = 0xFF;
+        p->f_66 = 8;
+        p->f_10A = p->f_D0;
+        if (p->f_12C == 0 && func_00073000(p, 0) != 0) {
+            func_0006BD50();
+            if (D_000D5054 >= 3 && D_000D5054 < 7) {
+                hover_info_changed = 1;
+            }
+        }
+        for (i = 0; i < 0x2D; i++) {
+            if (p->slot[i] != 0 && p->slot[i] != 0xFF
+                && p->value[i] >= D_001296B4[p->slot[i]].f_00) {
+                w = D_001296B2[p->slot[i]].f_00;
+                h = D_001296B3[p->slot[i]].f_00;
+                for (j = 0, a = &rec->item[i]; j < rec->count; j++) {
+                    b = &rec->item[j];
+                    if (b->x >= a->x && b->x < a->x + w && b->y >= a->y && b->y < a->y + h) {
+                        p->slot[j] = 0;
+                        p->count[j] = 0;
+                    }
+                }
+            }
+            p->value[i] = 0;
+        }
+        if (p->f_02 == 0) {
+            p->f_107 = 0;
+            func_0005F460(p);
+        } else {
+            p->f_107 = 1;
+        }
+    }
+}
+
+void func_0005EDA0(void)
+{
+    return;
+}
 
 struct unk_0012 {
     /* 0x00 */ s16 f_00;
