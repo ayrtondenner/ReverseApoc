@@ -417,14 +417,15 @@ def test_fable_has_a_fable_bar_figure_and_its_plan_a_fable_point():
 def test_the_holiday_arms_count_half():
     """2026-12-25: until 2027-01-03 the Claude plan counts use at half, so the December arms sit
     on a plan of twice claude-ultra's dollars per point; their per-session figures are
-    estimates until a run measures them."""
+    estimates until a run measures them (Opus and Sonnet 5.6: run 20261230-v4-models)."""
     table = load_quota()
     normal, holiday = table[FABLE].plan, table["claude-fable-5-2"].plan
     assert holiday.usd_per_week_point == 2 * normal.usd_per_week_point
     assert holiday.usd_per_fable_week_point == 2 * normal.usd_per_fable_week_point
     assert "2027-01-03" in holiday.point_source
     for name in ("claude-opus-5-6", "claude-fable-5-2", "claude-sonnet-5-6"):
-        assert table[name].plan is holiday and table[name].estimate, name
+        assert table[name].plan is holiday, name
+        assert table[name].estimate == (name == "claude-fable-5-2"), name
     sizing = size("claude-fable-5-2", parse_budget("75%fableweek"), table, max_sessions=None)
     assert sizing.sessions == 214
 

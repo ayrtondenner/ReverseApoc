@@ -205,10 +205,12 @@ rate_source = "run 20261116-fable-ab, held, near-miss picks, 2 of 133 (Opus 1 of
 # The December arms (2026-12-25), estimates until their first run measures them.
 [arms."claude-opus-5-6"]
 plan = "claude-ultra-holiday-2026"
-week_percent = 0.04
-estimate = true
-source = "unmeasured: half of Opus 5.5's 0.08 (same prices, holiday half-count)"
-read = 2026-12-25
+week_percent = 0.036
+source = "owner's meter (S) and the records (T), run 20261230-v4-models (four arms, 120 sessions each on fresh rows of 256 to 1023 B, 45 minutes, effort medium): the weekly bar moved 15% to 29% for $493.05 of the records' cost_usd, the orchestrator's use and the landings included, so an upper bound; about $35.2 a point at the holiday half-count, split by each arm's cost ($1.26 a session). Double it once the half-count ends (2027-01-03)"
+read = 2026-12-31
+matched = 9
+sessions = 120
+rate_source = "run 20261230-v4-models, held: 9 of 120 exact under the unit's own flags; 39 more rows reached 100% under other flags"
 
 [arms."claude-fable-5-2"]
 plan = "claude-ultra-holiday-2026"
@@ -220,7 +222,9 @@ read = 2026-12-25
 
 [arms."claude-sonnet-5-6"]
 plan = "claude-ultra-holiday-2026"
-week_percent = 0.01
-estimate = true
-source = "unmeasured: half of Sonnet 5.5's 0.02 (same prices, holiday half-count)"
-read = 2026-12-25
+week_percent = 0.017
+source = "owner's meter (S) and the records (T), run 20261230-v4-models (four arms, 120 sessions each on fresh rows of 256 to 1023 B, 45 minutes, effort medium): the weekly bar moved 15% to 29% for $493.05 of the records' cost_usd, the orchestrator's use and the landings included, so an upper bound; about $35.2 a point at the holiday half-count, split by each arm's cost ($0.59 a session). Double it once the half-count ends (2027-01-03)"
+read = 2026-12-31
+matched = 8
+sessions = 120
+rate_source = "run 20261230-v4-models, held: 8 of 120 exact under the unit's own flags; 27 more rows reached 100% under other flags"
