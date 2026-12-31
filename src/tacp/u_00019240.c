@@ -54,6 +54,98 @@ INCLUDE_ASM(func_0001C100);
 INCLUDE_ASM(func_0001C250);
 INCLUDE_ASM(func_0001C410);
 INCLUDE_ASM(func_0001C6A0);
-INCLUDE_ASM(func_0001CC80);
+
+struct unk_049C {
+    /* 0x000 */ u8 pad_000[0xAE];
+    /* 0x0AE */ s16 unk_0AE;
+    /* 0x0B0 */ u8 pad_0B0[0x0A];
+    /* 0x0BA */ s16 unk_0BA;
+    /* 0x0BC */ s16 unk_0BC;
+    /* 0x0BE */ s16 unk_0BE;
+    /* 0x0C0 */ u8 pad_0C0[0x06];
+    /* 0x0C6 */ u16 unk_0C6;
+    /* 0x0C8 */ u16 unk_0C8;
+    /* 0x0CA */ u8 pad_0CA[0x26];
+    /* 0x0F0 */ s16 unk_0F0;
+    /* 0x0F2 */ u8 pad_0F2[0x3AA];
+}; /* size: 0x49C */
+
+extern struct unk_049C tacrec_table[];
+extern short D_001B24AC[];
+extern short D_000E6D44;
+extern short D_000E4D6E;
+extern int D_000E6BF8;
+extern int D_000E6BFC;
+extern short D_000E6C18;
+extern unsigned char D_000E9E3E;
+extern unsigned char D_0027A804;
+
+void func_000A73D0(void);
+void func_000A72F0(void);
+void func_0001CF70(void);
+
+short func_0001CC80(void)
+{
+    struct unk_049C *p;
+    short x;
+    short y;
+    short dx;
+    short dy;
+    short dz;
+    short dir;
+    short result;
+
+    result = dx = 0;
+    dy = 0;
+    p =&tacrec_table[D_001B24AC[D_000E6D44]];
+    x = p->unk_0BA - p->unk_0BC;
+    y = (p->unk_0BA + p->unk_0BC) / 2 - p->unk_0BE;
+    y += D_000E4D6E * 0x28;
+    y -= p->unk_0C8 / 2;
+    if (x < D_000E6BF8 + p->unk_0C6)
+        dx = -1;
+    if (x > D_000E6BF8 + 0x280 - p->unk_0C6)
+        dx = 1;
+    if (y < D_000E6BFC + p->unk_0C8)
+        dy = -1;
+    if (y > D_000E6BFC + 0x160 - p->unk_0C8)
+        dy = 1;
+    dz = D_000E4D6E - p->unk_0AE;
+    if (dy != 0 || dx != 0 || dz != 0) {
+        dir = p->unk_0F0;
+        if (dir == 0 || dir == 6 || dir == 7 || dy == -1) {
+            if (dy != 0 || y - (D_000E6BFC + p->unk_0C8) < 0x23)
+                D_000E6BFC = y - 0x160 + p->unk_0C8;
+        }
+        if ((dir >= 2 && dir <= 4) || dy == 1) {
+            if (dy != 0 || D_000E6BFC + 0x160 - p->unk_0C8 - y < 0x23)
+                D_000E6BFC = y - p->unk_0C8;
+        }
+        if ((dir >= 0 && dir <= 2) || dx == 1) {
+            if (dx != 0 || D_000E6BF8 + 0x280 - p->unk_0C6 - x < 0x40)
+                D_000E6BF8 = x - p->unk_0C6;
+        }
+        if ((dir >= 4 && dir <= 6) || dx == -1) {
+            if (dx != 0 || x - (D_000E6BF8 + p->unk_0C6) < 0x40)
+                D_000E6BF8 = x - 0x280 + p->unk_0C6;
+        }
+        if (dz != 0) {
+            if (dz == 1)
+                D_000E6BFC -= 0x28;
+            if (dz == -1)
+                D_000E6BFC += 0x28;
+            D_000E4D6E = p->unk_0AE;
+            func_000A73D0();
+            func_000A72F0();
+        }
+        if (D_0027A804 != 0 && D_000E9E3E != 0) {
+            D_000E6C18 = -1;
+            D_000E9E3E = 0;
+        }
+        func_0001CF70();
+        result = 1;
+    }
+    return result;
+}
 
  /* size: at least 0x21E */
