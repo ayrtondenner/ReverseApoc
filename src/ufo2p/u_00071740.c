@@ -34,7 +34,6 @@ void func_00071940(void)
     D_000D5060 = mode;
 }
 
-INCLUDE_ASM(func_00071AF0);
 INCLUDE_ASM(func_00071CB0);
 INCLUDE_ASM(func_00071CE0);
 INCLUDE_ASM(func_00071E80);
@@ -49,7 +48,7 @@ extern char D_00170998[];
 extern s32 D_001A44CC;
 extern s32 D_001A44D0;
 extern s32 D_001A44D4;
-extern s16 D_00183AF2;
+extern volatile s16 D_00183AF2;
 extern s16 hover_info_changed;
 extern s16 D_00183A80;
 extern s16 D_000D4CD6;
@@ -113,6 +112,72 @@ void func_00071990(s32 a)
             D_000D4CDC = 0x1e0;
             func_000181A6(0, 0x17c, 0x280, 0x1e0);
             func_0002E540();
+            func_0002EEB0();
+            func_0001695B();
+        }
+        func_000B5E30();
+        func_000B5FD0();
+    } while (D_001A44D4 == 0);
+    func_000881C0(D_00170998);
+    func_00016F03();
+    func_00016864();
+    hover_info_changed = 1;
+    D_00183A80 = 1;
+    D_000D4D5C = 0;
+}
+
+extern s16 D_000D4D7C;
+extern char D_001715FC[];
+extern char *D_0018276C;
+extern char *D_001A44D8;
+void *memset();
+void func_0002F720();
+void func_00071CB0(void);
+void func_000720F0(void);
+void func_000724B0(void);
+void func_00072AA0(void);
+void func_000B8BE0(s32 a);
+
+void func_00071AF0(void)
+{
+    D_001A44D8 = D_0018276C + D_000D4D7C * 0xE2;
+    D_001A44CC = 0;
+    memset(D_001715FC, 0, 0xB4);
+    func_000B7F30();
+    func_000880F0(D_00170998, 0);
+    func_00016F03();
+    func_00016864();
+    func_00071CB0();
+    func_000724B0();
+    func_000B8770();
+    func_000B8BE0(D_000D4D7C);
+    func_000B87F0(0x34, 0x75, 0x212, 0x1CD);
+    func_00072AA0();
+    func_000B9340(D_001A44CC);
+    func_00016864();
+    func_00088150(D_00170998);
+    D_001A44D4 = 0;
+    while (D_00183AF2 != 0) {
+        func_000B5E30();
+        func_000B5FD0();
+    }
+    func_000135A0();
+    do {
+        func_000134C0();
+        func_000720F0();
+        if (hover_info_changed != 0) {
+            hover_info_changed = 0;
+            D_000D4CD6 = 0x21C;
+            D_000D4CDA = 0x280;
+            D_000D4CD8 = 0x24;
+            D_000D4CDC = 0xE6;
+            func_000181A6(0x21C, 0x24, 0x280, 0xE6);
+            func_0002E540();
+            func_0002F720();
+            D_000D4CD6 = 0x21C;
+            D_000D4CDA = 0x280;
+            D_000D4CD8 = 0x24;
+            D_000D4CDC = 0xE6;
             func_0002EEB0();
             func_0001695B();
         }
