@@ -7,13 +7,14 @@ object ends at the function's last instruction; the original row goes on with th
 alignment filler up to its 16-byte aligned end. tests/fixtures/filler/ is also a valid
 `reverseapoc batch` DIR (`<exe>/f_<addr8hex>.c`).
 
-- The judge test (host and container): the fixture compiled under its unit's committed cflags
-  rule judges exact, shorter than its row, and the relocation verdict keeps 1-15 filler bytes.
+- The judge test (host and container): the fixture compiled under the `*` default cflags rule
+  (the unit's own until F-0184 gave it -oneatx, which emits the filler itself) judges exact,
+  shorter than its row, and the relocation verdict keeps 1-15 filler bytes.
 - The view test (container: objdiff-cli runs only there): the fixture spliced into a scaffold of
-  its unit inside a D-24 view, checked by `check.check_unit` with the view's roots. It prints the
-  objdiff percent (`OBJDIFF func_0006BEE0 <percent>`) and passes only when objdiff is 100, the
-  relocation check and the byte compare pass with the filler kept, and both whole-EXE SHA-1s
-  equal the manifest.
+  its unit inside a D-24 view whose cflags.txt drops the unit's line (the default again), checked
+  by `check.check_unit` with the view's roots. It prints the objdiff percent (`OBJDIFF
+  func_0006BEE0 <percent>`) and passes only when objdiff is 100, the relocation check and the
+  byte compare pass with the filler kept, and both whole-EXE SHA-1s equal the manifest.
 
 The leading-table gap rule (plan 07-48b) on its real row, tacp func_0001E860 (row [0x0001E860,
 0x0001E900) in unit u_0001df90): a 32-byte leading jump table row, then 8 bytes of filler, then
@@ -61,6 +62,7 @@ FIXTURE = REPO_ROOT / "tests" / "fixtures" / "filler" / STEM / f"f_{START:08x}.c
 MARKER = f"INCLUDE_ASM({NAME});\n"
 CONFIG = REPO_ROOT / "config"
 MANIFEST = CONFIG / "targets.toml"
+NO_UNIT = "u_default"  # no cflags.txt line names it: the `*` default rule
 BUILD_ROOT = REPO_ROOT / "build" / "test-filler"
 VIEW_ROOT = REPO_ROOT / "build" / "driver" / "test-view"
 MAX_FILLER = 15  # relocs._MAX_FILLER: alignment to 16 pads at most 15 bytes
@@ -87,7 +89,7 @@ def test_real_filler_judge_tacp_0006bee0():
     _require_orig()
     requires_capstone()
     requires_runner()
-    rule = _committed_rule()
+    rule = _committed_rule(NO_UNIT)
     exe = batch.load_exe_inputs(EXE, orig_dir=ORIG_DIR)
     row = batch.row_at(exe, START)
     assert (row.end, row.unit, row.name) == (END, UNIT, NAME)
@@ -114,13 +116,7 @@ def test_real_filler_judge_tacp_0006bee0():
 
 
 def _unit_text(view: Path) -> str:
-    """The committed unit when one exists (it must define the function in C), else a scaffold of
-    the unit with the function's INCLUDE_ASM marker replaced by the fixture."""
-    committed = REPO_ROOT / "src" / STEM / f"{UNIT}.c"
-    if committed.is_file():
-        text = committed.read_text(encoding="ascii")
-        assert MARKER not in text, f"{committed} still marks {NAME} INCLUDE_ASM"
-        return text
+    """A scaffold of the unit with the function's INCLUDE_ASM marker replaced by the fixture."""
     units = read_units_csv(view / "config" / STEM / "units.csv")
     (unit,) = [u for u in units if u.unit == UNIT]
     rows = read_functions_csv(view / "config" / STEM / "functions.csv")
@@ -155,6 +151,9 @@ def test_real_filler_check_tacp_0006bee0(view):
     unit_file = view / "src" / STEM / f"{UNIT}.c"
     unit_file.parent.mkdir(parents=True, exist_ok=True)
     unit_file.write_bytes(_unit_text(view).encode("ascii"))
+    cflags = view / "config" / "cflags.txt"
+    lines = cflags.read_text(encoding="utf-8").splitlines(keepends=True)
+    cflags.write_text("".join(ln for ln in lines if f"/{UNIT}.c" not in ln), encoding="utf-8")
     build = view / "build"
     result = check.check_unit(
         STEM, UNIT, orig_dir=ORIG_DIR, manifest=view / "config" / "targets.toml",
