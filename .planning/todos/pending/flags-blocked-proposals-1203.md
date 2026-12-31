@@ -177,3 +177,22 @@ clone's build/flags/.
   `error: func_000A8D70`, an uncaught SpliceConflict in contextpack.in_address_order. The hit
   declares func_000A8D70 as an extern prototype and also defines it. That is a tool defect;
   the only other route is `--owner`.
+
+## Status (2026-12-31): the splits were not needed, F-0075 and F-0134 landed
+
+- **F-0134:** landed on 2026-12-30 with `#pragma intrinsic(abs)` (ufo2p func_00030500).
+- **F-0075:** landed with the cast at the two call sites, func_0004D2D0 left as assembly (`flags adopt
+  --leave-asm`) and the old-rule proof of func_0004D220 waived (owner, 2026-12-31): the changed prototype
+  clashes with the committed one, so the regate cannot rebuild the old unit; `judge` has it exact alone
+  under both rules.
+- **The three identical tails (func_00050A20, func_00050A80) and F-0114: no unit split.** `-ox` merges equal
+  tails inside a unit, `-oneatx` does not. Under `-4r -oneatx -s -fpi` all eight functions of u_000502b0
+  are exact together (F-0214, was `-ox`), and so are func_000A1610 and func_000A1760 (F-0215). The unit
+  lines stand; spike 016's "the boundary is suspect" does not follow from the merged tails.
+- **func_000A8970:** `flags propose` no longer aborts on it; landed as F-0206.
+- **func_000AB650** (todo flag-blocked-rows Q4) and **func_0006F3C0** landed by hand.
+- **Still open from held-v4:** F-0188 (tacp u_00087ff0, three functions differ in the unit), F-0193 (tacp
+  u_000b9ba0, breaks matched func_000BAC50 by 1 byte), func_000BFB90 of F-0194 (its table sits mid-unit),
+  func_0009E0C0 and func_0009FB60 of F-0204 (exact under `-5r -oneatx`, 9 and 6 bytes of filler off
+  under `-4r`, where the unit's func_000A1990 landed), and ufo2p func_0005CCF0 (exact only with the
+  unmatched func_0005CD00 compiled after it).

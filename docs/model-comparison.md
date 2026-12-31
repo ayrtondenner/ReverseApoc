@@ -1045,6 +1045,11 @@ block and settings block in one test request each; that the block held `medium` 
 fresh and of 256 to 1023 B only, and effort was pinned to medium, which is below Sonnet 5.5's default.
 Packs had callee signatures again (see learnings, 2026-12-30), so scores do not compare with earlier runs.
 
+**What landed (2026-12-31).** The run's 26 exact sessions cover 11 functions: 8 by `--land-held`, 3 merged by
+hand where two models had declared one struct differently. Its sweep hits gave 34 flag proposals; 30 passed
+the re-gate, five of them after a hand merge, plus F-0213 as an owner proposal. The owner approved them:
+38 functions, 16,215 bytes, one of them (F-0206, func_000A8970, 448 bytes) from an older run. So the flag hits were again the larger yield, three functions to one.
+
 ## Adding the next comparison
 
 1. Freeze a pick list once (`reverseapoc drive --dry-run --stratify A,B,C --write-picks
