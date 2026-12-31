@@ -46,11 +46,81 @@ INCLUDE_ASM(func_000A0170);
 INCLUDE_ASM(func_000A0880);
 INCLUDE_ASM(func_000A0A40);
 INCLUDE_ASM(func_000A12B0);
-INCLUDE_ASM(func_000A1990);
+int func_00063800(int, int);
 struct unk_000C {
     /* 0x00 */ s32 pad_00[2];
     /* 0x08 */ s32 key;
-}; /* size: 0x0C */
+};
+struct unk_02BE {
+    /* 0x000 */ s16 index;
+    /* 0x002 */ u8 pad_002[0x13];
+    /* 0x015 */ s8 active;
+    /* 0x016 */ u8 pad_016[0x2A8];
+};
+struct unk_00E2 {
+    /* 0x00 */ s16 pad_00;
+    /* 0x02 */ s16 unk_02;
+    /* 0x04 */ s16 unk_04;
+    /* 0x06 */ s16 unk_06;
+    /* 0x08 */ s16 unk_08;
+    /* 0x0A */ u8 pad_0A[0xD8];
+};
+extern struct unk_02BE D_000D942E[];
+extern s32 D_0012ED9C;
+extern struct unk_000C D_0012EDA0[];
+extern struct unk_00E2 *D_0018276C;
+void func_00013710(void);
+void func_00088CD0(s32, s32, s32, s32, s32);
+s32 func_000A1B30(struct unk_000C *a, struct unk_000C *b);
+void func_000A1B60(s32, s32);
+void qsort(void *, u32, u32, s32 (*)(struct unk_000C *, struct unk_000C *));
+
+void func_000A1990(void)
+{
+    struct unk_02BE *a;
+    struct unk_02BE *b;
+    struct unk_00E2 *pa;
+    struct unk_00E2 *pb;
+    struct unk_000C *pair;
+    s32 count;
+    s32 i;
+    s32 j;
+    s32 dx;
+    s32 dy;
+
+    D_0012ED9C = 0;
+    count = 0;
+    pair = D_0012EDA0;
+    for (i = 0, a = D_000D942E; i < 8; i++, a++) {
+        if (a->active) {
+            for (j = i + 1, b = a + 1; j < 8; j++, b++) {
+                if (b->active) {
+                    pa = &D_0018276C[a->index];
+                    pb = &D_0018276C[b->index];
+                    dx = pa->unk_02 + pa->unk_04 - pb->unk_02 - pb->unk_04;
+                    dy = pa->unk_06 + pa->unk_08 - pb->unk_06 - pb->unk_08;
+                    dy = dy * dy + dx * dx;
+                    pair->pad_00[0] = i;
+                    pair->pad_00[1] = j;
+                    pair->key = dy;
+                    pair++;
+                    count++;
+                }
+            }
+        }
+    }
+    qsort(D_0012EDA0, count, sizeof(struct unk_000C), func_000A1B30);
+    for (pair = D_0012EDA0; pair < D_0012EDA0 + count; pair++) {
+        func_000A1B60(pair->pad_00[0], pair->pad_00[1]);
+    }
+    if (D_0012ED9C) {
+        func_00013710();
+        func_00088CD0(func_00063800(0x19, 0x16), func_00063800(0x19, 0x17),
+                      func_00063800(0x26, 1), 0x140, 0xF0);
+        func_00013710();
+    }
+}
+ /* size: 0x0C */
 
 /* Compares the key at +8 of both arguments: -1 if a < b, 0 if equal, else 1. */
 s32 func_000A1B30(struct unk_000C *a, struct unk_000C *b)
