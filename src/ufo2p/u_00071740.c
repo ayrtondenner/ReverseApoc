@@ -33,7 +33,7 @@ void func_00071940(void)
     }
     D_000D5060 = mode;
 }
-INCLUDE_ASM(func_00071990);
+
 INCLUDE_ASM(func_00071AF0);
 INCLUDE_ASM(func_00071CB0);
 INCLUDE_ASM(func_00071CE0);
@@ -44,6 +44,88 @@ INCLUDE_ASM(func_000724B0);
 INCLUDE_ASM(func_00072850);
 INCLUDE_ASM(func_00072AA0);
 INCLUDE_ASM(func_00072DB0);
+
+extern char D_00170998[];
+extern s32 D_001A44CC;
+extern s32 D_001A44D0;
+extern s32 D_001A44D4;
+extern s16 D_00183AF2;
+extern s16 hover_info_changed;
+extern s16 D_00183A80;
+extern s16 D_000D4CD6;
+extern s16 D_000D4CD8;
+extern s16 D_000D4CDA;
+extern s16 D_000D4CDC;
+extern s32 D_000D4D5C;
+void func_000880F0(char *p, s32 a);
+void func_00088150(char *p);
+void func_000881C0(char *p);
+void func_000B7F30(void);
+void func_00016F03(void);
+void func_00016864(void);
+void func_00071CE0(void);
+void func_00072360(void);
+void func_00072850(void);
+void func_000B8770(void);
+void func_000B8B00(s32 a, s32 b);
+void func_000B87F0(s32 a, s32 b, s32 c, s32 d);
+void func_000B9340(s32 a);
+void func_000B5E30(void);
+void func_000B5FD0(void);
+void func_000135A0(void);
+void func_000134C0(void);
+void func_00071E80(void);
+void func_000181A6(s32 a, s32 b, s32 c, s32 d);
+void func_0002E540(void);
+void func_0002EEB0(void);
+void func_0001695B(void);
+
+void func_00071990(s32 a)
+{
+    D_001A44D0 = a;
+    func_000880F0(D_00170998, 0);
+    func_000B7F30();
+    func_00016F03();
+    func_00016864();
+    func_00071CE0();
+    func_00072360();
+    func_00072850();
+    func_000B8770();
+    func_000B8B00(D_001A44D0, 1);
+    func_000B87F0(0x34, 0x75, 0x212, 0x1cd);
+    func_000B9340(D_001A44CC);
+    func_00016864();
+    func_00088150(D_00170998);
+    D_001A44D4 = 0;
+    while (D_00183AF2 != 0) {
+        func_000B5E30();
+        func_000B5FD0();
+    }
+    func_000135A0();
+    do {
+        func_000134C0();
+        func_00071E80();
+        if (hover_info_changed != 0) {
+            hover_info_changed = 0;
+            D_000D4CD6 = 0;
+            D_000D4CDA = 0x280;
+            D_000D4CD8 = 0x17c;
+            D_000D4CDC = 0x1e0;
+            func_000181A6(0, 0x17c, 0x280, 0x1e0);
+            func_0002E540();
+            func_0002EEB0();
+            func_0001695B();
+        }
+        func_000B5E30();
+        func_000B5FD0();
+    } while (D_001A44D4 == 0);
+    func_000881C0(D_00170998);
+    func_00016F03();
+    func_00016864();
+    hover_info_changed = 1;
+    D_00183A80 = 1;
+    D_000D4D5C = 0;
+}
 
 /* 20 records of 0x10 bytes: a dword at 0x0016EF42 and a byte at 0x0016EF46 each. */
 extern u8 D_0016EF46[];
