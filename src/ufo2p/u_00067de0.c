@@ -9,15 +9,144 @@
 
 INCLUDE_ASM(func_00067DE0);
 INCLUDE_ASM(func_00068B10);
+
+void func_00068C90(int, int);
+
+/* Result is not read by the caller: EAX is the callee's result at ret, so void. */
+void func_00068C70(void)
+{
+    func_00068C90(24, 53);
+}
+
 INCLUDE_ASM(func_00068C90);
-INCLUDE_ASM(func_00068EF0);
+
+struct unk_0010 {
+    /* 0x00 */ u8 unk_00[4];
+    /* 0x04 */ u8 unk_04;
+    /* 0x05 */ u8 unk_05;
+    /* 0x06 */ u8 unk_06[7];
+    /* 0x0D */ u8 unk_0D;
+    /* 0x0E */ u8 unk_0E[2];
+}; /* size: 0x10 */
+
+extern struct unk_0010 D_000DC120[];
+extern struct unk_0010 D_000DC230[];
+extern short D_000D4CD6;
+extern short D_000D4CDA;
+extern volatile short D_000D4CE0;
+extern volatile short D_000D4CE2;
+extern unsigned char D_000D4CEA;
+extern unsigned char D_000D4CF8;
+extern int D_00170EA8;
+extern int *D_00182D5C;
+extern int *D_00182D78;
+extern int *D_00182D80;
+extern int *D_00182D8C;
+extern int D_001A3EF4;
+
+void func_000690F0(struct unk_0010 *, int, int);
+void func_0006B8B0(short, short, short, short, int);
+void func_0007B2E7(int *, unsigned short, unsigned short);
+
+/* EAX holds a callee's result at ret, so void. */
+void func_00068EF0(void)
+{
+    struct unk_0010 *p;
+    int pos;
+    int scroll;
+    int size;
+    int x;
+
+    D_000D4CD6 = 0xb;
+    D_000D4CDA = 0x24a;
+    pos = 0;
+    scroll = D_001A3EF4 * 16;
+    for (p = D_000DC120; p < D_000DC230; p++) {
+        if (p->unk_0D) {
+            size = p->unk_05 * 32 + 4;
+            if (pos + size > scroll && pos < scroll + 0x23f) {
+                x = pos + 0x10 - scroll;
+                func_0007B2E7(D_00182D8C + D_00182D80[p->unk_04], x, 0x17b);
+                if (D_000D4CE0 >= D_000D4CD6 && D_000D4CE0 < D_000D4CDA &&
+                    D_000D4CE0 >= x && D_000D4CE0 < x + p->unk_05 * 32 &&
+                    D_000D4CE2 >= 0x17b && D_000D4CE2 < p->unk_05 * 32 + 0x17b &&
+                    !D_000D4CF8 && !D_00170EA8) {
+                    func_0006B8B0(x - 1, 0x17a, p->unk_05 * 32 + 2, p->unk_05 * 32 + 2, 1);
+                    if (D_000D4CEA && x >= D_000D4CD6 &&
+                        x + p->unk_05 * 32 < D_000D4CDA) {
+                        func_000690F0(p, x, 0x17b);
+                    }
+                }
+            }
+            pos += size;
+        }
+    }
+    func_0007B2E7(D_00182D5C + D_00182D78[0x31], 0xb, 0x177);
+    func_0007B2E7(D_00182D5C + D_00182D78[0x33], 0x242, 0x177);
+}
+
 INCLUDE_ASM(func_000690F0);
 INCLUDE_ASM(func_000692D0);
 INCLUDE_ASM(func_000695A0);
 INCLUDE_ASM(func_00069890);
 INCLUDE_ASM(func_00069BB0);
 INCLUDE_ASM(func_00069C80);
-INCLUDE_ASM(func_00069F80);
+
+/* The byte at +0x05 of each 0x10-byte record (struct unk_0010), seen from its own address. */
+struct unk_0010_at_05 {
+    /* 0x00 */ u8 kind;
+    /* 0x01 */ u8 pad_01[0xF];
+}; /* size: 0x10 */
+
+/* The 8x8 grid of one 0x2BE-byte record, seen from the grid's own address. */
+struct unk_02BE {
+    /* 0x000 */ u8 tiles[8][8];
+    /* 0x040 */ u8 pad_040[0x27E];
+}; /* size: 0x2BE */
+
+extern short D_00183ADA;
+extern struct unk_02BE D_000D9444[];
+extern struct unk_0010_at_05 D_000DC015[];
+
+/* Callee of func_00069F80, still INCLUDE_ASM: two register arguments (eax, edx), result not read. */
+void func_0006A090(unsigned short, unsigned short);
+
+/* Result is not read here: EAX is the callee's result at ret, so void. */
+void func_00069F80(unsigned short x, unsigned short y)
+{
+    if (D_000D9444[D_00183ADA].tiles[y][x] > 0xC8) {
+        switch (D_000D9444[D_00183ADA].tiles[y][x]) {
+        case 0xC9:
+            func_0006A090(x, y);
+            func_0006A090(x - 1, y);
+            func_0006A090(x - 1, y + 1);
+            func_0006A090(x, y + 1);
+            break;
+        case 0xCA:
+            func_0006A090(x, y);
+            func_0006A090(x - 1, y);
+            func_0006A090(x - 1, y - 1);
+            func_0006A090(x, y - 1);
+            break;
+        case 0xCB:
+            func_0006A090(x, y);
+            func_0006A090(x + 1, y);
+            func_0006A090(x + 1, y - 1);
+            func_0006A090(x, y - 1);
+            break;
+        }
+    } else {
+        if (D_000DC015[D_000D9444[D_00183ADA].tiles[y][x]].kind == 2) {
+            func_0006A090(x, y);
+            func_0006A090(x + 1, y);
+            func_0006A090(x + 1, y + 1);
+            func_0006A090(x, y + 1);
+        } else {
+            func_0006A090(x, y);
+        }
+    }
+}
+
 INCLUDE_ASM(func_0006A090);
 INCLUDE_ASM(func_0006A230);
 INCLUDE_ASM(func_0006A410);
@@ -28,10 +157,3 @@ INCLUDE_ASM(func_0006AEB0);
 INCLUDE_ASM(func_0006B270);
 
 /* Callee of func_00068C70, still INCLUDE_ASM: two register arguments (eax, edx), result not read. */
-void func_00068C90(int, int);
-
-/* Result is not read by the caller: EAX is the callee's result at ret, so void. */
-void func_00068C70(void)
-{
-    func_00068C90(24, 53);
-}
