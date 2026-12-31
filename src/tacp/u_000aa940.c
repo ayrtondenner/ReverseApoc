@@ -9,7 +9,6 @@
 
 INCLUDE_ASM(func_000AA940);
 INCLUDE_ASM(func_000AB060);
-INCLUDE_ASM(func_000AB650);
 
 struct unk_00C0 {
     /* 0x00 */ u8 pad_00[0xAA];
@@ -49,4 +48,17 @@ int func_000AB5B0(char *p)
         } while (z > 0);
     }
     return z;
+}
+
+extern char D_000E39C0[];
+extern char D_000E39D8[];
+extern int D_003357C8;
+extern int D_003357D0;
+
+int func_00013C20(char *s);
+
+void func_000AB650(void)
+{
+    D_003357C8 = func_00013C20(D_000E39C0);
+    D_003357D0 = func_00013C20(D_000E39D8);
 }
