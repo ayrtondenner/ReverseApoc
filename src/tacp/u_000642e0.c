@@ -8,13 +8,29 @@
 #include "common.h"
 
 INCLUDE_ASM(func_000642E0);
-INCLUDE_ASM(func_000644B0);
 INCLUDE_ASM(func_000645C0);
 INCLUDE_ASM(func_00064660);
 INCLUDE_ASM(func_00064770);
 
 struct unk_049C {
-    /* 0x000 */ u8 pad_000[0x49C];
+    /* 0x000 */ s16 id;
+    /* 0x002 */ u8 pad_002[4];
+    /* 0x006 */ char name[0x1A];
+    /* 0x020 */ u16 f20;
+    /* 0x022 */ u8 pad_022[2];
+    /* 0x024 */ u16 f24;
+    /* 0x026 */ u8 pad_026[0x84];
+    /* 0x0AA */ s8 xa;
+    /* 0x0AB */ u8 pad_0AB;
+    /* 0x0AC */ s8 xb;
+    /* 0x0AD */ u8 pad_0AD;
+    /* 0x0AE */ s8 xc;
+    /* 0x0AF */ u8 pad_0AF[0x1AF];
+    /* 0x25E */ u8 flag[0x28];
+    /* 0x286 */ u8 kind;
+    /* 0x287 */ u8 pad_287;
+    /* 0x288 */ s8 link;
+    /* 0x289 */ u8 pad_289[0x213];
 }; /* size: 0x49C */
 
 struct unk_0030 {
@@ -65,5 +81,31 @@ void func_000646F0(struct unk_049C *p) {
         if (rec->count >= 100) continue;
         rec->count++;
         return;
+    }
+}
+
+extern int D_00292DE8;
+extern u16 D_000E6D60;
+extern u16 D_000E6D62;
+extern char D_000E4C28[];
+char *func_0005B360(u16 idx, u16 count);
+int func_00037400(char *s, int a, int b, int c, int d, int e);
+char *strcpy(char *, const char *);
+char *strcat(char *, const char *);
+#pragma intrinsic(strcpy, strcat)
+
+void func_000644B0(int n) {
+    struct unk_049C *p;
+    struct unk_049C *q;
+
+    p = &tacrec_table[n];
+    if (D_00292DE8 == 0 && p->f20 == D_000E6D60 && p->f24 == D_000E6D62
+        && p->link != -1 && p->kind <= 1) {
+        q = &tacrec_table[p->link];
+        if (q->id != -1 && q->flag[(s16)p->f20] == 0) {
+            strcpy(D_000E4C28, func_0005B360(0x18, 0x1c));
+            strcat(D_000E4C28, p->name);
+            func_00037400(D_000E4C28, p->xa, p->xb, p->xc, -1, 0x1c);
+        }
     }
 }
