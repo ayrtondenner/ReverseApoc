@@ -487,10 +487,58 @@ LA6A0E:;
 }
 
 INCLUDE_ASM(func_000A6A30);
-INCLUDE_ASM(func_000A6B60);
 
 extern char D_0010A188[];
 extern char D_00109F02[];
+extern char D_00109F04[];
+extern char D_0010A180[];
+extern char D_0010A184[];
+extern char D_0010A349[];
+extern int D_001B25E4;
+extern short D_001EF050;
+extern short D_0027A860;
+void func_00021E30(int);
+
+/* void: EAX is the callee's result on the fallback path only; callers not read. */
+void func_000A6B60(void)
+{
+    int ok;
+    int off;
+
+    ok = 0;
+    if (*(short *)D_000E6D42 != 0) {
+        off = ((short *)D_001B24AC)[*(short *)D_000E6D44] * 0x49c;
+        if (D_0010A188[off] != 0) {
+            if (D_0027A860 == 0) {
+                if (*(short *)(D_00109F04 + off) != -1 && D_0010A349[off] != 5) {
+                    D_0027A860 = 2;
+                    func_00021E30(D_001B25E4 + 0x240);
+                    ok = 1;
+                    if (D_001EF050 != 0) {
+                        off = ((short *)D_001B24AC)[*(short *)D_000E6D44] * 0x49c;
+                        if (*(short *)(D_0010A180 + off) == D_001EF050 - 1) {
+                            *(short *)(D_0010A180 + off) = -1;
+                        } else {
+                            *(short *)(D_0010A184 + off) = -1;
+                        }
+                        D_001EF050 = 0;
+                    }
+                }
+            } else {
+                D_0027A860 = 0;
+                func_00021E30(D_001B25E4);
+                ok = 1;
+            }
+        }
+    }
+    if (*(int *)D_001EBDDC != 0) {
+        *(int *)D_001EBDDC = -1;
+    }
+    func_0003D0B0();
+    if (ok == 0) {
+        func_000AF990(185, -11, -1, -1, 0);
+    }
+}
 
 /* void: EAX is the callee's result on the fallback path only, and no caller reads it here. */
 void func_000A6C90(void)
