@@ -3307,6 +3307,116 @@ def test_approve_still_refuses_an_unlisted_matched_rewrite(tmp_path):
     assert a.head() == base and a.files() == before and a.gate.calls == []
 
 
+# ---- owner approval 2026-12-30 (F-0075): `flags adopt --leave-asm NAME` lands the proposal's
+# other functions and leaves NAME the INCLUDE_ASM stub it is in the hand-edited candidate. ----
+
+LEFT = c_text(F30, marked=(F50, FA0), tag="by hand")  # F50 hit too, but stays a stub
+
+
+def _leavable(tmp_path: Path, candidate: str = LEFT,
+              matched: tuple[str, ...] = (OTHER,)) -> Path:  # fmt: skip
+    """F-0001 holds F30, which hit under cells 4 and 5, and F50, which hit under cell 5 alone;
+    `candidate` is its hand-edited C."""
+    repo = regate_repo(tmp_path, matched=matched, candidate=candidate)
+    for function, other, hits in ((F30, F50, {4, 5}), (F50, F30, {5})):
+        make_attempt(repo, function, checks=[(5, True, sweep_doc(function, hits=hits),
+                                              c_text(function, marked=(other, FA0)))])  # fmt: skip
+    (p,) = flags.read_queue(queue_of(repo))
+    flags.write_queue(queue_of(repo), [dataclasses.replace(
+        p, functions=(F30, F50), rule=spec(5), alternatives=(),
+        evidence=(_evidence(RUN, F30, 1), _evidence(RUN, F50, 1)))])
+    return repo
+
+
+def test_adopt_leaves_a_named_function_as_assembly(tmp_path):
+    """The rule is the remaining functions' own, F50 is a sibling again, and its evidence stays,
+    so a re-run of propose does not merge it back; the re-gate asks nothing of it."""
+    repo = _leavable(tmp_path)
+    (p,) = flags.read_queue(queue_of(repo))
+    (q,) = flags.adopt(["F-0001"], repo=repo, leave_asm=(F50,))
+    assert flags.read_queue(queue_of(repo)) == [q]
+    assert (q.functions, q.status) == ((F30,), "proposed")
+    assert (q.rule, q.alternatives) == (spec(4), (spec(5),))
+    assert f"{F50} unattempted" in q.siblings and q.evidence == p.evidence
+    assert (repo / q.candidate).read_text(encoding="utf-8") == (
+        contextpack.in_address_order(LEFT, STARTS.get))
+    assert flags.propose([RUN], repo=repo).merged == ()
+    flags.regate(["F-0001"], repo=repo, check_fn=FakeCheck())
+    (q,) = flags.read_queue(queue_of(repo))
+    assert (q.status, q.functions, q.rule) == ("regated", (F30,), spec(4))
+    assert f"{F50} unattempted" in q.siblings
+
+
+def test_adopt_leaves_one_function_and_rewrites_another(tmp_path):
+    repo = _leavable(tmp_path, LEFT + REWRITTEN_KEEP, matched=(OTHER, KEEP))
+    _commit_src_unit(repo, COMMITTED_SIBLING)
+    (q,) = flags.adopt(["F-0001"], repo=repo, leave_asm=(F50,), rewrites=(KEEP,))
+    assert (q.functions, q.rewrites) == ((F30,), (KEEP,))
+
+
+@pytest.mark.parametrize(("candidate", "matched", "names", "message"), [
+    (LEFT, (OTHER,), (FA0,), f"{FA0} is not a function of its evidence"),
+    (LEFT, (OTHER, F50), (F50,), f"{F50} is matched"),
+    (c_text(F30, F50, tag="by hand"), (OTHER,), (F50,), rf"INCLUDE_ASM\({F50}\)"),
+    (c_text(F30, F50, marked=(F50,)), (OTHER,), (F50,), rf"INCLUDE_ASM\({F50}\)"),
+    (c_text(F30, tag=f"INCLUDE_ASM({F50});"), (OTHER,), (F50,), rf"INCLUDE_ASM\({F50}\)"),
+    (LEFT, (OTHER,), (F30, F50), f"{F30} {F50} leaves no function"),
+    (LEFT, (OTHER,), (F50, F50), "once"),
+], ids=["not-held", "matched", "defined", "marked-and-defined", "marked-in-a-comment",
+        "none-left", "twice"])  # fmt: skip
+def test_adopt_leave_asm_refusals(tmp_path, candidate, matched, names, message):
+    repo = _leavable(tmp_path, candidate, matched)
+    before = queue_of(repo).read_bytes()
+    with pytest.raises(flags.FlagsError, match=f"F-0001: .*{message}"):
+        flags.adopt(["F-0001"], repo=repo, leave_asm=names)
+    assert queue_of(repo).read_bytes() == before
+
+
+def test_adopt_leave_asm_refuses_an_owner_proposal_and_two_proposals(tmp_path):
+    """An owner proposal's functions are the owner's (ruling 2026-12-09), not its evidence's."""
+    repo = _leavable(tmp_path)
+    with pytest.raises(flags.FlagsError, match="one proposal"):
+        flags.adopt(["F-0001", "F-0002"], repo=repo, leave_asm=(F50,))
+    (p,) = flags.read_queue(queue_of(repo))
+    flags.write_queue(queue_of(repo), [dataclasses.replace(p, source="owner")])
+    with pytest.raises(flags.FlagsError, match=f"{F50} is not a function of its evidence"):
+        flags.adopt(["F-0001"], repo=repo, leave_asm=(F50,))
+
+
+def test_rebuild_and_a_new_hit_bring_a_left_function_back(tmp_path):
+    repo = _leavable(tmp_path)
+    flags.adopt(["F-0001"], repo=repo, leave_asm=(F50,))
+    later = "20261027-000000"
+    make_attempt(repo, F50, run=later, checks=[(5, True, sweep_doc(F50, hits={5}),
+                                                c_text(F50, tag="later"))])  # fmt: skip
+    assert flags.propose([later], repo=repo).merged == ("F-0001",)
+    (merged,) = flags.read_queue(queue_of(repo))
+    assert (merged.functions, merged.rule, merged.status) == ((F30, F50), spec(5), "proposed")
+    flags.adopt(["F-0001"], repo=_leavable(tmp_path / "again"), leave_asm=(F50,))
+    (rebuilt,) = flags.rebuild(["F-0001"], repo=tmp_path / "again" / "repo")
+    assert (rebuilt.functions, rebuilt.rule) == ((F30, F50), spec(5))
+
+
+def test_cli_adopt_leave_asm(tmp_path, capsys):
+    repo = _leavable(tmp_path)
+    assert cli_main(["flags", "adopt", "F-0001", "--leave-asm", F50, "--repo", str(repo)]) == 0
+    assert f"sibling {F50} unattempted" in capsys.readouterr().out
+    (q,) = flags.read_queue(queue_of(repo))
+    assert q.functions == (F30,)
+
+
+def test_approve_credits_no_model_for_a_function_left_as_assembly(tmp_path):
+    """The evidence of a left function stays in the queue, but its attempt's C is not in the
+    landed text, so the model that wrote it is no co-author."""
+    a = approve_repo(tmp_path, evidence=(_evidence(RUN, F30, 3), _evidence(RUN, F50, 1)),
+                     records=(_v2_attempt(F30, 3, requested=OPUS),
+                              _v2_attempt(F50, 1, requested=FABLE)))  # fmt: skip
+    hit = a.repo / _evidence(RUN, F50, 1).replace(".json", ".c")
+    hit.write_text(c_text(F50, marked=(F30,), tag="left"), encoding="utf-8", newline="\n")
+    assert a.approve(["F-0001"]).landed == ("F-0001",)
+    assert _trailers(a) == [OPUS_LINE]
+
+
 # ---- a named one-off (owner ruling 2026-12-09, F-0124): `flags adopt --waive-old-rule NAME
 # --ruling TEXT` accepts a listed rewrite without its old-rule proof; the regate skips that
 # proof for the waived names only, and approve says so in the commit, quoting the ruling. ----

@@ -3007,7 +3007,8 @@ def _flags_rebuild(args: argparse.Namespace) -> int:
 def _flags_adopt(args: argparse.Namespace) -> int:
     proposals = flags.adopt(args.ids, repo=args.repo, rewrites=tuple(args.rewrites or ()),
                             waive_old_rule=tuple(args.waive_old_rule or ()),
-                            ruling=args.ruling or "")  # fmt: skip
+                            ruling=args.ruling or "",
+                            leave_asm=tuple(args.leave_asm or ()))  # fmt: skip
     print("\n".join(p.line() for p in proposals))
     return 0
 
@@ -3129,6 +3130,12 @@ def _add_flags_command(sub: argparse._SubParsersAction) -> None:
     ad.add_argument("--ruling", metavar="TEXT",
                     help="with --waive-old-rule: the owner ruling that allows it, quoted in the "
                     "queue and the commit")  # fmt: skip
+    ad.add_argument(
+        "--leave-asm", nargs="+", metavar="NAME",
+        help="owner approval 2026-12-30: functions of the evidence that stay INCLUDE_ASM in the "
+        "candidate while the others land (one proposal only); the rule comes from the others' "
+        "hits, and each NAME is listed as a sibling",
+    )  # fmt: skip
     ad.set_defaults(flags_func=_flags_adopt)
     for verb in (pr, ls, rg, rb, ad, *_add_flags_owner_verbs(verbs)):
         verb.add_argument("--repo", type=Path, default=REPO_ROOT,

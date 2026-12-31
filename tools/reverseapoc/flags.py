@@ -945,16 +945,55 @@ def _checked_rewrites(repo: Path, ctx: _Context, p: Proposal, text: str,
     return tuple(names)
 
 
+def _landing_hits(ctx: _Context, p: Proposal, hits: Sequence[Hit],
+                  leave_asm: Sequence[str]) -> list[Hit]:  # fmt: skip
+    """Owner approval 2026-12-30 (F-0075): `hits` without those of the functions `leave_asm`
+    names, which stay INCLUDE_ASM. Each must be a function of `hits` that status.csv has not
+    matched, and one function must remain."""
+    if len(set(leave_asm)) != len(leave_asm):
+        raise FlagsError(f"{p.id}: name each function to leave once: {' '.join(leave_asm)}")
+    starts = {hit.function: hit.start for hit in hits}
+    for name in leave_asm:
+        if name not in starts:
+            raise FlagsError(f"{p.id}: {name} is not a function of its evidence; --leave-asm "
+                             "names only those")  # fmt: skip
+        if ctx.matched(p.exe, starts[name], name):
+            raise FlagsError(f"{p.id}: {name} is matched in status.csv; it cannot be left as "
+                             "assembly")  # fmt: skip
+    landing = [hit for hit in hits if hit.function not in leave_asm]
+    if leave_asm and not landing:
+        raise FlagsError(f"{p.id}: --leave-asm {' '.join(leave_asm)} leaves no function to land")
+    return landing
+
+
+def _refuse_unmarked(p: Proposal, text: str, leave_asm: Sequence[str]) -> None:
+    """Each function `leave_asm` names must be an INCLUDE_ASM stub of the candidate `text`: its
+    marker there in live code, and no definition of it."""
+    if not leave_asm:
+        return
+    marked = unitdefs.MARKER_ANY.findall(check._configure().code_text(text))
+    defined = contextpack.definitions(text, unitdefs.DEFINITION_ANY)
+    for name in leave_asm:
+        if name not in marked or name in defined:
+            raise FlagsError(f"{p.id}: the candidate {p.candidate} must hold "
+                             f"INCLUDE_ASM({name}); and no definition of it to leave it as "
+                             "assembly")  # fmt: skip
+
+
 def _adopted(repo: Path, ctx: _Context, p: Proposal, hits: Sequence[Hit],
              rewrites: Sequence[str] = (), waived: Sequence[str] = (),
-             ruling: str = "") -> tuple[Proposal, str]:  # fmt: skip
+             ruling: str = "", leave_asm: Sequence[str] = ()) -> tuple[Proposal, str]:  # fmt: skip
     """`p` with the hand-edited candidate pinned in address order (_ordered), and that text:
     functions and rules from its evidence (the rules every hit shares, in the first hit's
     order), keeps and siblings read again, re-gate reset, `rewrites` checked
     (_checked_rewrites; none clears it), the old-rule waiver set to `waived` and `ruling`
     (checked by _checked_waiver; none clears it). An owner proposal (owner ruling 2026-12-09)
     keeps its own rule, alternatives and functions: no hit was under its rule, and `hits` is
-    empty. Refused when no rule is shared or the candidate lacks a function's definition."""
+    empty. The functions `leave_asm` names stay INCLUDE_ASM (_landing_hits, _refuse_unmarked):
+    neither the functions nor the rules count their hits, and they are siblings; their evidence
+    stays, so propose does not merge it again, and approve credits only C the landed text holds.
+    Refused when no rule is shared or the candidate lacks a function's definition."""
+    hits = _landing_hits(ctx, p, hits, leave_asm)
     if p.source == OWNER:
         functions, common = p.functions, [r for r in (p.rule, *p.alternatives) if r]
     else:
@@ -971,6 +1010,7 @@ def _adopted(repo: Path, ctx: _Context, p: Proposal, hits: Sequence[Hit],
     if missing:
         raise FlagsError(f"{p.id}: the candidate {p.candidate} does not define "
                          f"{', '.join(missing)}")  # fmt: skip
+    _refuse_unmarked(p, text, leave_asm)
     text = _ordered(ctx, p.exe, text, f"{p.id}: the candidate {p.candidate}")
     return dataclasses.replace(
         p, rule=common[0], alternatives=tuple(common[1:]), functions=functions,
@@ -1001,14 +1041,16 @@ def _checked_waiver(rewrites: Sequence[str], waived: Sequence[str], ruling: str)
 
 def adopt(ids: Sequence[str], *, repo: Path, queue: Path | None = None,
           rewrites: Sequence[str] = (), waive_old_rule: Sequence[str] = (),
-          ruling: str = "") -> tuple[Proposal, ...]:  # fmt: skip
+          ruling: str = "", leave_asm: Sequence[str] = ()) -> tuple[Proposal, ...]:  # fmt: skip
     """Pin each named open sweep (or owner) proposal's candidate as it is now, after a hand
     merge (the "merge them by hand" failures; owner ruling 2026-12-04), in order. Every proposal is
     checked before anything is written; `flags regate` then measures that C. `rewrites` (owner
     ruling 2026-12-08, one proposal only) records the matched functions whose committed C the
     candidate deliberately replaces; without it the proposal records none. `waive_old_rule`
     and `ruling` (owner ruling 2026-12-09) name those of them whose old-rule proof the owner
-    waived as a named one-off, and the ruling that allows it."""
+    waived as a named one-off, and the ruling that allows it. `leave_asm` (owner approval
+    2026-12-30, one proposal only) names the functions of its evidence that stay INCLUDE_ASM
+    while the others land."""
     repo = Path(repo)
     queue = Path(queue) if queue is not None else repo / QUEUE
     proposals = read_queue(queue)
@@ -1018,6 +1060,8 @@ def adopt(ids: Sequence[str], *, repo: Path, queue: Path | None = None,
     ruling = _checked_waiver(rewrites, waive_old_rule, ruling)
     if rewrites and len(ids) != 1:
         raise FlagsError("--rewrites names the functions of one proposal; adopt one proposal")
+    if leave_asm and len(ids) != 1:
+        raise FlagsError("--leave-asm names the functions of one proposal; adopt one proposal")
     ctx = _Context(repo)
     adopted = []
     for pid in ids:
@@ -1030,7 +1074,8 @@ def adopt(ids: Sequence[str], *, repo: Path, queue: Path | None = None,
                              f"({', '.join(OPEN_STATUSES)}) sweep or owner proposal is "
                              "adopted")  # fmt: skip
         hits = [] if p.source == OWNER else [_evidence_hit(ctx, p, path) for path in p.evidence]
-        adopted.append((p, _adopted(repo, ctx, p, hits, rewrites, waive_old_rule, ruling)))
+        adopted.append((p, _adopted(repo, ctx, p, hits, rewrites, waive_old_rule, ruling,
+                                    leave_asm)))  # fmt: skip
     for p, (new, text) in adopted:
         path = repo / new.candidate
         if path.read_bytes().decode("utf-8") != text:
