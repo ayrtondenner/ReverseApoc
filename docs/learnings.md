@@ -11,6 +11,33 @@ Entry format:
 - Why it matters and what we will do differently.
 ```
 
+## 2026-12-31: a score under the unit's flags reads a flag-blocked solution as a poor attempt
+
+- **What happened.** held-v4 registered the best percent under the unit's own flags as its measure. By it
+  Opus 5.5 came closer than 5.6. Yet Opus 5.6 reached 100% under some rule on 48 of 120 rows and 5.5 on 23.
+- **Why.** The skill stops a session at a sweep hit, so a hit session ends early with its low own-flags
+  score. The measure and the stop rule pull against each other. It is not the whole reason: without the
+  rows with a hit Opus 5.5 still leads (docs/model-comparison.md, held-v4).
+- **What we do differently.** Register "exact under any flags" first and the percent second, and look at
+  what the stop rules do to a measure before freezing it.
+
+## 2026-12-30: packs had no callee signatures from the November splits on
+
+- **What happened.** `build/signatures/<exe>.json` carries a key over functions.csv. The 2026-11-19 splits
+  changed the table and nobody ran `reverseapoc signatures` again, so each pack printed "the signature
+  table is stale" in place of its callees' signatures. No pack of the five runs sampled from 2026-11-21 to
+  2026-12-26 held an entry; the note shows in 211 of the held-v2 base run's packs.
+- **Fix.** Rebuilt on 2026-12-30 with the listings and the struct shapes, before held-v4.
+- **What we do differently.** After any functions.csv change run `asm`, `signatures` and `structs` for both
+  EXEs. Nothing checks it yet (todo `stale-pack-inputs`).
+
+## 2026-12-30: one filler predicate too narrow kept 26 jump tables in the wrong row
+
+- **What happened.** Three models reported that tacp func_0004F340's row held func_0004F470's jump table.
+  It was one of 26 such rows, all from one rule: the end scan did not know the 6-byte `lea` padding.
+- **Lesson.** Scan for the pattern before ruling on one row. The obvious fix, the wider predicate
+  everywhere, would have moved 1,631 ends; behind a jump table only, it moves 26 and no matched row.
+
 ## 2026-12-25: many sessions starting together starved on cold checks, not on memory alone
 
 - **What happened.** `20261225-spend` ran 60 workers, then 40. At 40, 37 sessions gave up without one

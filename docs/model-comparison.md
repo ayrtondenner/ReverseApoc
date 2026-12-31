@@ -994,6 +994,57 @@ Two runs that landed as they went, one attempt a row, on lists cut from the 501 
   window each time and never went on to paid credits. The owner stopped it after 54 sessions.
 - **Copilot quota:** 3.2 credits a session. The owner's meter read 1,115.6 of 1,500 before the run.
 
+## Opus and Sonnet 5.5 against 5.6 on fresh rows (held-v4, 2026-12-30/31)
+
+Run `20261230-v4-models`, pre-registered in
+[held-v4-models-55-vs-56.md](benchmarks/held-v4-models-55-vs-56.md) at 1a794a57: 120 never-attempted
+rows of 256 to 1023 B, one 45-minute session a row and arm, effort medium, 6 workers an arm, held. All
+480 sessions finished in 12.6 hours with no limit wait and no tool fault.
+
+**Registered result** (`reverseapoc.pairedpct`, run once, unchanged): best objdiff percent, 5.6 minus 5.5.
+
+| Pair | Rows paired | Mean | Median | 5.6 higher / 5.5 higher / equal | p | Holm p | Reads |
+|---|---|---|---|---|---|---|---|
+| Opus | 117 | -2.93 | -1.15 | 37 / 66 / 14 | 0.00002 | 0.00004 | **Opus 5.5 closer** |
+| Sonnet | 118 | +0.12 | +0.16 | 61 / 48 / 9 | 0.36 | 0.36 | no difference shown |
+
+Left out for want of a score: tacp 0x00013AB0, ufo2p 0x0004A690 and ufo2p 0x00014FC0 (Opus), tacp
+0x00013AB0 and ufo2p 0x00014FC0 (Sonnet).
+
+**Registered secondary measures** (they decide nothing):
+
+| Arm | Exact | Sweep hits | Exact under the unit's or other flags | Checks | Minutes | Timed out | API-equivalent |
+|---|---|---|---|---|---|---|---|
+| Opus 5.5 | 6 | 17 | 23 | 7.7 | 32.1 | 30 | $1.48 |
+| Opus 5.6 | 9 | 39 | 48 | 5.9 | 27.0 | 3 | $1.26 |
+| Sonnet 5.5 | 3 | 4 | 7 | 7.8 | 32.4 | 15 | $0.78 |
+| Sonnet 5.6 | 8 | 27 | 35 | 6.9 | 30.0 | 17 | $0.59 |
+
+Checks, minutes and dollars are means a session. Exact matches, McNemar: Opus 4 only-5.6 against 1
+only-5.5, p = 0.38; Sonnet 5 against 0, p = 0.06. Neither is a difference shown.
+
+**The two measures point in opposite directions, and the design explains part of it.** The registered
+score is the percent under the unit's own flags. The skill tells a session to stop once a sweep reaches
+100% under other flags, so such a session ends early on a low score: Opus 5.6's 39 hit sessions ended
+after 4.0 checks and 19 minutes, at 76.1% under the unit's flags. The score reads a function that is
+solved but for its flag rule as a poor attempt. **Exploratory, not registered:**
+
+- Without the rows where either model had a hit, Opus 5.5 still leads (78 rows, mean -2.85, p = 0.010),
+  so the stop rule is not the whole reason. Sonnet 5.6 then leads by 0.95 points (92 rows, p = 0.026).
+- Counting a hit as 100, the Opus pair shows no difference (mean +1.6, p = 0.37) and Sonnet 5.6 leads by
+  4.9 points (p < 0.001).
+- Exact under any flags: Opus 5.6 48 against 23 (27 only-5.6, 2 only-5.5) and Sonnet 5.6 35 against 7 (28
+  and 0), both p < 0.001.
+
+These cuts were chosen after seeing the data. A next comparison should register "exact under any flags" as
+its primary measure.
+
+**What this run cannot say.** Claude Code 2.1.311 predates the 5.6 models (its changelog adds them in
+2.1.354) and logs them as `unrecognized_model`. It sent both Opus models the same output limit, thinking
+block and settings block in one test request each; that the block held `medium` for 5.6 was not seen. Rows are
+fresh and of 256 to 1023 B only, and effort was pinned to medium, which is below Sonnet 5.5's default.
+Packs had callee signatures again (see learnings, 2026-12-30), so scores do not compare with earlier runs.
+
 ## Adding the next comparison
 
 1. Freeze a pick list once (`reverseapoc drive --dry-run --stratify A,B,C --write-picks
