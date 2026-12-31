@@ -28,3 +28,4 @@ merge,0x00043C00,0x00043D65,2026-11-20,case of the jmp cs:[edx+0x43BE8] at 0x43D
 merge,0x00043D65,0x00043DC0,2026-11-20,case of the 0x43BE8 table; no prologue
 merge,0x00043DC0,0x00043E1B,2026-11-20,case of the 0x43BE8 table; no prologue
 merge,0x00043E1B,0x00043E76,2026-11-20,case of the 0x43BE8 table; loops into 0x43C00; only ret 0x43F56
+split,0x0006E100,0x0006E250,2026-12-31,ret 0x6E244 + filler + aligned push ebx/edx; no reference (inlined in 0x6DFE0; its C is exact only with it as a function of the unit: F-0185)
