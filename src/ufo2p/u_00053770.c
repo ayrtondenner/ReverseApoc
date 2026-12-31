@@ -55,10 +55,125 @@ INCLUDE_ASM(func_000581D0);
 INCLUDE_ASM(func_000582C0);
 INCLUDE_ASM(func_00058390);
 INCLUDE_ASM(func_00058400);
-INCLUDE_ASM(func_000586C0);
+
+struct unk_0276 {
+    /* 0x000 */ s16 unk_000;
+    /* 0x002 */ s16 unk_002;
+    /* 0x004 */ s16 unk_004;
+    /* 0x006 */ char unk_006[0x28];
+    /* 0x02E */ s16 unk_02E;
+    /* 0x030 */ s8 unk_030;
+    /* 0x031 */ u8 pad_031;
+    /* 0x032 */ s8 unk_032;
+    /* 0x033 */ u8 pad_033[0x9C];
+    /* 0x0CF */ u8 unk_0CF;
+    /* 0x0D0 */ s16 unk_0D0;
+    /* 0x0D2 */ u8 pad_0D2[0x2E];
+    /* 0x100 */ s16 unk_100;
+    /* 0x102 */ s16 unk_102;
+    /* 0x104 */ u8 pad_104[0x6];
+    /* 0x10A */ s16 unk_10A;
+    /* 0x10C */ u8 pad_10C[0x20];
+    /* 0x12C */ s16 unk_12C;
+    /* 0x12E */ s16 unk_12E;
+    /* 0x130 */ u8 pad_130[0x32];
+    /* 0x162 */ s16 unk_162;
+    /* 0x164 */ u8 pad_164[0x4];
+    /* 0x168 */ s16 unk_168;
+    /* 0x16A */ u8 unk_16A;
+    /* 0x16B */ u8 pad_16B[0x10B];
+};
+struct unk_007E {
+    /* 0x00 */ s16 unk_00;
+    /* 0x02 */ u8 pad_02[0x7C];
+};
+struct unk_02BE {
+    /* 0x000 */ s16 unk_000;
+    /* 0x002 */ u8 pad_002[0x2BC];
+};
+struct unk_02BE_015 {
+    /* 0x000 */ u8 unk_000;
+    /* 0x001 */ u8 pad_001[0x2BD];
+};
+extern struct unk_0276 D_00160FD8[];
+extern struct unk_007E D_00128618[];
+extern struct unk_02BE D_000D942E[];
+extern struct unk_02BE_015 D_000D9443[];
+extern struct unk_0276 *D_00182AD4[];
+extern s16 D_00183A40;
+extern s16 D_000D4E28;
+extern u8 D_000D5060;
+extern char *strcpy(char *dst, const char *src);
+extern char *strcat(char *dst, const char *src);
+#pragma intrinsic(strcpy, strcat)
+extern char *func_00063800(int a, int b);
+extern int func_0002B320(char *text, int a, int b, int c, int d);
+extern int func_00051250(struct unk_0276 *p);
+extern void func_00058930(s16 index);
+extern void func_00058EB0(struct unk_0276 *p);
+extern void func_00059530(struct unk_0276 *p);
+extern s16 func_0005EA00(struct unk_0276 *p);
+extern void func_0003C620(struct unk_0276 *p);
+extern void func_000596A0(s16 index);
+
+/* EAX is unused at ret, so void is a guess. */
+void func_000586C0(s16 index)
+{
+    char text[120];
+    struct unk_0276 *p;
+
+    p = &D_00160FD8[index];
+    if (p->unk_168 > p->unk_12E && p->unk_12E >= D_00128618[p->unk_004].unk_00) {
+        p->unk_16A = 1;
+        if (p->unk_12C == 0 && D_000D5060 == 0) {
+            p->unk_102 = p->unk_100;
+            if (p->unk_10A == -1 && D_000D9443[p->unk_02E].unk_000 != 0) {
+                if (p->unk_0CF != 0 || p->unk_0D0 != D_000D942E[p->unk_02E].unk_000) {
+                    strcpy(text, func_00063800(0x18, 0x22));
+                    strcat(text, p->unk_006);
+                    func_0002B320(text, p->unk_030, p->unk_032, -1, 6);
+                }
+                func_00051250(p);
+            }
+        }
+    }
+    if (p->unk_002 != -1) {
+        if (D_000D4E28 != 9 || p != D_00182AD4[D_00183A40]) {
+            func_00058930(index);
+        }
+        if (D_000D4E28 != 9 || p != D_00182AD4[D_00183A40]) {
+            if (p->unk_12E >= D_00128618[p->unk_004].unk_00 || p->unk_12C != 1) {
+                func_00058EB0(p);
+            }
+        }
+        if (p->unk_10A == -1) {
+            func_00059530(p);
+            if (p->unk_162 != 0 && p->unk_162 > p->unk_12E * 15 / 100
+                && p->unk_12E >= D_00128618[p->unk_004].unk_00) {
+                if (func_0005EA00(p) != 0) {
+                    func_0003C620(p);
+                }
+            }
+            p->unk_162 = 0;
+            if (D_000D4E28 != 9 || p != D_00182AD4[D_00183A40]) {
+                func_000596A0(index);
+            }
+        }
+    }
+}
+
 INCLUDE_ASM(func_00058930);
 INCLUDE_ASM(func_00058EB0);
 INCLUDE_ASM(func_00059530);
 INCLUDE_ASM(func_000596A0);
 INCLUDE_ASM(func_00059AA0);
 INCLUDE_ASM(func_00059B70);
+
+ /* size: 0x276 */
+
+ /* size: 0x7E */
+
+ /* size: 0x2BE */
+
+/* The same records, seen from their byte at 0x15 (D_000D9443). */
+ /* size: 0x2BE */
