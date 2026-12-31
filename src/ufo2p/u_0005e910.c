@@ -33,11 +33,16 @@ extern struct unk_0018_word D_001296B6[];
 struct unk_0276 {
     /* 0x000 */ u8 pad_000[0x02];
     /* 0x002 */ s16 f_02;
-    /* 0x004 */ u8 pad_004[0x2C];
+    /* 0x004 */ s16 f_04;
+    /* 0x006 */ u8 pad_006[0x2A];
     /* 0x030 */ s16 x;
     /* 0x032 */ s16 y;
     /* 0x034 */ s16 z;
-    /* 0x036 */ u8 pad_036[0x2E];
+    /* 0x036 */ u8 pad_036[0x24];
+    /* 0x05A */ s16 f_5A;
+    /* 0x05C */ u8 pad_05C[0x04];
+    /* 0x060 */ s16 f_60;
+    /* 0x062 */ u8 pad_062[0x02];
     /* 0x064 */ s16 f_64;
     /* 0x066 */ s16 f_66;
     /* 0x068 */ u8 pad_068[0x67];
@@ -49,12 +54,15 @@ struct unk_0276 {
     /* 0x10A */ s16 f_10A;
     /* 0x10C */ u8 pad_10C[0x20];
     /* 0x12C */ s16 f_12C;
-    /* 0x12E */ u8 pad_12E[0x5E];
+    /* 0x12E */ u8 pad_12E[0x2E];
+    /* 0x15C */ u16 f_15C;
+    /* 0x15E */ u8 pad_15E[0x2E];
     /* 0x18C */ u8 kind;
     /* 0x18D */ u8 slot[0x2D];
     /* 0x1BA */ s16 count[0x2D];
     /* 0x214 */ s16 value[0x2D];
-    /* 0x26E */ u8 pad_26E[0x08];
+    /* 0x26E */ u8 pad_26E[0x06];
+    /* 0x274 */ s16 f_274;
 }; /* size: 0x276 */
 extern struct unk_0276 D_00160FD8[];
 
@@ -305,5 +313,118 @@ struct unk_0008 *func_0005F3E0(void)
     return p;
 }
 INCLUDE_ASM(func_0005F410);
-INCLUDE_ASM(func_0005F460);
-INCLUDE_ASM(func_0005F5E0);
+
+struct unk_00E2 {
+    /* 0x00 */ u8 pad_00[0xA8];
+    /* 0xA8 */ s16 f_A8;
+    /* 0xAA */ u8 pad_AA[0x38];
+}; /* size: 0xE2 */
+extern struct unk_00E2 *D_0018276C;
+
+struct unk_007E {
+    /* 0x00 */ s16 f_00;
+    /* 0x02 */ u8 pad_02[0x7C];
+}; /* size: 0x7E */
+extern struct unk_007E D_0012862A[];
+
+extern s16 D_00170EC0[][34];
+extern s16 D_00183A68;
+
+s16 func_0004DB40(struct unk_0276 *p, s16 a);
+void func_00058040(int i);
+s16 func_0005CD00(s16 a);
+void func_0005F410(int i);
+void func_0005F750(struct unk_0276 *p);
+void func_00060930(int a);
+void func_00080630(int x, int y, int z);
+void func_00091AF0(int i, int a);
+
+void func_0005F460(struct unk_0276 *p)
+{
+    s16 i;
+    s16 n;
+
+    i = p - D_00160FD8;
+    if (p->f_12C != 0) {
+        switch (p->f_04) {
+        case 0x1B:
+            do {
+                n = func_0005CD00(D_00183A68 - 1);
+            } while (n == p->f_D0);
+            if (func_0004DB40(p, D_0018276C[n].f_A8) != 0) {
+                p->f_CF = 0;
+                p->f_D0 = n;
+                return;
+            }
+            if (p->f_02 != -1) {
+                func_00058040((s16)(p - D_00160FD8));
+            }
+            return;
+        }
+        switch (p->f_15C) {
+        case 0xFF:
+            func_00080630(p->x, p->y, p->z);
+            func_00058040(i);
+            return;
+        case 5:
+            func_0005F410(i);
+            break;
+        }
+        if (D_0012862A[i].f_00 != 0) {
+            D_00170EC0[p->f_12C][p->f_04]++;
+        }
+        func_00058040(i);
+        return;
+    }
+    /* The cast keeps the call: this unit's flags would inline func_0005EDB0. */
+    if (((s16 (*)(s16))func_0005EDB0)(p->f_10A) != -1) {
+        func_00091AF0(i, p->f_10A);
+        func_0005F750(p);
+    }
+    if (p->f_274 == p->f_10A) {
+        func_00060930(p->f_10A);
+    }
+}
+
+void func_0005F5E0(struct unk_0276 *p)
+{
+    s16 n;
+
+    n = p - D_00160FD8;
+    p->f_60 = -1;
+    p->f_5A = p->f_60;
+    if (p->f_12C != 0) {
+        switch (p->f_04) {
+        case 10:
+            return;
+        case 14:
+            func_00091AF0(n, p->f_10A);
+            func_00058040(n);
+            return;
+        }
+        if (p->f_04 != 11 && p->f_04 != 12 && p->f_04 != 13 && p->f_04 != 15) {
+            D_00170EC0[p->f_12C][p->f_04]++;
+        }
+        switch (p->f_15C) {
+        case 0xff:
+            func_00080630(p->x, p->y, p->z);
+            func_00058040(n);
+            return;
+        case 5:
+            func_0005F410(n);
+            break;
+        }
+        if (D_0012862A[n].f_00 != 0) {
+            D_00170EC0[p->f_12C][p->f_04]++;
+        }
+        func_00058040(n);
+    } else {
+        if ((*func_0005EDB0)(p->f_10A) != -1) {
+            func_00091AF0(n, p->f_10A);
+            func_0005F750(p);
+        }
+        if (p->f_274 == p->f_10A) {
+            func_00060930(p->f_10A);
+        }
+    }
+}
