@@ -205,3 +205,4 @@ src/ufo2p/u_00080630.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0201 approved ayrto
 src/ufo2p/u_00081360.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0202 approved ayrtondenner via Claude Code 2026-12-31
 src/ufo2p/u_00085350.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0203 approved ayrtondenner via Claude Code 2026-12-31
 src/ufo2p/u_0009cedc.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0204 approved ayrtondenner via Claude Code 2026-12-31
+src/ufo2p/u_000a61e0.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0205 approved ayrtondenner via Claude Code 2026-12-31
