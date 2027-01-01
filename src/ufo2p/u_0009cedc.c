@@ -31,7 +31,43 @@ INCLUDE_ASM(func_0009E890);
 INCLUDE_ASM(func_0009F630);
 INCLUDE_ASM(func_0009F820);
 INCLUDE_ASM(func_0009F880);
-INCLUDE_ASM(func_0009F8E0);
+struct unk_02BE {
+    /* 0x000 */ s16 index;
+    /* 0x002 */ u8 pad_002[0x13];
+    /* 0x015 */ s8 active;
+    /* 0x016 */ u8 pad_016[0x2A8];
+};
+extern struct unk_02BE D_000D942E[];
+extern s16 D_000D4CD6;
+extern s16 D_000D4CD8;
+extern s16 D_000D4CDA;
+extern s16 D_000D4CDC;
+extern s16 D_000D4D14;
+extern s32 D_0012ED84;
+void func_0001695B(void);
+void func_000181A6(s16 x, s16 y, s16 w, s16 h);
+void func_00027020(int text, int color, int x, int y, int font);
+void func_0006B8B0(s16 x, s16 y, s32 w, s32 h, s32 e);
+
+void func_0009F8E0(void)
+{
+    D_000D4CD6 = 0x16;
+    D_000D4CDA = 0xA6;
+    D_000D4CD8 = 0x33;
+    D_000D4CDC = 0x7B;
+    func_000181A6(0x16, 0x33, 0xA6, 0x7B);
+    func_0006B8B0(D_0012ED84 % 4 * 36 + 0x16, D_0012ED84 / 4 * 36 + 0x33, 0x24, 0x24, -4);
+    func_0001695B();
+    D_000D4CD6 = 0xF;
+    D_000D4CDA = 0xAD;
+    D_000D4CD8 = 0x7D;
+    D_000D4CDC = 0x8C;
+    func_000181A6(0xF, 0x7D, 0xAD, 0x8C);
+    D_000D4D14 = 0x5E;
+    func_00027020((int)D_000D942E[D_0012ED84].pad_002, 0, 0x5E, 0x7D, 0);
+    func_0001695B();
+}
+
 INCLUDE_ASM(func_0009FA20);
 INCLUDE_ASM(func_0009FB60);
 INCLUDE_ASM(func_0009FDF0);
@@ -41,6 +77,7 @@ void func_000A0160(void)
 {
     D_0012ED98 = 1;
 }
+
 INCLUDE_ASM(func_000A0170);
 INCLUDE_ASM(func_000A0880);
 INCLUDE_ASM(func_000A0A40);
@@ -50,12 +87,6 @@ struct unk_000C {
     /* 0x00 */ s32 pad_00[2];
     /* 0x08 */ s32 key;
 };
-struct unk_02BE {
-    /* 0x000 */ s16 index;
-    /* 0x002 */ u8 pad_002[0x13];
-    /* 0x015 */ s8 active;
-    /* 0x016 */ u8 pad_016[0x2A8];
-};
 struct unk_00E2 {
     /* 0x00 */ s16 pad_00;
     /* 0x02 */ s16 unk_02;
@@ -64,7 +95,6 @@ struct unk_00E2 {
     /* 0x08 */ s16 unk_08;
     /* 0x0A */ u8 pad_0A[0xD8];
 };
-extern struct unk_02BE D_000D942E[];
 extern s32 D_0012ED9C;
 extern struct unk_000C D_0012EDA0[];
 extern struct unk_00E2 *D_0018276C;
@@ -86,11 +116,6 @@ extern char D_000D311C[];
 extern char D_000D3120[];
 extern char D_001A9D50[];
 extern char D_0012E3E8[];
-extern s16 D_000D4CD6;
-extern s16 D_000D4CD8;
-extern s16 D_000D4CDA;
-extern s16 D_000D4CDC;
-extern s16 D_000D4D14;
 extern s16 D_00183ADA;
 extern int D_00182CB0;
 extern int D_00182DEC;
@@ -100,17 +125,14 @@ extern struct unk_000C *D_0017FB4C;
 extern s32 D_0012E730[][4];
 extern s32 D_0012E7B0[][4];
 extern s32 D_0012E830[][4];
-extern s32 D_0012ED84;
 extern s32 D_0012ED88;
 extern s32 D_0012ED90;
 int sprintf(char *s, const char *fmt, ...);
 void *memset(void *s, int c, u32 n);
 void func_00016864(void);
-void func_0001695B(void);
 void func_00016F03(void);
 void func_000178EE(int a, int b, int c, int d);
 void func_00018A00(char *name);
-void func_00027020(int text, int color, int x, int y, int font);
 void func_0002E430(void);
 void func_0002E470(int a);
 void func_0002E640(int x0, int y0, int x1, int y1, int a, int *b, int c,
@@ -289,7 +311,6 @@ void func_000A1990(void)
         func_00013710();
     }
 }
- /* size: 0x0C */
 
 /* Compares the key at +8 of both arguments: -1 if a < b, 0 if equal, else 1. */
 s32 func_000A1B30(struct unk_000C *a, struct unk_000C *b)
@@ -302,6 +323,7 @@ s32 func_000A1B30(struct unk_000C *a, struct unk_000C *b)
     }
     return 1;
 }
+
 INCLUDE_ASM(func_000A1B60);
 INCLUDE_ASM(func_000A28C0);
 INCLUDE_ASM(func_000A2B80);
