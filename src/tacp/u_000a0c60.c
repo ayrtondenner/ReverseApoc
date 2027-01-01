@@ -132,7 +132,35 @@ void func_000A0F50(void)
     }
 }
 
-INCLUDE_ASM(func_000A0FF0);
+int abs(int n);
+#pragma intrinsic(abs)
+extern signed char D_00334C4E[];
+extern signed char D_00333F2C[];
+
+void func_000A0FF0(void)
+{
+    signed char *a;
+    signed char *b;
+    int i;
+    signed char *c;
+
+    a = D_003345BD;
+    b = D_00334C4E;
+    i = 0;
+    c = D_00333F2C;
+    do {
+        *a += abs(*b - *c);
+        if (*a > 14) {
+            *a = 14;
+        } else if (*a != 0) {
+            *a = *a - 1;
+        }
+        b++;
+        c++;
+        i++;
+        a++;
+    } while (i < 0x691);
+}
 
 extern unsigned char D_002B2854[][18];
 extern unsigned char D_002B2855[][18];
