@@ -65,4 +65,43 @@ void func_0001DC90(int x1, int y1, int x2, int y2)
     }
 }
 
-INCLUDE_ASM(func_0001DD80);
+extern short D_000D4CD6;
+extern short D_000D4CD8;
+extern short D_000D4CDA;
+extern short D_000D4CDC;
+extern int D_00182DEC;
+extern int D_00184600[];
+
+void func_0001DB70(int y1, int x1, int y2, int x2);
+void func_00018431(int offset, int color);
+
+/* Draws the rectangle (x1, y1)..(x2, y2) from a source scaled through two lookup tables. */
+void func_0001DD80(int x1, int y1, int x2, int y2)
+{
+    int x;
+    int t;
+    int offset;
+    int source;
+
+    func_0001DB70(D_000D4CD8, y1, D_000D4CDC, y2);
+    func_0001DC90(D_000D4CD6, x1, D_000D4CDA, x2);
+    if (y2 < y1) {
+        t = y2;
+        y2 = y1;
+        y1 = t;
+    }
+    if (x2 < x1) {
+        t = x2;
+        x2 = x1;
+        x1 = t;
+    }
+    offset = y1 * 640;
+    while (y1 != y2) {
+        source = D_00184600[y1];
+        for (x = x1; x != x2; x++) {
+            func_00018431(x + offset, *(unsigned char *)(D_00182DEC + source + D_00183C00[x]));
+        }
+        offset += 640;
+        y1++;
+    }
+}
