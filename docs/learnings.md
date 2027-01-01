@@ -11,6 +11,49 @@ Entry format:
 - Why it matters and what we will do differently.
 ```
 
+## 2027-01-01: most refused landings were one struct described twice
+
+- **What happened.** `--land-held` refused 22 exact functions because their file and the unit declare a name
+  differently. All but two landed the same morning. The clashes were of four kinds: one struct with other
+  fields named, one object behind two struct tags, one object as a struct here and an array there, and a
+  pointer passed where the other file's prototype takes an int.
+- **What solved them.** Combining the two field lists by offset (the unit's names win), one tag for one object,
+  and a cast at the call. A script did most of it; the container check of each step decided.
+- **Order matters too.** Under `-ox`, and sometimes under `-oneatx`, wcc386 merges equal tails of functions in
+  one file. Four functions were exact alone and wrong beside a neighbour. Two became exact when placed after
+  it (tacp `func_000BE780`, ufo2p `func_000B5640`); two are open (tacp `func_0004D160`, `func_000A1150`).
+- **Re-gates can run side by side.** `flags regate` takes no build lock and builds in its own
+  `build/flags/<id>/`. With one copy of the queue file per worker, six at a time did 80 proposals in 44
+  minutes; one took 1.5 to 11.
+
+## 2026-12-31: 36 held workers run steadily on this PC; 45 was not measured
+
+- **What happened.** First checks, measured from `checks/0001.c` to `checks/0001.json`, in the rush when
+  every worker starts at once: median 6.0 minutes at 24 workers (run `20261230-v4-models`); 5.5 at 36, and
+  4.6 at a second start (run `20261231-spend`). At 45 the first 15 checks had a median of 8.7 minutes, but
+  the guardrail stop below cut 22 of the 45 before they finished, and agents were running tests on the same
+  PC. No check at 45 is known to have reached the wrapper's 580 s: the one failed check ended with the stop.
+- **Afterwards** 36 workers kept a median first check of 4.2 to 5.2 minutes from 23:20 to 06:50 and finished
+  66 to 81 sessions an hour. Free memory fell to 2.4 GB at 45 and to 3.9 GB at 36 (32 GB in all).
+- **What we do differently.** Plan on 36 held workers with the browser and chat programs closed. Whether more
+  would help is open; our guess is that the 12 CPU threads limit the checks.
+
+## 2026-12-31: the orchestrator's own reminder stopped the drive
+
+- **What happened.** Run `20261231-spend` stopped on guardrail 14 minutes after its first session: the
+  Claude Code session that had launched it set four reminders, and Claude Code keeps those behind
+  `.claude/scheduled_tasks.lock` in the project folder. Git ignores the file; the drive's audit does not.
+- **What we do differently.** No scheduled prompts in a session while a drive runs. Use a background `sleep`,
+  or a watcher script outside the checkout.
+
+## 2026-12-31: a session's log carries two limit bars, and one was read as the other
+
+- **What happened.** A Claude transcript's `rate_limit_info.unifiedWindows` holds `seven_day` (all models)
+  and, in a Fable session, `seven_day_overage_included` (Fable's own bar). A script took the larger of the
+  two and reported the week at 98% when it stood at about 91%.
+- **Why it is useful all the same.** Both bars can be read during a drive from the newest transcripts, without
+  asking the owner. At the limit the message says which one: `limit_kind` "model", `limit_model` "Fable".
+
 ## 2026-12-31: a score under the unit's flags reads a flag-blocked solution as a poor attempt
 
 - **What happened.** held-v4 registered the best percent under the unit's own flags as its measure. By it

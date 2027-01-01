@@ -196,3 +196,31 @@ clone's build/flags/.
   func_0009E0C0 and func_0009FB60 of F-0204 (exact under `-5r -oneatx`, 9 and 6 bytes of filler off
   under `-4r`, where the unit's func_000A1990 landed), and ufo2p func_0005CCF0 (exact only with the
   unmatched func_0005CD00 compiled after it).
+
+## Status (2027-01-01): after run 20261231-spend, what stays blocked and why
+
+81 new or reopened proposals were re-gated; the landed ones are in config/cflags-proposals.toml. Thirteen blocked
+proposals were checked as whole units under nine rules (10.5, 10.6 and 11.0; `-oneatx`, `-ox`, `-ot`, none; `-5r`):
+no rule keeps every function of any of them.
+
+- **A matched function's own code changes under the rule** (needs that function rewritten so it is exact under
+  both, `flags adopt --rewrites`, or a unit split): F-0026 (ufo2p 00050D30, 00050F50), F-0098 (tacp 0001F1F0),
+  F-0121, F-0127, F-0131 (00087090), F-0146 (00023C40), F-0149 (00041530, 000415F0), F-0193 (000BAC50), F-0216
+  (00017400), F-0226 (000443F0), F-0234 (00056D70), F-0248 (0008E3A0), F-0253 (0009C960, two registers
+  swapped, 4 bytes), F-0272 (00034FE0), F-0277 (0004A1E0: its jump table and filler are 48 bytes against 44).
+- **Two exact functions with no rule to land under** (run 20261231-spend, no proposal): tacp `func_0004D160` in
+  u_0004c350 merges its tail with 0004D090 under `-ox`; under `-oneatx` both are exact and the matched
+  0004C530 is off by a register swap of 4 bytes. tacp `func_000A1150` in u_000a0c60 merges its tail with
+  the matched 000A10A0 under both rules.
+- **A function of the original that has no row:** F-0284 is exact once functions.csv has
+  `0x00060470,0x000604B0,func_00060470,game,u_000602e0,call`; F-0026's 00050EA0 also defines 00050ED0 and
+  00050EF0. Row changes are the owner's.
+- **The C89 lint cannot parse Watcom's `:>`** (base operator): F-0258 and F-0305 are exact and fail only there.
+- **Open, not looked at again:** F-0021 (needs a matched function between 00012310 and debug_log_printf),
+  F-0166, F-0188, F-0260, F-0262, F-0283.
+- **Exact only out of address order**, which `flags adopt` and the re-gate undo (owner ruling 2026-12-08): F-0158
+  (tacp 000A3510 last in its unit), F-0265 (tacp 000B3380 after 000B3D20, with it 871 bytes), F-0173 (ufo2p
+  000970F0, 00096A20, 00096B80). `flags adopt` has no way to keep a placement.
+- **Left out of F-0308** (F-0005 refiled, landed 2390fed6): ufo2p 00061F30 and 00061F50, exact under the rule, but
+  with 00061F50 as C the matched 00061FC0 compiles its tail branch differently.
+- F-0309 (F-0047 refiled) landed as 1e653bf7.

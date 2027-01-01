@@ -1060,6 +1060,58 @@ the re-gate, five of them after a hand merge, plus F-0213 as an owner proposal. 
 func_0006DFE0 (288 bytes), with the missed func_0006E250 (47 bytes) written by hand. In all, 49 of the 120
 rows are matched.
 
+## Opus 5.6 and Fable 5.2 spend out the week (2026-12-31 to 2027-01-01)
+
+Not a comparison: nothing was registered, and most rows were chosen because earlier sessions, mostly of other
+models, had come close. Read every count here as exploratory. The owner asked to spend what was left of the
+Claude week (29%, Fable 17%) before the reset of 2027-01-01 16:00.
+
+| Run | Rows | Arms and workers | Sessions | Ended |
+|---|---|---|---|---|
+| `20261231-spend` | 573: 152 never-tried rows of 256 to 1023 B and 421 partial rows at 50% and up, rows already solved left out; five did not fit the pack cap | Opus 5.6 and Fable 5.2 over the same list, held, 45 minutes, effort medium; 45 workers, then 36 | 837 | Opus finished the list; Fable reached its weekly limit after 269 sessions |
+| `20270101-spend2` | the 50 smallest never-tried rows of 1 KB and up | Opus 5.6, 30 workers | 25 | 25 more rows were over the pack cap |
+
+The first run was cut twice before it settled: a guardrail stop 14 minutes in
+([learnings.md](learnings.md), 2026-12-31) and a power cut at about 22:00 with 36 sessions in flight. A
+second power cut fell in the preflight. Each time it resumed under the same run id.
+
+Figures of `20261231-spend` (T). "Hit only" is 100% under a rule other than the unit's, and not exact.
+
+| Arm | Size | Sessions | Exact | Hit only |
+|---|---|---|---|---|
+| Opus 5.6 | under 256 B | 104 | 13 | 36 |
+| | 256 to 511 B | 189 | 26 | 54 |
+| | 512 to 1023 B | 206 | 21 | 21 |
+| | 1 KB and up | 69 | 5 | 6 |
+| | all | 568 | 65 | 117 |
+| Fable 5.2 | under 256 B | 79 | 6 | 22 |
+| | 256 to 511 B | 99 | 10 | 16 |
+| | 512 to 1023 B | 71 | 4 | 4 |
+| | 1 KB and up | 20 | 0 | 2 |
+| | all | 269 | 20 | 44 |
+
+- **First matches at 1 KB and up.** No function of that size had been exact under its unit's rule, or had
+  landed, before; one had been solved under other flags (ufo2p `func_000738F0`, 2026-11-01). Opus held 5 exact
+  there in the first run and 2 of 25 in the second.
+- **The two arms do not compare as totals.** Fable got only the front of the list, all near-miss rows; Opus
+  also had the 152 never-tried rows, where it held 29 exact and 30 hits.
+- **On the 269 rows both tried** each arm solved (exact or hit) 50 in common, Opus 28 alone and Fable 14
+  alone (exact McNemar p = 0.04, not registered, not adjusted). Another cut points the other way: counting
+  exact results only, Fable had 8 to itself and Opus 5, with 12 in common. As before, a hit exists only
+  where a session swept.
+- **Cost:** Opus $1.40 and 26.4 minutes a session, $4.38 a solved row; Fable $2.83 and 32.8 minutes, $11.91.
+  91 of Fable's sessions ran into the 45 minutes, against 12 of Opus's.
+
+**What landed.** The two runs hold 75 distinct exact functions. 52 landed by `--land-held` and 21 by hand
+(20 where the file and the attempt declared one name differently, one that had to follow its neighbour).
+Two are open: tacp `func_0004D160` and `func_000A1150`, exact alone but not beside a function with the same
+tail. The owner approved 81 flag proposals over the runs' sweep hits and older ones in the same units, 14 of
+them repaired by hand first: 103 functions, 41,183 bytes. Afterwards UFO2P stood at 373 and TACP at 371
+landed functions and the combined strict figure at 10.780% (5.128% on 2026-12-31). Fourteen matched functions
+are 1 KB or larger, seven from exact checks and seven through flag rules, the largest ufo2p `func_0009B840` at
+1,949 bytes. What stays blocked, and why, is in todo
+`flags-blocked-proposals-1203`.
+
 ## Adding the next comparison
 
 1. Freeze a pick list once (`reverseapoc drive --dry-run --stratify A,B,C --write-picks

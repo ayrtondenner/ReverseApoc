@@ -436,3 +436,11 @@ On the open items of the 2026-12-09 draft:
 For the other items this amendment follows the draft where it states a recommendation (item 1's
 switch over moving structs.json; item 6 not blocking). Items 4 (analysed-list script), 5
 (structs.json hashes) and 10 (weekly reset) remain open.
+
+## Note 2027-01-01: the larger rows are used up
+
+held-v3 was never frozen. On 2026-12-31 the owner ruled that the 153 never-attempted tier-queue rows of 256 to
+1023 B could be spent on run 20261231-spend, at the expense of this set's L rows. All but tacp 0x00022670
+(over the pack cap) got an Opus 5.6 session there, and the 50 smallest never-attempted rows of 1 KB and up
+went to run 20270101-spend2 (25 got a session, 25 were over the pack cap). So no row of 256 to 1023 B is left for L. A freeze would have only the S
+rows, or needs another population for L, such as rows of 1 KB and up or rows with one earlier attempt.
