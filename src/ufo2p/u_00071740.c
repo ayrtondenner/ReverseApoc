@@ -7,7 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_00071740);
 extern char D_00160FDA[];
 extern char D_00161104[];
 extern char D_0016114C[];
@@ -227,4 +226,54 @@ void func_00072D80(void)
         D_0016EF42[i * 4] = 0;
         i++;
     } while (i < 20);
+}
+
+extern char D_000D26CC[];
+extern s32 D_000D4CBC;
+s16 func_000731D0(void);
+char *func_00063800(s32 a, s32 b);
+void func_00088CD0(char *a, char *b, char *c, s32 d, s32 e);
+int func_00070B70(int index);
+void func_000ACB00(s32 a, s32 b, s32 c, s32 d);
+
+/* The bytes do not show a result: EAX holds whatever the last callee left. */
+void func_00071740(void)
+{
+    if (func_000731D0() == 0) {
+        func_00088CD0(func_00063800(0x13, 0xA), func_00063800(0x14, 0xA),
+                      func_00063800(0x26, 1), 0x140, 0xF0);
+        func_00071CB0();
+        func_000724B0();
+        func_000B8770();
+        func_000B8BE0(D_000D4D7C);
+        func_000B87F0(0x34, 0x75, 0x212, 0x1CD);
+        func_00072AA0();
+        func_000B9340(D_001A44CC);
+        func_00016864();
+        return;
+    }
+    if (func_00070B70(D_000D4D7C) != 0 && D_000D5060 == 0) {
+        func_00088CD0(func_00063800(0x25, 0x174), D_000D26CC,
+                      func_00063800(0x26, 1), 0x140, 0xF0);
+        *(s16 *)(D_001A44D8 + 0xBC) = 0;
+        func_00071CB0();
+        func_000724B0();
+        func_000B8770();
+        func_000B8BE0(D_000D4D7C);
+        func_000B87F0(0x34, 0x75, 0x212, 0x1CD);
+        func_00072AA0();
+        func_000B9340(D_001A44CC);
+        func_00016864();
+        return;
+    }
+    if (*(D_0018276C + D_000D4D7C * 0xE2 + 0xC8) != 0) {
+        if (D_000D5060 != 0) {
+            func_000ACB00(D_000D4D7C, 0, -1, -1);
+        } else {
+            func_000ACB00(D_000D4D7C, 3, -1, -1);
+        }
+        if (D_000D4CBC != 0) {
+            D_001A44D4 = 1;
+        }
+    }
 }
