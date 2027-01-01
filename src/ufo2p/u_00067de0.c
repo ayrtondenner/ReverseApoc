@@ -148,12 +148,77 @@ void func_00069F80(unsigned short x, unsigned short y)
 }
 
 INCLUDE_ASM(func_0006A090);
-INCLUDE_ASM(func_0006A230);
 INCLUDE_ASM(func_0006A410);
 INCLUDE_ASM(func_0006A580);
 INCLUDE_ASM(func_0006AB60);
 INCLUDE_ASM(func_0006ABE0);
 INCLUDE_ASM(func_0006AEB0);
 INCLUDE_ASM(func_0006B270);
+
+/* One 0x10-byte record of D_0016EF38: a screen rectangle with an optional draw callback. */
+struct unk_0010_rect {
+    /* 0x00 */ u16 x0;
+    /* 0x02 */ u16 y0;
+    /* 0x04 */ u16 x1;
+    /* 0x06 */ u16 y1;
+    /* 0x08 */ s16 colour;
+    /* 0x0A */ u8 draw[4]; /* a void (*)(void), unaligned */
+    /* 0x0E */ u8 active;
+    /* 0x0F */ u8 fill;
+}; /* size: 0x10 */
+
+extern struct unk_0010_rect D_0016EF38[];
+extern u16 D_000D4CD8;
+extern u16 D_000D4CDC;
+
+void func_00018005(int, int, int, int, int);
+void func_000181A6(int, int, int, int);
+
+/* Result is not read: EAX holds a stored bound at ret, so void. */
+void func_0006A230(void)
+{
+    struct unk_0010_rect *p;
+    u16 i;
+    u16 left;
+    u16 top;
+    u16 right;
+    u16 bottom;
+
+    p = D_0016EF38;
+    for (i = 0; i < 20; i++) {
+        if (p->active) {
+            if (p->fill) {
+                if (p->colour != -1) {
+                    func_00018005(p->x0, p->y0, p->x1, p->y1, (u8)p->colour);
+                } else {
+                    func_000181A6(p->x0, p->y0, p->x1, p->y1);
+                }
+            }
+            if (*(void (**)(void))p->draw) {
+                left = D_000D4CD6;
+                top = D_000D4CD8;
+                right = D_000D4CDA;
+                bottom = D_000D4CDC;
+                D_000D4CD6 = (p->x0 > 0 ? p->x0 : 0) < 640 ? (p->x0 > 0 ? p->x0 : 0) : 640;
+                D_000D4CD8 = (p->y0 > 0 ? p->y0 : 0) < 480 ? (p->y0 > 0 ? p->y0 : 0) : 480;
+                D_000D4CDA = (p->x1 > 0 ? p->x1 : 0) < 640 ? (p->x1 > 0 ? p->x1 : 0) : 640;
+                D_000D4CDC = (p->y1 > 0 ? p->y1 : 0) < 480 ? (p->y1 > 0 ? p->y1 : 0) : 480;
+                (*(void (**)(void))p->draw)();
+                D_000D4CD6 = left;
+                D_000D4CD8 = top;
+                D_000D4CDA = right;
+                D_000D4CDC = bottom;
+            }
+            if (p->active) {
+                p->active = 3;
+            }
+        }
+        p++;
+    }
+    D_000D4CD6 = 0;
+    D_000D4CD8 = 0;
+    D_000D4CDA = 640;
+    D_000D4CDC = 480;
+}
 
 /* Callee of func_00068C70, still INCLUDE_ASM: two register arguments (eax, edx), result not read. */
