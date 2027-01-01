@@ -8,7 +8,117 @@
 #include "common.h"
 
 INCLUDE_ASM(func_000B4A60);
-INCLUDE_ASM(func_000B4D10);
+struct unk_0008 {
+    /* 0x00 */ s16 x;
+    /* 0x02 */ s16 y;
+    /* 0x04 */ s16 z;
+    /* 0x06 */ s16 state;
+};
+struct unk_049C {
+    /* 0x000 */ s16 kind;
+    /* 0x002 */ u8 pad_002[0xA8];
+    /* 0x0AA */ s16 x;
+    /* 0x0AC */ s16 y;
+    /* 0x0AE */ s16 z;
+    /* 0x0B0 */ u8 pad_0B0[0x10];
+    /* 0x0C0 */ s16 size_x;
+    /* 0x0C2 */ s16 size_y;
+    /* 0x0C4 */ s16 size_z;
+    /* 0x0C6 */ u8 pad_0C6[0x12];
+    /* 0x0D8 */ s16 next_x;
+    /* 0x0DA */ s16 next_y;
+    /* 0x0DC */ s16 next_z;
+    /* 0x0DE */ s16 pad_0DE;
+    /* 0x0E0 */ s16 min_x;
+    /* 0x0E2 */ s16 min_y;
+    /* 0x0E4 */ s16 min_z;
+    /* 0x0E6 */ s16 max_x;
+    /* 0x0E8 */ s16 max_y;
+    /* 0x0EA */ s16 max_z;
+    /* 0x0EC */ s16 pad_0EC;
+    /* 0x0EE */ u16 direction;
+    /* 0x0F0 */ u8 pad_0F0[0x22];
+    /* 0x112 */ struct unk_0008 path[24];
+    /* 0x1D2 */ u8 path_index;
+    /* 0x1D3 */ u8 pad_1D3[0x49];
+    /* 0x21C */ s16 mode;
+    /* 0x21E */ u8 pad_21E[0x9E];
+    /* 0x2BC */ u8 active;
+    /* 0x2BD */ u8 pad_2BD[0x1DF];
+};
+int func_000B4F90(s16 a, s16 b, s16 c);
+
+void func_000B4D10(struct unk_049C *p)
+{
+    s16 z;
+    s16 y;
+    s16 x;
+
+    x = p->next_x;
+    y = p->next_y;
+    z = p->next_z;
+    if (p->active == 1 && func_000B4F90(x, y, z)) {
+        if (p->path[p->path_index].state != -1) {
+            x = p->path[p->path_index].x;
+            y = p->path[p->path_index].y;
+            z = p->path[p->path_index].z;
+        }
+    }
+    if (x < p->x) {
+        p->min_x = x;
+        p->max_x = p->x + p->size_x;
+    } else {
+        p->min_x = p->x;
+        p->max_x = x + p->size_x;
+    }
+    if (y < p->y) {
+        p->min_y = y;
+        p->max_y = p->y + p->size_y;
+    } else {
+        p->min_y = p->y;
+        p->max_y = y + p->size_y;
+    }
+    if (z < p->z) {
+        p->min_z = z;
+        p->max_z = p->z + p->size_z;
+    } else {
+        p->min_z = p->z;
+        p->max_z = z + p->size_z;
+    }
+    if (p->mode == 2 || p->kind == 5
+        || (p->kind == 3 && (p->size_x != 1 || p->size_x != p->size_y))) {
+        switch (p->direction) {
+        case 0:
+            break;
+        case 1:
+            p->min_x--;
+            p->max_x--;
+            break;
+        case 2:
+            p->min_x--;
+            p->max_x--;
+            break;
+        case 3:
+            p->min_x--;
+            p->max_x--;
+            p->min_y--;
+            p->max_y--;
+            break;
+        case 4:
+            p->min_y--;
+            p->max_y--;
+            break;
+        case 5:
+            p->min_y--;
+            p->max_y--;
+            break;
+        case 6:
+            break;
+        case 7:
+            break;
+        }
+    }
+}
 INCLUDE_ASM(func_000B5010);
 INCLUDE_ASM(func_000B5160);
 
