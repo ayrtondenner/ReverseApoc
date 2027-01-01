@@ -7,8 +7,100 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_000A0C60);
 INCLUDE_ASM(func_000A0E60);
+
+/* A record of tacrec_table; only the fields func_000A0C60 reads are known (partial). */
+struct unk_049C {
+    /* 0x000 */ s16 id;
+    /* 0x002 */ u8 pad_002[0xA8];
+    /* 0x0AA */ s16 x;
+    /* 0x0AC */ s16 y;
+    /* 0x0AE */ u8 pad_0AE[0x12];
+    /* 0x0C0 */ s16 w;
+    /* 0x0C2 */ s16 h;
+    /* 0x0C4 */ u8 pad_0C4[0x3D8];
+}; /* size: 0x49C */
+
+extern struct unk_049C tacrec_table[];
+extern struct unk_049C D_0011AEC4[];
+extern int D_00333F20;
+extern int D_00333F24;
+extern int D_00333F28;
+extern int D_000E4C10;
+extern int D_000E4C14;
+extern u8 D_000F470A[][86];
+extern u8 D_000F9D0A[][86];
+extern u8 D_000FF30A[][86];
+extern u8 D_0010490A[][86];
+extern void *memset(void *dst, int c, unsigned int n);
+extern u8 *func_0001EB80(short x, short y, short z);
+
+/* Fills the 41 x 41 byte map around (D_00333F20, D_00333F24): 10 per record cell, then the
+ * four table bytes of each map cell of the layer D_00333F28. */
+void func_000A0C60(u8 *p)
+{
+    int left;
+    int top;
+    int right;
+    int bottom;
+    int layer;
+    int x;
+    int y;
+    int extra;
+    int skip;
+    struct unk_049C *rec;
+    u8 *src;
+
+    memset(p, 0, 0x691);
+    left = D_00333F20 - 20;
+    top = D_00333F24 - 20;
+    right = D_00333F20 + 21;
+    bottom = D_00333F24 + 21;
+    for (rec = D_0011AEC4; rec >= tacrec_table; rec--) {
+        if (rec->id != -1 && rec->x >= left && rec->x + rec->w < right
+            && rec->y >= top && rec->y + rec->h < bottom) {
+            for (x = 0; x < rec->w; x++) {
+                for (y = 0; y < rec->h; y++) {
+                    *((rec->y - top + y) * 41 + (rec->x - left + x + p)) += 10;
+                }
+            }
+        }
+    }
+    if (top < 0) {
+        p += -top * 41;
+        top = 0;
+    }
+    if (bottom > D_000E4C14) {
+        bottom = D_000E4C14;
+    }
+    if (left < 0) {
+        skip = -left;
+        left = 0;
+    } else {
+        skip = 0;
+    }
+    if (right > D_000E4C10) {
+        extra = right;
+        extra -= D_000E4C10;
+        right = D_000E4C10;
+    } else {
+        extra = 0;
+    }
+    layer = D_00333F28;
+    for (y = top; y < bottom; y++) {
+        src = func_0001EB80(left, y, layer);
+        p += skip;
+        for (x = left; x < right; x++) {
+            *p += D_000F470A[src[0]][0];
+            *p += D_0010490A[src[3]][0];
+            *p += D_000F9D0A[src[1]][0];
+            *p += D_000FF30A[src[2]][0];
+            src += 4;
+            p++;
+        }
+        p += extra;
+    }
+}
 
 extern u8 *D_000E6080;
 extern signed char D_003345BD[];
