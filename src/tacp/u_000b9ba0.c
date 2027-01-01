@@ -45,8 +45,64 @@ void func_000BA320(void)
 
 INCLUDE_ASM(func_000BA340);
 INCLUDE_ASM(func_000BA640);
-INCLUDE_ASM(func_000BA6A0);
 INCLUDE_ASM(func_000BA7F0);
+
+void func_000A6100(void);
+void func_000A61D0(void);
+void func_000A6250(void);
+void func_000A62C0(void);
+void func_000A6300(void);
+void func_000A6340(void);
+void func_000A6380(void);
+void func_000A63C0(void);
+void func_000A6400(void);
+void func_000A6440(void);
+void func_000A6480(void);
+void func_000A64C0(void);
+void func_000A6500(void);
+void func_000A6580(void);
+void func_000A6E20(void);
+void func_000A6640(void);
+void func_000A6670(void);
+void func_000A66A0(void);
+void func_000A66D0(void);
+void func_000A6740(void);
+void func_000A67B0(void);
+void func_000A6820(void);
+void func_000A6850(void);
+void func_000A6880(void);
+void func_000A68B0(void);
+void func_000A68E0(void);
+void func_000B9F70(void);
+void func_000BA060(void);
+void func_000BA150(void);
+void func_000BA240(void);
+
+struct unk_0004 {
+    /* 0x00 */ void (*handler)(void);
+}; /* size: 0x04, only the first field is read here */
+
+/* Nonzero when the object's handler is none of the listed ones. */
+int func_000BA6A0(struct unk_0004 *p)
+{
+    void (*fn)(void);
+    int r;
+
+    if (!p) return 0;
+    fn = p->handler;
+    r = fn != func_000A6100 && fn != func_000A61D0 && fn != func_000A6250
+        && fn != func_000A62C0 && fn != func_000A6300 && fn != func_000A6340
+        && fn != func_000A6380 && fn != func_000A63C0 && fn != func_000A6400
+        && fn != func_000A6440 && fn != func_000A6480 && fn != func_000A64C0
+        && fn != func_000A6500 && fn != func_000A6580 && fn != func_000A6E20
+        && fn != func_000A6640 && fn != func_000A6670 && fn != func_000A66A0
+        && fn != func_000A66D0 && fn != func_000A6740 && fn != func_000A67B0
+        && fn != func_000A6820 && fn != func_000A6850 && fn != func_000A6880
+        && fn != func_000A68B0 && fn != func_000A68E0 && fn != func_000B9F60
+        && fn != func_000B9F70 && fn != func_000BA060 && fn != func_000BA150
+        && fn != func_000BA240;
+    return r != 0;
+}
 
 struct unk_049C {
     u8 pad_000[0xaa];
