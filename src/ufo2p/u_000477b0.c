@@ -9,7 +9,117 @@
 
 INCLUDE_ASM(func_000477B0);
 INCLUDE_ASM(func_000477F0);
-INCLUDE_ASM(func_000480B0);
+struct cell_487a0 {
+    char *src;
+    u32 val;
+};
+extern struct cell_487a0 *D_00182CAC;
+extern int D_000E0CCC;
+extern u8 D_000D4D40;
+extern int D_000D5054;
+extern int D_000E12F0;
+extern s16 D_00183A22[];
+int func_00041F30(void);
+void func_00048250(s16 rows);
+void func_000483A0(s16 rows);
+void func_000484F0(s16 rows);
+void func_00048640(int rows);
+void func_00049FC0(void);
+void func_00047FB0(void);
+void func_00049A80(void);
+void func_0001695B(void);
+void func_00048860(void);
+void func_000496F0(void);
+void func_000488E0(void);
+void func_000498C0(void);
+void func_00049070(void);
+void func_00049400(void);
+void func_00048D30(void);
+void func_00047D70(void);
+void func_00049E30(int);
+void func_00046800(void);
+void func_000B5E30(void);
+void func_000B5FD0(void);
+extern u16 (*D_00182DFC)[100];
+
+void func_000480B0(u8 layers)
+{
+    u16 n;
+
+    n = func_00041F30();
+    while (n != 0) {
+        switch (n) {
+        case 9:
+            func_00048250(layers);
+            break;
+        case 3:
+            func_000484F0(layers);
+            break;
+        case 1:
+            func_00048250(layers);
+            func_000484F0(layers);
+            break;
+        case 6:
+            func_000483A0(layers);
+            break;
+        case 2:
+            func_000483A0(layers);
+            func_000484F0(layers);
+            break;
+        case 12:
+            func_00048640(layers);
+            break;
+        case 8:
+            func_00048640(layers);
+            func_00048250(layers);
+            break;
+        case 4:
+            func_000483A0(layers);
+            func_00048640(layers);
+            break;
+        }
+        if (D_000E0CCC != 0) {
+            func_00049FC0();
+        }
+        if (D_000D4D40 != 0) {
+            func_00047FB0();
+            func_00049A80();
+            func_0001695B();
+            D_00182CAC--;
+            while (D_00182CAC->src != 0) {
+                *(u32 *)D_00182CAC->src = D_00182CAC->val;
+                D_00182CAC--;
+            }
+            D_00182CAC++;
+            func_00046800();
+        } else {
+            func_00048860();
+            func_000496F0();
+            func_000488E0();
+            func_000498C0();
+            func_00049070();
+            func_00049400();
+            func_00048D30();
+            func_00047FB0();
+            func_00049A80();
+            func_00047D70();
+            if (D_000D5054 == 10) {
+                func_00049E30(D_00183A22[D_000E12F0]);
+            }
+            func_0001695B();
+            D_00182CAC--;
+            while (D_00182CAC->src != 0) {
+                *(u32 *)D_00182CAC->src = D_00182CAC->val;
+                D_00182CAC--;
+            }
+            D_00182CAC++;
+            func_00046800();
+        }
+        func_000B5E30();
+        func_000B5FD0();
+        n = func_00041F30();
+    }
+}
 #include "common.h"
 
 struct tile_483a0 {
@@ -19,7 +129,6 @@ struct tile_483a0 {
 
 extern s16 D_000D4D74;
 extern s16 D_000D4D72;
-extern u16 (*D_00182DFC)[100];
 extern struct tile_483a0 D_0015309A[];
 extern int *D_00182D68;
 extern int D_000E7188;
@@ -30,8 +139,6 @@ void func_00017D0B(void);
 void func_00016F2B(char *, int, int);
 
 extern u8 D_000D5060;
-extern int D_000E0CCC;
-void func_00049FC0(void);
 
 struct unk_0276 {
     /* 0x000 */ u8 pad_000[2];
@@ -247,11 +354,6 @@ void func_00048640(int rows)
         }
     }
 }
-struct cell_487a0 {
-    char *src;
-    u32 val;
-};
-extern struct cell_487a0 *D_00182CAC;
 extern char *D_00182DEC;
 
 void func_000487A0(char *p1, u16 p2, u16 p3)
