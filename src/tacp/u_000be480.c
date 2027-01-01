@@ -7,7 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_000BE480);
 INCLUDE_ASM(func_000BE780);
 INCLUDE_ASM(func_000BE9C0);
 INCLUDE_ASM(func_000BEC00);
@@ -37,12 +36,20 @@ struct unk_049C {
     /* 0x0AA */ s16 unk_0AA;
     /* 0x0AC */ s16 unk_0AC;
     /* 0x0AE */ s16 unk_0AE;
-    /* 0x0B0 */ u8 pad_0B0[0x3E];
+    /* 0x0B0 */ s32 unk_0B0;
+    /* 0x0B4 */ s32 unk_0B4;
+    /* 0x0B8 */ s16 unk_0B8;
+    /* 0x0BA */ u8 pad_0BA[0x10];
+    /* 0x0CA */ u16 unk_0CA;
+    /* 0x0CC */ u16 unk_0CC;
+    /* 0x0CE */ u8 pad_0CE[0x20];
     /* 0x0EE */ s16 unk_0EE;
     /* 0x0F0 */ u8 pad_0F0[2];
     /* 0x0F2 */ s16 unk_0F2;
     /* 0x0F4 */ s16 unk_0F4;
-    /* 0x0F6 */ u8 pad_0F6[0x11E];
+    /* 0x0F6 */ u8 pad_0F6[0x10];
+    /* 0x106 */ u8 unk_106;
+    /* 0x107 */ u8 pad_107[0x10D];
     /* 0x214 */ s16 unk_214;
     /* 0x216 */ s16 unk_216;
     /* 0x218 */ s16 unk_218;
@@ -247,6 +254,127 @@ void func_000BFD40(s16 idx)
         } while (n != 0);
     }
     p->unk_05A = 0;
+}
+
+extern int D_000E6BF8;
+extern int D_000E6BFC;
+extern int D_00336024;
+
+void func_0004F0E0(struct unk_049C *p, s16 x, s16 y, s16 z);
+int func_000BADA0(struct unk_049C *p, int arg1, int arg2, int arg3);
+void func_000BEC00(int idx);
+void func_000BF930(int count);
+
+/* void: EAX holds nothing meaningful at ret. */
+void func_000BE480(struct unk_049C *p, int target)
+{
+    u32 t;
+    int moving;
+    int d;
+    int w;
+    int h;
+    int y;
+    int x;
+    int visible;
+    int onscreen;
+    int idx;
+    struct unk_049C *q;
+
+    onscreen = 0;
+    q = &tacrec_table[target];
+    idx = p - tacrec_table;
+    visible = p->unk_020 == D_000E6D60 || p->unk_25E[D_000E6D60] != 0;
+    if (visible) {
+        x = p->unk_0B0;
+        y = p->unk_0B4 - p->unk_0B8;
+        w = p->unk_0CA;
+        h = p->unk_0CC;
+        if (x > D_000E6BF8 && x + w < D_000E6BF8 + 0x280
+                && y > D_000E6BFC && y + h < D_000E6BFC + 0x160
+                && p->unk_0AE == D_000E4D6E) {
+            onscreen = 1;
+        }
+        if (onscreen) {
+            func_0003D0B0();
+            D_000E4D74 = 0;
+            D_000E4D78 = 0x280;
+            D_000E4D76 = 0;
+            D_000E4D7A = 0x1e0;
+            D_00284CEE = 0;
+            func_000BA340();
+            if (D_002B0024 == 0) {
+                func_00013E40(D_000E6CDC, D_000E452C);
+            }
+            D_002B0024 = 1;
+            func_0003BC00();
+            memcpy(D_000E4D7C, D_000E597C, 0x300);
+            func_000267BB(D_000E4D7C);
+            func_000260A0();
+            D_002B0000 = 1;
+            func_000BF930(9);
+        }
+    }
+    t = clock_read_ticks();
+    func_0004F0E0(p, q->unk_0AA, q->unk_0AC, q->unk_0AE);
+    if (p->unk_0EE > p->unk_0F2) {
+        d = p->unk_0EE - p->unk_0F2;
+        if (d > 4) {
+            d = 8 - d;
+        }
+    } else {
+        d = p->unk_0F2 - p->unk_0EE;
+        if (d > 4) {
+            d = 8 - d;
+        }
+    }
+    if (func_000BADA0(p, 0, d, 0)) {
+        while (clock_read_ticks() < t + 1) {
+        }
+        D_00336024 = 1;
+        moving = D_00336024;
+        do {
+            func_00013AB0();
+            t = clock_read_ticks();
+            if (visible) {
+                func_00036DE0();
+                func_000B9BA0();
+                func_0003A430();
+            }
+            func_0005EFD0();
+            func_0005CA10();
+            func_00080440();
+            if (p->unk_064 <= p->unk_080 || p->id == -1) {
+                break;
+            }
+            if (D_000E6C24 != 0) {
+                func_000BEC00(idx);
+            }
+            if (p->unk_064 <= p->unk_080 || p->id == -1) {
+                break;
+            }
+            func_000AD130(p);
+            if (p->unk_0EE == p->unk_0F2) {
+                moving = 0;
+            }
+            if (moving) {
+                if (p->unk_106 != 0) {
+                    moving = 0;
+                }
+                if (D_00336024 == 0) {
+                    moving = 0;
+                }
+            }
+            while (clock_read_ticks() < t + 1) {
+            }
+            func_000AFDF0();
+            func_000AFC50();
+        } while (moving);
+        if (visible && onscreen) {
+            func_000BF930(9);
+        }
+    } else {
+        p->unk_0F2 = p->unk_0EE;
+    }
 }
 
 INCLUDE_ASM(func_000BFF00);
