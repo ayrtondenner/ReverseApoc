@@ -8,7 +8,6 @@
 #include "common.h"
 
 INCLUDE_ASM(func_00065D70);
-INCLUDE_ASM(func_000668C0);
 INCLUDE_ASM(func_00066BA0);
 INCLUDE_ASM(func_00066E10);
 INCLUDE_ASM(func_00066FD0);
@@ -18,7 +17,9 @@ struct unk_049C {
     /* 0x000 */ s16 unk_00;
     /* 0x002 */ u8 pad_002[0x1E];
     /* 0x020 */ s16 unk_20;
-    /* 0x022 */ u8 pad_022[0x42];
+    /* 0x022 */ u8 pad_022[2];
+    /* 0x024 */ s16 unk_24;
+    /* 0x026 */ u8 pad_026[0x3E];
     /* 0x064 */ s16 unk_64;
     /* 0x066 */ u8 pad_066[0x1A];
     /* 0x080 */ s16 unk_80;
@@ -26,7 +27,13 @@ struct unk_049C {
     /* 0x0AA */ s16 unk_AA;
     /* 0x0AC */ s16 unk_AC;
     /* 0x0AE */ s16 unk_AE;
-    /* 0x0B0 */ u8 pad_0B0[0x48];
+    /* 0x0B0 */ u8 pad_0B0[0x0A];
+    /* 0x0BA */ s16 unk_BA;
+    /* 0x0BC */ s16 unk_BC;
+    /* 0x0BE */ s16 unk_BE;
+    /* 0x0C0 */ u8 pad_0C0[0x0E];
+    /* 0x0CE */ s16 unk_CE;
+    /* 0x0D0 */ u8 pad_0D0[0x28];
     /* 0x0F8 */ s16 unk_F8;
     /* 0x0FA */ u8 pad_0FA[0x11A];
     /* 0x214 */ s16 unk_214;
@@ -37,13 +44,20 @@ struct unk_049C {
     /* 0x226 */ u8 pad_226[2];
     /* 0x228 */ s16 unk_228;
     /* 0x22A */ s16 unk_22A;
-    /* 0x22C */ u8 pad_22C[0x32];
+    /* 0x22C */ u8 pad_22C[0x2C];
+    /* 0x258 */ s16 unk_258;
+    /* 0x25A */ u8 pad_25A[4];
     /* 0x25E */ u8 unk_25E[0x1C];
     /* 0x27A */ u8 unk_27A[6];
     /* 0x280 */ u8 unk_280[6];
-    /* 0x286 */ u8 pad_286[4];
+    /* 0x286 */ u8 unk_286;
+    /* 0x287 */ u8 pad_287;
+    /* 0x288 */ s8 unk_288;
+    /* 0x289 */ s8 unk_289;
     /* 0x28A */ u8 unk_28A;
-    /* 0x28B */ u8 pad_28B[0x1B];
+    /* 0x28B */ u8 pad_28B[5];
+    /* 0x290 */ s16 unk_290;
+    /* 0x292 */ u8 pad_292[0x14];
     /* 0x2A6 */ u8 unk_2A6;
     /* 0x2A7 */ u8 pad_2A7;
     /* 0x2A8 */ u8 unk_2A8;
@@ -54,7 +68,103 @@ struct unk_049C {
 u8 func_00021B30(short a, short b);
 int func_00066E10(short idx);
 
+short func_00066BA0(short idx);
+short func_00066C40(short idx);
+short func_00068570(short x0, short y0, short z0, short x1, short y1, short z1);
+void func_0004F0E0(struct unk_049C *p, short x, short y, short z);
+
 extern struct unk_049C tacrec_table[];
+extern u8 D_0027A0EA;
+extern u8 D_0027A0EB;
+extern u8 D_0027A0EC;
+extern s16 D_000E6D64;
+extern u8 D_000E6D66;
+
+/* void: EAX is only a leftover at both returns; the callers decide. */
+void func_000668C0(short idx)
+{
+    struct unk_049C *p;
+    struct unk_049C *q;
+    struct unk_049C *t;
+    short found;
+    short ok;
+    short i;
+    short n;
+
+    p = &tacrec_table[idx];
+    if (D_0027A0EA != 0
+        && ((D_0027A0EB != p->unk_24 || D_0027A0EC != p->unk_20
+             || (p->unk_24 != D_000E6D64 && D_000E6D66 == 0)) ? 1 : 0)) {
+        return;
+    }
+    if (p->unk_00 == 5) {
+        return;
+    }
+    found = 0;
+    if (p->unk_290 != -1) {
+        q = &tacrec_table[p->unk_290];
+        if (q->unk_00 != -1 && q->unk_64 > q->unk_80) {
+            for (i = 0; i < 6; i++) {
+                if (p->unk_280[i] != 0 && (u16)p->unk_27A[i] == (u16)p->unk_290) {
+                    found = 1;
+                    break;
+                }
+            }
+            if (!found && q->unk_25E[p->unk_20] != 0) {
+                if (func_00068570(p->unk_BA, p->unk_BC, p->unk_CE * 4 / 5 + p->unk_BE,
+                                  q->unk_BA, q->unk_BC, q->unk_CE * 4 / 5 + q->unk_BE)) {
+                    found = 1;
+                }
+            }
+        }
+    }
+    if (found) {
+        func_0004F0E0(p, q->unk_AA, q->unk_AC, q->unk_AE);
+        return;
+    }
+    ok = 0;
+    if (p->unk_258 != -1) {
+        q = &tacrec_table[p->unk_258];
+        if (q->unk_00 != -1 && q->unk_64 > q->unk_80) {
+            ok = 1;
+        }
+    }
+    if (ok) {
+        func_0004F0E0(p, q->unk_AA, q->unk_AC, q->unk_AE);
+        return;
+    }
+    if (p->unk_286 != 0 && p->unk_288 != -1) {
+        q = &tacrec_table[p->unk_288];
+        if (q->unk_00 != -1 && q->unk_64 > q->unk_80) {
+            ok = 1;
+        }
+    }
+    if (ok) {
+        func_0004F0E0(p, q->unk_AA, q->unk_AC, q->unk_AE);
+        return;
+    }
+    n = func_00066BA0(idx);
+    if (n != -1) {
+        t = &tacrec_table[n];
+        func_0004F0E0(p, t->unk_AA, t->unk_AC, t->unk_AE);
+        return;
+    }
+    n = func_00066C40(idx);
+    if (n != -1) {
+        t = &tacrec_table[n];
+        func_0004F0E0(p, t->unk_AA, t->unk_AC, t->unk_AE);
+        return;
+    }
+    if (p->unk_289 != -1) {
+        q = &tacrec_table[p->unk_289];
+        if (q->unk_00 != -1 && q->unk_64 != 0) {
+            ok = 1;
+        }
+    }
+    if (ok) {
+        func_0004F0E0(p, q->unk_AA, q->unk_AC, q->unk_AE);
+    }
+}
 
 /* Returns 1 when a slot with a nonzero count at 0x280 has id val at 0x27A. */
 int func_00066BF0(short idx, unsigned short val)
