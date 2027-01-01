@@ -148,7 +148,54 @@ void func_00069F80(unsigned short x, unsigned short y)
 }
 
 INCLUDE_ASM(func_0006A090);
-INCLUDE_ASM(func_0006A410);
+struct unk_0010_rect {
+    /* 0x000 */ u16 x0;
+    /* 0x002 */ u16 y0;
+    /* 0x004 */ u16 x1;
+    /* 0x006 */ u16 y1;
+    /* 0x008 */ s16 colour;
+    /* 0x00A */ u8 draw[4];
+    /* 0x00E */ u8 active;
+    /* 0x00F */ u8 fill;
+};
+extern struct unk_0010_rect D_0016EF38[];
+extern u16 D_000D4CD8;
+extern u16 D_000D4CDC;
+void func_0001695B(void);
+
+void func_0006A410(void)
+{
+    struct unk_0010_rect *p;
+    u16 i;
+    u16 a;
+    u16 b;
+    u16 c;
+    u16 d;
+
+    p = D_0016EF38;
+    for (i = 0; i < 20; i++) {
+        if (p->active == 3) {
+            a = D_000D4CD6;
+            b = D_000D4CD8;
+            c = D_000D4CDA;
+            d = D_000D4CDC;
+            D_000D4CD6 = (p->x0 > 0 ? p->x0 : 0) < 640 ? (p->x0 > 0 ? p->x0 : 0) : 640;
+            D_000D4CD8 = (p->y0 > 0 ? p->y0 : 0) < 480 ? (p->y0 > 0 ? p->y0 : 0) : 480;
+            D_000D4CDA = (p->x1 > 0 ? p->x1 : 0) < 640 ? (p->x1 > 0 ? p->x1 : 0) : 640;
+            D_000D4CDC = (p->y1 > 0 ? p->y1 : 0) < 480 ? (p->y1 > 0 ? p->y1 : 0) : 480;
+            func_0001695B();
+            D_000D4CD6 = a;
+            D_000D4CD8 = b;
+            D_000D4CDA = c;
+            D_000D4CDC = d;
+            if (p->active == 3) {
+                p->active = 0;
+            }
+        }
+        p++;
+    }
+}
+
 INCLUDE_ASM(func_0006A580);
 INCLUDE_ASM(func_0006AB60);
 INCLUDE_ASM(func_0006ABE0);
@@ -156,20 +203,7 @@ INCLUDE_ASM(func_0006AEB0);
 INCLUDE_ASM(func_0006B270);
 
 /* One 0x10-byte record of D_0016EF38: a screen rectangle with an optional draw callback. */
-struct unk_0010_rect {
-    /* 0x00 */ u16 x0;
-    /* 0x02 */ u16 y0;
-    /* 0x04 */ u16 x1;
-    /* 0x06 */ u16 y1;
-    /* 0x08 */ s16 colour;
-    /* 0x0A */ u8 draw[4]; /* a void (*)(void), unaligned */
-    /* 0x0E */ u8 active;
-    /* 0x0F */ u8 fill;
-}; /* size: 0x10 */
 
-extern struct unk_0010_rect D_0016EF38[];
-extern u16 D_000D4CD8;
-extern u16 D_000D4CDC;
 
 void func_00018005(int, int, int, int, int);
 void func_000181A6(int, int, int, int);
