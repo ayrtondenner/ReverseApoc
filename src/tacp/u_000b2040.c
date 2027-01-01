@@ -118,5 +118,97 @@ void func_000B20B0(void)
 }
 
 INCLUDE_ASM(func_000B22F0);
-INCLUDE_ASM(func_000B2510);
 INCLUDE_ASM(func_000B26F0);
+
+struct unk_049C {
+    /* 0x000 */ s16 unk_000;
+    /* 0x002 */ s16 unk_002;
+    /* 0x004 */ u8 pad_004[0x1C];
+    /* 0x020 */ s16 unk_020;
+    /* 0x022 */ u8 pad_022[0x20];
+    /* 0x042 */ u16 unk_042;
+    /* 0x044 */ u8 pad_044[0x16];
+    /* 0x05A */ u8 unk_05A;
+    /* 0x05B */ u8 pad_05B[7];
+    /* 0x062 */ s16 unk_062;
+    /* 0x064 */ s16 unk_064;
+    /* 0x066 */ u8 pad_066[2];
+    /* 0x068 */ u8 unk_068;
+    /* 0x069 */ u8 pad_069;
+    /* 0x06A */ u16 unk_06A;
+    /* 0x06C */ u8 unk_06C;
+    /* 0x06D */ u8 pad_06D;
+    /* 0x06E */ u16 unk_06E;
+    /* 0x070 */ u8 pad_070[3];
+    /* 0x073 */ u8 unk_073;
+    /* 0x074 */ u8 pad_074[0x18];
+    /* 0x08C */ u16 unk_08C;
+    /* 0x08E */ u8 unk_08E;
+    /* 0x08F */ u8 pad_08F[7];
+    /* 0x096 */ u8 unk_096;
+    /* 0x097 */ u8 pad_097[0x405];
+}; /* size: 0x49C */
+
+extern struct unk_049C tacrec_table[];
+extern struct unk_049C D_0011B360[]; /* the end of tacrec_table */
+
+/* The result type is not known from the bytes: EAX is unused at ret. */
+void func_000B2510(void)
+{
+    struct unk_049C *p;
+    int x;
+
+    for (p = tacrec_table; p < D_0011B360; p++) {
+        if (p->unk_000 == -1 && p->unk_002 != -1) {
+            p->unk_000 = p->unk_002;
+        }
+        if (p->unk_000 != -1 && p->unk_064 > 0 && p->unk_020 == 0 && p->unk_096 != 2) {
+            x = p->unk_08E - 4;
+            if (x < 0) {
+                x = 0;
+            }
+            if (p->unk_08C > 40) {
+                p->unk_08C = 40;
+            }
+            x *= 100 - p->unk_08C / 4;
+            x /= 100;
+            p->unk_08E = x + 4;
+            x = p->unk_06A / p->unk_068;
+            p->unk_068 += x;
+            if (p->unk_068 > 200) {
+                p->unk_068 = 200;
+            }
+            x /= 2;
+            if (x > 5) {
+                x = 5;
+            }
+            p->unk_05A += x;
+            if (p->unk_05A > 100) {
+                p->unk_05A = 100;
+            }
+            x = p->unk_06E / p->unk_06C;
+            if (x > 5) {
+                x = 5;
+            }
+            p->unk_06C += x;
+            if (p->unk_06C > 100) {
+                p->unk_06C = 100;
+            }
+            x = p->unk_042 / 15;
+            if (x > 2) {
+                x = 2;
+            }
+            p->unk_062 += x;
+            p->unk_064 += x;
+            if (p->unk_064 > 100) {
+                p->unk_064 = 100;
+            }
+            if (p->unk_062 > 100) {
+                p->unk_062 = 100;
+            }
+            if (p->unk_073 != 0 && p->unk_042 / p->unk_073 > 5 && p->unk_073 < 10) {
+                p->unk_073++;
+            }
+        }
+    }
+}
