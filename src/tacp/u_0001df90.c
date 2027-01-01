@@ -172,6 +172,74 @@ void func_0001E660(Obj0001E7B0 *p)
     if (D_000E4D7A < D_000E4D76) D_000E4D7A = D_000E4D76;
 }
 
+extern unsigned char *func_0001EB30(short, short, short);
+extern short func_00016EF0(short, short, short);
+extern void func_000281D7(int *, unsigned short, unsigned short);
+extern void func_0007ABF0(int, int, int, int, int);
+extern unsigned char D_0027A804;
+extern int *D_000E60E4, *D_000E60E8;
+extern int *D_000E60F4, *D_000E60F8;
+extern int *D_000E6104, *D_000E6108;
+extern unsigned char D_000F9D14[], D_000FF314[];
+
+/*
+ * Defined before func_0001E7B0: wcc386 pads a function up to the next one in the file, and
+ * func_0001E7B0's row ends at a jump table, so nothing may be compiled after it.
+ * The return value is not used by the listing.
+ */
+void func_0001E900(short x, short y, short z, int screen, int extra)
+{
+    unsigned char *p, *q;
+    int *image;
+    short visible, i, old;
+    short count;
+    unsigned char changed, first;
+
+    p = func_0001EB30(x, y, z);
+    if (D_0027A804 == 0)
+        visible = 1;
+    else
+        visible = func_00016EF0(x, y, z);
+    if (*(int *)p != 0) {
+        first = 0;
+        changed = 0;
+        q = p;
+        q++;
+        count = visible ? 4 : 3;
+        for (i = 1; i < count; i++, q++) {
+            if (*q != 0) {
+                switch (i) {
+                case 1:
+                    first = 1;
+                    image = D_000E60E4 + D_000E60E8[*q];
+                    if (!visible && func_00016EF0(x - 1, y, z))
+                        visible = D_000F9D14[*q * 86];
+                    break;
+                case 2:
+                    image = D_000E60F4 + D_000E60F8[*q];
+                    if (first && D_000E4D74 < screen + 24) {
+                        old = D_000E4D74;
+                        D_000E4D74 = screen + 24;
+                        changed = 1;
+                    }
+                    if (!visible && func_00016EF0(x, y - 1, z))
+                        visible = D_000FF314[*q * 86];
+                    break;
+                case 3:
+                    image = D_000E6104 + D_000E6108[*q];
+                    break;
+                }
+                if (visible)
+                    func_000281D7(image, screen, extra);
+                if (changed)
+                    D_000E4D74 = old;
+            }
+        }
+    }
+    if (visible)
+        func_0007ABF0(x, y, z, screen, extra);
+}
+
 void func_0001E7B0(Obj0001E7B0 *p, int *sx, int *sy)
 {
     int x;
@@ -200,5 +268,3 @@ void func_0001E7B0(Obj0001E7B0 *p, int *sx, int *sy)
     *sx = x;
     *sy = y - z;
 }
-
-INCLUDE_ASM(func_0001E900);
