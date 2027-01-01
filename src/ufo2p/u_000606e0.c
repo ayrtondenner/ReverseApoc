@@ -9,14 +9,73 @@
 
 INCLUDE_ASM(func_000606E0);
 INCLUDE_ASM(func_000607A0);
-INCLUDE_ASM(func_00060860);
+
+struct unk_00CE {
+    /* 0x00 */ u8 pad_00[0x23];
+    /* 0x23 */ u8 unk_23;
+    /* 0x24 */ u8 pad_24[0xAA];
+};
+extern s16 D_00183A58[];
+extern s16 D_00183A42[];
+extern s16 D_0018391E[][13];
+extern s16 D_00183920[][13];
+extern s32 D_00182A6C[][13];
+extern s32 D_00182A68[][13];
+extern s16 hover_info_changed;
+extern int func_00060500(struct unk_00CE *p);
+extern int func_0004E420(struct unk_00CE *p);
+
+/* void: the bytes do not show a result being set; the callers decide. */
+void func_00060860(struct unk_00CE *p)
+{
+    int i;
+    int j;
+
+    i = func_00060500(p);
+    if (i != -1) {
+        if (D_00183A58[p->unk_23] == 1) {
+            D_00183A58[p->unk_23] = 0;
+        } else {
+            D_00183A58[p->unk_23]--;
+            D_00183A42[p->unk_23] = D_00183A58[p->unk_23] - 1;
+            for (j = i; j < D_00183A58[p->unk_23]; j++) {
+                D_0018391E[p->unk_23 + 3][j] = D_00183920[p->unk_23 + 3][j];
+                D_00182A68[p->unk_23 + 3][j + 1] = D_00182A6C[p->unk_23 + 3][j + 1];
+            }
+        }
+        if (func_0004E420(p))
+            hover_info_changed = 1;
+    }
+}
+
 INCLUDE_ASM(func_00060930);
+
+ /* size: 0xCE */
+
+ /* D_0018391E, one element up */
+ /* D_00182A6C, one element down */
+
 extern int *D_0017FB4C;
 extern unsigned char D_000D9443[];
 extern int D_000D4CBC;
 extern void func_00060C80(int code);
 extern void func_00010300(void);
 extern void exit(int code);
+
+struct unk_007E {
+    /* 0x00 */ s16 f;
+    /* 0x02 */ u8 pad_02[0x7C];
+};
+extern struct unk_007E D_00128602[];
+
+int func_00060BA0(int i)
+{
+    int r;
+
+    r = 0;
+    if (D_00128602[i].f != 0) r = 1;
+    return r;
+}
 
 int func_00060BD0(int arg)
 {
@@ -57,18 +116,4 @@ hit:
     return result;
 }
 
-struct unk_007E {
-    /* 0x00 */ s16 f;
-    /* 0x02 */ u8 pad_02[0x7C];
-}; /* size: 0x7E */
-
-extern struct unk_007E D_00128602[];
-
-int func_00060BA0(int i)
-{
-    int r;
-
-    r = 0;
-    if (D_00128602[i].f != 0) r = 1;
-    return r;
-}
+ /* size: 0x7E */
