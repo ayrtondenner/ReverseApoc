@@ -9,15 +9,11 @@
 
 INCLUDE_ASM(func_00065D70);
 INCLUDE_ASM(func_00066BA0);
-INCLUDE_ASM(func_00066E10);
-INCLUDE_ASM(func_00066FD0);
-
-/* Record of 0x49C bytes; the fields read by func_00066D30 and func_00066BF0 are named. */
 struct unk_049C {
     /* 0x000 */ s16 unk_00;
     /* 0x002 */ u8 pad_002[0x1E];
     /* 0x020 */ s16 unk_20;
-    /* 0x022 */ u8 pad_022[2];
+    /* 0x022 */ u8 pad_022[0x2];
     /* 0x024 */ s16 unk_24;
     /* 0x026 */ u8 pad_026[0x3E];
     /* 0x064 */ s16 unk_64;
@@ -27,53 +23,112 @@ struct unk_049C {
     /* 0x0AA */ s16 unk_AA;
     /* 0x0AC */ s16 unk_AC;
     /* 0x0AE */ s16 unk_AE;
-    /* 0x0B0 */ u8 pad_0B0[0x0A];
+    /* 0x0B0 */ u8 pad_0B0[0xA];
     /* 0x0BA */ s16 unk_BA;
     /* 0x0BC */ s16 unk_BC;
     /* 0x0BE */ s16 unk_BE;
-    /* 0x0C0 */ u8 pad_0C0[0x0E];
+    /* 0x0C0 */ u8 pad_0C0[0xE];
     /* 0x0CE */ s16 unk_CE;
-    /* 0x0D0 */ u8 pad_0D0[0x28];
+    /* 0x0D0 */ u8 pad_0D0[0x8];
+    /* 0x0D8 */ s16 unk_D8;
+    /* 0x0DA */ s16 unk_DA;
+    /* 0x0DC */ s16 unk_DC;
+    /* 0x0DE */ u8 pad_0DE[0x1A];
     /* 0x0F8 */ s16 unk_F8;
-    /* 0x0FA */ u8 pad_0FA[0x11A];
+    /* 0x0FA */ u8 pad_0FA[0xC];
+    /* 0x106 */ u8 unk_106;
+    /* 0x107 */ u8 pad_107[0xCC];
+    /* 0x1D3 */ u8 unk_1D3;
+    /* 0x1D4 */ u8 pad_1D4[0x3E];
+    /* 0x212 */ s16 unk_212;
     /* 0x214 */ s16 unk_214;
     /* 0x216 */ s16 unk_216;
     /* 0x218 */ s16 unk_218;
-    /* 0x21A */ u8 pad_21A[0x0A];
+    /* 0x21A */ s16 unk_21A;
+    /* 0x21C */ u8 pad_21C[0x8];
     /* 0x224 */ s16 unk_224;
-    /* 0x226 */ u8 pad_226[2];
+    /* 0x226 */ u8 pad_226[0x2];
     /* 0x228 */ s16 unk_228;
     /* 0x22A */ s16 unk_22A;
     /* 0x22C */ u8 pad_22C[0x2C];
     /* 0x258 */ s16 unk_258;
-    /* 0x25A */ u8 pad_25A[4];
+    /* 0x25A */ u8 pad_25A[0x4];
     /* 0x25E */ u8 unk_25E[0x1C];
     /* 0x27A */ u8 unk_27A[6];
     /* 0x280 */ u8 unk_280[6];
     /* 0x286 */ u8 unk_286;
-    /* 0x287 */ u8 pad_287;
+    /* 0x287 */ u8 pad_287[0x1];
     /* 0x288 */ s8 unk_288;
     /* 0x289 */ s8 unk_289;
     /* 0x28A */ u8 unk_28A;
-    /* 0x28B */ u8 pad_28B[5];
+    /* 0x28B */ u8 pad_28B[0x5];
     /* 0x290 */ s16 unk_290;
-    /* 0x292 */ u8 pad_292[0x14];
+    /* 0x292 */ u8 pad_292[0xE];
+    /* 0x2A0 */ s16 unk_2A0;
+    /* 0x2A2 */ s16 unk_2A2;
+    /* 0x2A4 */ s16 unk_2A4;
     /* 0x2A6 */ u8 unk_2A6;
-    /* 0x2A7 */ u8 pad_2A7;
+    /* 0x2A7 */ u8 pad_2A7[0x1];
     /* 0x2A8 */ u8 unk_2A8;
     /* 0x2A9 */ u8 unk_2A9;
     /* 0x2AA */ u8 pad_2AA[0x1F2];
-}; /* size: 0x49C */
+};
+void func_000401C0(short idx);
+void func_00040440(short idx, short x, short y, short z);
+void func_00047A10(short idx);
+void func_000480E0(struct unk_049C *p);
+void func_0004F280(short idx);
+short func_0006AD60(short idx);
+extern struct unk_049C tacrec_table[];
+
+void func_00066E10(short idx)
+{
+    struct unk_049C *p;
+
+    p = &tacrec_table[idx];
+    p->unk_2A6 = 0;
+    p->unk_2A8 = 0;
+    p->unk_2A9 = 0;
+    if (p->unk_AA != p->unk_214 || p->unk_AC != p->unk_216 || p->unk_AE != p->unk_218) {
+        if (p->unk_212 == 1) {
+            func_00040440(idx, p->unk_214, p->unk_216, p->unk_218);
+        } else if (p->unk_212 == 0) {
+            func_000480E0(p);
+            if (p->unk_AA == p->unk_2A0 && p->unk_AC == p->unk_2A2 && p->unk_AE == p->unk_2A4) {
+                p->unk_D8 = p->unk_AA;
+                p->unk_DA = p->unk_AC;
+                p->unk_DC = p->unk_AE;
+            }
+            p->unk_1D3 = 1;
+        } else if (func_0006AD60(idx)) {
+            func_00047A10(idx);
+        } else if (p->unk_21A == -1) {
+            p->unk_212 = 1;
+            func_00040440(idx, p->unk_214, p->unk_216, p->unk_218);
+        } else if (tacrec_table[p->unk_21A].unk_00 == -1) {
+            p->unk_212 = 1;
+            func_00040440(idx, p->unk_214, p->unk_216, p->unk_218);
+        } else {
+            func_000401C0(idx);
+        }
+        p->unk_1D3 = 1;
+        p->unk_106 = 1;
+        func_0004F280(idx);
+    }
+}
+
+INCLUDE_ASM(func_00066FD0);
+
+/* Record of 0x49C bytes; the fields read by func_00066D30 and func_00066BF0 are named. */
 
 u8 func_00021B30(short a, short b);
-int func_00066E10(short idx);
+void func_00066E10(short idx);
 
 short func_00066BA0(short idx);
 short func_00066C40(short idx);
 short func_00068570(short x0, short y0, short z0, short x1, short y1, short z1);
 void func_0004F0E0(struct unk_049C *p, short x, short y, short z);
 
-extern struct unk_049C tacrec_table[];
 extern u8 D_0027A0EA;
 extern u8 D_0027A0EB;
 extern u8 D_0027A0EC;
