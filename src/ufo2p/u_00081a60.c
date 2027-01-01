@@ -44,7 +44,6 @@ void func_000827B0(void)
     func_0002E480();
 }
 
-INCLUDE_ASM(func_00082AC0);
 INCLUDE_ASM(func_00082C10);
 INCLUDE_ASM(func_000838F0);
 INCLUDE_ASM(func_000841F0);
@@ -179,4 +178,56 @@ void func_000827E0(void)
     D_0016EFC7 = 1;
 
     D_0016F062 = func_00081060;
+}
+
+struct unk_0008 {
+    /* 0x00 */ s32 x;
+    /* 0x04 */ s32 y;
+}; /* size: 0x8 */
+
+/*
+ * Position from the record b: base b[0], b[1], extent b[2], b[3], and the modes b[6], b[7]
+ * (0 start, 1 centred, 2 end), which place a's extent a[8], a[9]. Units of 16, origin 192, 64.
+ * BUG(original): a mode above 2 leaves x or y unset.
+ */
+struct unk_0008 func_00082AC0(u8 *a, u8 *b)
+{
+    int r[2];
+    int x;
+    int y;
+
+    if (b[5] != 0) {
+        switch (b[6]) {
+        case 0:
+            x = b[0] * 16 + 192;
+            break;
+        case 1:
+            x = b[0] * 16 + 192 + b[2] * 16 / 2;
+            x -= a[8] * 16 / 2;
+            break;
+        case 2:
+            x = (b[0] + b[2]) * 16 + 192;
+            x -= a[8] * 16;
+            break;
+        }
+        switch (b[7]) {
+        case 0:
+            y = b[1] * 16 + 64;
+            break;
+        case 1:
+            y = b[1] * 16 + 64 + b[3] * 16 / 2;
+            y -= a[9] * 16 / 2;
+            break;
+        case 2:
+            y = (b[1] + b[3]) * 16 + 64;
+            y -= a[9] * 16;
+            break;
+        }
+    } else {
+        x = b[0] * 16 + 192;
+        y = b[1] * 16 + 64;
+    }
+    r[0] = x;
+    r[1] = y;
+    return *(struct unk_0008 *)r;
 }
