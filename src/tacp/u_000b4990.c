@@ -119,7 +119,74 @@ void func_000B4D10(struct unk_049C *p)
         }
     }
 }
-INCLUDE_ASM(func_000B5010);
+struct unk_0004 {
+    /* 0x00 */ s16 active;
+    /* 0x02 */ s16 id;
+};
+struct unk_0088 {
+    /* 0x00 */ u8 active;
+    /* 0x01 */ u8 pad_01[0x87];
+};
+extern struct unk_0004 D_0027AB74[];
+extern struct unk_0088 D_00136148[];
+extern int D_0027AD04;
+extern int D_0027AD08;
+extern int D_002AFFFC;
+extern s16 func_000B3380(s16 a, s16 b);
+extern void func_000B5160(s16 a, s16 b);
+
+void func_000B5010(void)
+{
+    s16 found;
+    s16 i;
+    struct unk_0004 *entry;
+    struct unk_0088 *item;
+
+    D_002AFFFC = 1;
+    found = 0;
+    if (D_0027AB74[D_0027AD04].active != 0 && D_0027AD08 < 3500) {
+        found = 1;
+    }
+    if (found == 0) {
+        D_0027AD08 = 0;
+        D_0027AD04++;
+        if (D_0027AD04 >= 100) {
+            D_0027AD04 = 0;
+        }
+        for (i = 0; i < 100; i++) {
+            if (D_0027AD04 >= 100) {
+                D_0027AD04 = 0;
+            }
+            if (D_0027AB74[D_0027AD04].active != 0) {
+                found = 1;
+                break;
+            }
+            D_0027AD04++;
+        }
+        if (D_0027AD04 >= 100) {
+            D_0027AD04 = 0;
+        }
+    }
+    if (found != 0) {
+        entry = &D_0027AB74[D_0027AD04];
+        item = &D_00136148[D_0027AD08];
+        for (; D_0027AD08 < 3500; D_0027AD08++) {
+            if (item->active != 0 && entry->id != D_0027AD08
+                && func_000B3380(entry->id, D_0027AD08) != 0) {
+                func_000B5160(entry->id, D_0027AD08);
+                D_0027AD08++;
+                break;
+            }
+            item++;
+        }
+        if (D_0027AD08 >= 3500) {
+            entry->active = 0;
+            entry->id = 0;
+            D_0027AD08 = 0;
+        }
+    }
+    D_002AFFFC = 0;
+}
 INCLUDE_ASM(func_000B5160);
 
 extern u8 *func_0001EB80(s16 a, s16 b, s16 c);
