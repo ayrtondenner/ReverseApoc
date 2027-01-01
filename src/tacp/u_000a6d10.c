@@ -9,11 +9,17 @@
 
 INCLUDE_ASM(func_000A6D10);
 INCLUDE_ASM(func_000A6E20);
-INCLUDE_ASM(func_000A6EA0);
 
 extern short D_00284CF0;
 extern short D_000E6CC0;
 extern short D_00284CEE;
+
+void func_000A6EA0(void)
+{
+    D_00284CF0 = 0;
+    D_000E6CC0 = 1;
+    D_00284CEE = 1;
+}
 
 void func_000A6ED0(void)
 {
