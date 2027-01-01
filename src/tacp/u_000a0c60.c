@@ -7,7 +7,44 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_000A0E60);
+extern int D_002A17A0;
+void func_000A0F50(void);
+struct unk_02B6 {
+    /* 0x000 */ u8 pad_000[0x64];
+    /* 0x064 */ s16 limit;
+    /* 0x066 */ u8 pad_066[0x1A];
+    /* 0x080 */ s16 count;
+    /* 0x082 */ u8 pad_082[0x22E];
+    /* 0x2B0 */ s16 slot0;
+    /* 0x2B2 */ s16 pad_2B2;
+    /* 0x2B4 */ s16 slot1;
+};
+int func_000A10A0(struct unk_02B6 *p);
+extern s16 D_000E6D42;
+extern s16 D_000E6D44;
+extern s16 D_001B24AC[];
+extern u8 tacrec_table[];
+extern s32 *D_000E6D1C;
+extern s32 *D_000E6D18;
+extern u8 D_00109FBE[];
+void func_00019C60(s16 a, int b, int c, int d);
+void func_000281D7(s32 *sprite, u16 x, u16 y);
+
+void func_000A0E60(int a)
+{
+    if (D_000E6D42 != 0) {
+        if (func_000A10A0((struct unk_02B6 *)(tacrec_table + D_001B24AC[D_000E6D44] * 0x49c)) != 0) {
+            if (a == 0) {
+                func_00019C60(D_002A17A0 * 0x21e, a, 0x62, 0x62);
+            } else {
+                func_000A0F50();
+                func_000281D7(D_000E6D18 + D_000E6D1C[0x57], D_002A17A0 * 0x21e, 0);
+                func_000281D7(D_000E6D18 + D_000E6D1C[*(s16 *)(D_00109FBE + D_001B24AC[D_000E6D44] * 0x49c) + 0x58],
+                              D_002A17A0 * 0x21e + 0x2b, 0x2b);
+            }
+        }
+    }
+}
 
 /* A record of tacrec_table; only the fields func_000A0C60 reads are known (partial). */
 struct unk_049C {
@@ -21,7 +58,6 @@ struct unk_049C {
     /* 0x0C4 */ u8 pad_0C4[0x3D8];
 }; /* size: 0x49C */
 
-extern struct unk_049C tacrec_table[];
 extern struct unk_049C D_0011AEC4[];
 extern int D_00333F20;
 extern int D_00333F24;
@@ -104,8 +140,6 @@ void func_000A0C60(u8 *p)
 
 extern u8 *D_000E6080;
 extern signed char D_003345BD[];
-extern int D_002A17A0;
-extern int D_002A17A0;
 
 void func_000A0F50(void)
 {
@@ -187,16 +221,6 @@ struct unk_0030 {
     /* 0x00 */ s8 kind;
     /* 0x01 */ u8 pad_01[0x2F];
 };
-struct unk_02B6 {
-    /* 0x000 */ u8 pad_000[0x64];
-    /* 0x064 */ s16 limit;
-    /* 0x066 */ u8 pad_066[0x1A];
-    /* 0x080 */ s16 count;
-    /* 0x082 */ u8 pad_082[0x22E];
-    /* 0x2B0 */ s16 slot0;
-    /* 0x2B2 */ s16 pad_2B2;
-    /* 0x2B4 */ s16 slot1;
-};
 extern struct unk_0030 D_000EA2C0[];
 
 /* Returns 1 and sets D_002A17A0 to the index (0 or 1) of the first slot whose record passes
@@ -233,7 +257,5 @@ INCLUDE_ASM(func_000A1280);
  */
 
 /* A 0x30-byte record of the table D_000EA2C0; only the signed kind byte at +0 is read here. */
- /* size: 0x30 */
 
 /* The object func_000A10A0 reads; only the fields it touches are known (partial). */
- /* size: 0x2B6 (partial) */
