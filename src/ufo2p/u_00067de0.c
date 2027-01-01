@@ -199,7 +199,161 @@ void func_0006A410(void)
 INCLUDE_ASM(func_0006A580);
 INCLUDE_ASM(func_0006AB60);
 INCLUDE_ASM(func_0006ABE0);
-INCLUDE_ASM(func_0006AEB0);
+void func_000670B0(void);
+void func_00067DE0(void);
+void func_00068B10(void);
+void func_000692D0(void);
+void func_000695A0(void);
+void func_0006AB60(void);
+void func_0006BB70(void);
+extern short D_0016EF3A, D_0016EF3C, D_0016EF3E, D_0016EF40;
+extern void (*D_0016EF42)(void);
+extern char D_0016EF46, D_0016EF47;
+extern short D_0016EF58, D_0016EF5A, D_0016EF5C, D_0016EF5E, D_0016EF60;
+extern void (*D_0016EF62)(void);
+extern char D_0016EF66, D_0016EF67;
+extern short D_0016EF68, D_0016EF6A, D_0016EF6C, D_0016EF6E, D_0016EF70;
+extern void (*D_0016EF72)(void);
+extern char D_0016EF76, D_0016EF77;
+extern short D_0016EF78, D_0016EF7A, D_0016EF7C, D_0016EF7E, D_0016EF80;
+extern void (*D_0016EF82)(void);
+extern char D_0016EF86, D_0016EF87;
+extern short D_0016EF88, D_0016EF8A, D_0016EF8C, D_0016EF8E, D_0016EF90;
+extern void (*D_0016EF92)(void);
+extern char D_0016EF96, D_0016EF97;
+extern short D_0016EF98, D_0016EF9A, D_0016EF9C, D_0016EF9E, D_0016EFA0;
+extern void (*D_0016EFA2)(void);
+extern char D_0016EFA6, D_0016EFA7;
+extern short D_0016EFA8, D_0016EFAA, D_0016EFAC, D_0016EFAE, D_0016EFB0;
+extern void (*D_0016EFB2)(void);
+extern char D_0016EFB6, D_0016EFB7;
+extern short D_0016EFB8, D_0016EFBA, D_0016EFBC, D_0016EFBE, D_0016EFC0;
+extern void (*D_0016EFC2)(void);
+extern char D_0016EFC6, D_0016EFC7;
+extern short D_0016EFC8, D_0016EFCA, D_0016EFCC, D_0016EFCE, D_0016EFD0;
+extern void (*D_0016EFD2)(void);
+extern char D_0016EFD6, D_0016EFD7;
+extern short D_0016EFD8, D_0016EFDA, D_0016EFDC, D_0016EFDE, D_0016EFE0;
+extern void (*D_0016EFE2)(void);
+extern char D_0016EFE6, D_0016EFE7;
+extern short D_0016EFE8, D_0016EFEA, D_0016EFEC, D_0016EFEE, D_0016EFF0;
+extern void (*D_0016EFF2)(void);
+extern char D_0016EFF6, D_0016EFF7;
+extern short D_0016EFF8, D_0016EFFA, D_0016EFFC, D_0016EFFE, D_0016F000;
+extern void (*D_0016F002)(void);
+extern char D_0016F006, D_0016F007;
+
+void func_0006AEB0(void)
+{
+    D_0016EF38[0].x0 = 0;
+    D_0016EF3A = 0;
+    D_0016EF3C = 0x280;
+    D_0016EF3E = 0x1e0;
+    D_0016EF40 = -1;
+    D_0016EF42 = func_0006BB70;
+    D_0016EF46 = 1;
+    D_0016EF47 = 1;
+
+    D_0016EF58 = 0x16;
+    D_0016EF5A = 0x33;
+    D_0016EF5C = 0xa6;
+    D_0016EF5E = 0x8c;
+    D_0016EF60 = -1;
+    D_0016EF62 = func_00068C70;
+    D_0016EF66 = 1;
+    D_0016EF67 = 1;
+
+    D_0016EF68 = 0x1e2;
+    D_0016EF6A = 0x38;
+    D_0016EF6C = 0x246;
+    D_0016EF6E = 0x9c;
+    D_0016EF70 = -1;
+    D_0016EF72 = func_000670B0;
+    D_0016EF76 = 1;
+    D_0016EF77 = 0;
+
+    D_0016EF78 = 0x13;
+    D_0016EF7A = 0xba;
+    D_0016EF7C = 0xa7;
+    D_0016EF7E = 0x152;
+    D_0016EF80 = -1;
+    D_0016EF82 = func_00068B10;
+    D_0016EF86 = 1;
+    D_0016EF87 = 1;
+
+    D_0016EF88 = 0xc6;
+    D_0016EF8A = 0x4e;
+    D_0016EF8C = 0x1ca;
+    D_0016EF8E = 0x152;
+    D_0016EF90 = -1;
+    D_0016EF92 = func_00067DE0;
+    D_0016EF96 = 1;
+    D_0016EF97 = 1;
+
+    D_0016EF98 = 0x13;
+    D_0016EF9A = 0xba;
+    D_0016EF9C = 0xa7;
+    D_0016EF9E = 0x152;
+    D_0016EFA0 = -1;
+    D_0016EFA2 = func_000692D0;
+    D_0016EFA6 = 1;
+    D_0016EFA7 = 1;
+
+    D_0016EFA8 = 0xa;
+    D_0016EFAA = 0x17a;
+    D_0016EFAC = 0x24b;
+    D_0016EFAE = 0x1bc;
+    D_0016EFB0 = -1;
+    D_0016EFB2 = func_00068EF0;
+    D_0016EFB6 = 1;
+    D_0016EFB7 = 1;
+
+    D_0016EFB8 = 0x1e0;
+    D_0016EFBA = 0x104;
+    D_0016EFBC = 0x244;
+    D_0016EFBE = 0x15c;
+    D_0016EFC0 = -1;
+    D_0016EFC2 = 0;
+    D_0016EFC6 = 0;
+    D_0016EFC7 = 1;
+
+    D_0016EFC8 = 0;
+    D_0016EFCA = 0;
+    D_0016EFCC = 2;
+    D_0016EFCE = 2;
+    D_0016EFD0 = -1;
+    D_0016EFD2 = func_000695A0;
+    D_0016EFD6 = 0;
+    D_0016EFD7 = 0;
+
+    D_0016EFD8 = 0;
+    D_0016EFDA = 0;
+    D_0016EFDC = 2;
+    D_0016EFDE = 2;
+    D_0016EFE0 = -1;
+    D_0016EFE2 = 0;
+    D_0016EFE6 = 0;
+    D_0016EFE7 = 0;
+
+    D_0016EFE8 = 0xf8;
+    D_0016EFEA = 0x39;
+    D_0016EFEC = 0x196;
+    D_0016EFEE = 0x48;
+    D_0016EFF0 = -1;
+    D_0016EFF2 = func_0006AB60;
+    D_0016EFF6 = 1;
+    D_0016EFF7 = 1;
+
+    D_0016EFF8 = 0x23c;
+    D_0016EFFA = 9;
+    D_0016EFFC = 0x280;
+    D_0016EFFE = 0x18;
+    D_0016F000 = -1;
+    D_0016F002 = func_0006AB60;
+    D_0016F006 = 1;
+    D_0016F007 = 1;
+}
+
 INCLUDE_ASM(func_0006B270);
 
 /* One 0x10-byte record of D_0016EF38: a screen rectangle with an optional draw callback. */
