@@ -8,7 +8,64 @@
 #include "common.h"
 
 INCLUDE_ASM(func_0004B8D0);
-INCLUDE_ASM(func_0004C060);
+
+struct unk_049C {
+    /* 0x000 */ s16 type;
+    /* 0x002 */ u8 pad_002[0x62];
+    /* 0x064 */ s16 unk_064;
+    /* 0x066 */ u8 pad_066[0x1A];
+    /* 0x080 */ s16 unk_080;
+    /* 0x082 */ u8 pad_082[0x5E];
+    /* 0x0E0 */ s16 unk_0E0;
+    /* 0x0E2 */ s16 unk_0E2;
+    /* 0x0E4 */ s16 unk_0E4;
+    /* 0x0E6 */ s16 unk_0E6;
+    /* 0x0E8 */ s16 unk_0E8;
+    /* 0x0EA */ s16 unk_0EA;
+    /* 0x0EC */ u8 pad_0EC[0x1CB];
+    /* 0x2B7 */ u8 unk_2B7;
+    /* 0x2B8 */ u8 pad_2B8[0x1E4];
+}; /* size: 0x49C */
+
+extern struct unk_049C tacrec_table[];
+extern struct unk_049C D_0011B360[];
+extern short D_00284DFE;
+extern short D_00284E00;
+extern short D_00284E02;
+extern short D_00284E04;
+extern short D_00284E06;
+extern short D_00284E08;
+
+short func_0004D870(short a, short b, short c, short d, short e, short f, short g, short i);
+void func_0004D360(short a, short b, short c, short d, short e, short f, short v, short i,
+                   struct unk_049C *rec);
+
+short func_0004C060(short a, short b, short c, short d, short e, short f, short g, short h, short i,
+                  short j)
+{
+    short result;
+    short v;
+    struct unk_049C *rec;
+    struct unk_049C *p;
+
+    result = 0;
+    v = 0;
+    rec = &tacrec_table[j];
+    if ((h == 0 && rec->unk_2B7 != 0) || rec->type == 3) {
+        v = func_0004D870(a, b, c, d, e, f, g, i);
+    }
+    func_0004D360(a, b, c, d, e, f, v, i, rec);
+    for (p = tacrec_table; p < D_0011B360; p++) {
+        if (p->type != -1 && p->unk_064 != 0 && p->unk_064 > p->unk_080 && p != rec &&
+            D_00284DFE < p->unk_0E6 && D_00284E00 > p->unk_0E0 &&
+            D_00284E02 < p->unk_0E8 && D_00284E04 > p->unk_0E2 &&
+            D_00284E06 < p->unk_0EA && D_00284E08 > p->unk_0E4) {
+            result = (short)(p - tacrec_table) + 1;
+            break;
+        }
+    }
+    return result;
+}
 
 struct unk_0056 {
     /* 0x00 */ u8 pad_00[0x47];
