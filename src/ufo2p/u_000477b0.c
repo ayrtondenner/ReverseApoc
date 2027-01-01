@@ -9,7 +9,6 @@
 
 INCLUDE_ASM(func_000477B0);
 INCLUDE_ASM(func_000477F0);
-INCLUDE_ASM(func_00047FB0);
 INCLUDE_ASM(func_000480B0);
 #include "common.h"
 
@@ -288,3 +287,38 @@ void func_00048860(void)
 
 INCLUDE_ASM(func_000488E0);
 INCLUDE_ASM(func_00048A10);
+
+struct unk_02D4 {
+    /* 0x000 */ u8 pad_000[4];
+    /* 0x004 */ s16 x[10];
+    /* 0x018 */ s16 y[10];
+    /* 0x02c */ u8 pad_02c[0x14];
+    /* 0x040 */ s16 kind[10];
+    /* 0x054 */ u8 pad_054[0x280];
+}; /* size: 0x2D4 */
+extern struct unk_02D4 D_001439E0[];
+extern s16 D_000E717C[];
+extern s16 D_000E7184;
+
+/*
+ * Last in the unit: the original row is followed by an unaligned jump table (0x00048074), and
+ * wcc386 pads a function to 16 bytes when another one follows it in the file.
+ * void: EAX only holds a leftover value at ret.
+ */
+void func_00047FB0(void)
+{
+    struct unk_02D4 *p;
+    s16 i, x, y, sprite;
+
+    p = &D_001439E0[D_000D5060];
+    for (i = 0; i < 10; i++) {
+        if (p->kind[i] != -1) {
+            x = p->x[i] - D_000D4D72;
+            y = p->y[i] - D_000D4D74;
+            if (x >= 0 && x < 80 && y >= 0 && y < 44) {
+                sprite = D_000E717C[D_000E7184];
+                ((void (*)(char *, s16, s16))func_000487A0)(D_00182DB4 + D_00182D68[sprite], x * 8, y * 8);
+            }
+        }
+    }
+}
