@@ -21,8 +21,8 @@ struct unk_0034 {
     /* 0x25 */ u8 pad_25;
     /* 0x26 */ s16 unk_26;
     /* 0x28 */ s16 unk_28;
-    /* 0x2A */ u8 unk_2A[4];
-    /* 0x2E */ u8 unk_2E[4];
+    /* 0x2A */ s32 unk_2A;
+    /* 0x2E */ s32 unk_2E;
     /* 0x32 */ u8 unk_32;
     /* 0x33 */ u8 pad_33;
 }; /* size: 0x34 */
@@ -33,9 +33,9 @@ extern short D_000D4CD6;
 extern short D_000D4CD8;
 extern short D_000D4CDA;
 extern short D_000D4CDC;
-extern short D_00183B00;
-extern short D_00183B02;
-extern unsigned short D_00183AF2;
+extern volatile short D_00183B00;
+extern volatile short D_00183B02;
+extern volatile unsigned short D_00183AF2;
 
 int func_00011430(void);
 int func_0002E710(struct unk_0034 *p, int x, int y, int z);
@@ -84,4 +84,47 @@ void func_0002E540(void)
     D_000D4CDC = sv[2];
 }
 
-INCLUDE_ASM(func_0002E640);
+struct unk_0034 *func_0002E640(int a, int b, int c, int d, int e, int f, signed char g,
+                               void (*h)(void), int i)
+{
+    struct unk_0034 *q;
+    struct unk_0034 *p;
+    struct unk_0034 *result;
+    int fl;
+
+    q = D_00141CA8;
+    p = 0;
+    if (q < D_00142668) {
+        do {
+            if (q->unk_20 == 0) {
+                p = q;
+                break;
+            }
+            q++;
+        } while (q < D_00142668);
+    }
+    result = p;
+    if (p != 0) {
+        p->a = a;
+        p->b = b;
+        p->c = c;
+        p->d = d;
+        p->g = g;
+        p->unk_26 = D_00183B02;
+        p->unk_28 = D_00183B00;
+        p->unk_2A = func_00011430();
+        p->unk_2E = i;
+        p->unk_20 = func_0002E710(p, D_00183B02, D_00183B00, D_00183AF2);
+        p->e = e;
+        p->f = f;
+        if (e == 0 && f == 0) {
+            fl = 1;
+        } else {
+            fl = 0;
+        }
+        result->unk_32 = 0;
+        result->unk_1C = fl;
+        result->cb = h;
+    }
+    return result;
+}
