@@ -46,7 +46,6 @@ int func_0001B8F0(struct unk_021E *p)
     return result;
 }
 
-INCLUDE_ASM(func_0001B9F0);
 INCLUDE_ASM(func_0001BBA0);
 INCLUDE_ASM(func_0001BD30);
 INCLUDE_ASM(func_0001BED0);
@@ -149,3 +148,55 @@ short func_0001CC80(void)
 }
 
  /* size: at least 0x21E */
+
+struct unk_0014 {
+    /* 0x00 */ s32 unk_00;
+    /* 0x04 */ s32 unk_04;
+    /* 0x08 */ s32 unk_08;
+    /* 0x0C */ s32 unk_0C;
+    /* 0x10 */ s32 *unk_10;
+}; /* size: 0x14 */
+
+extern struct unk_0014 D_000F2F60[];
+extern short *D_000E6C1C;
+extern int D_000E6C20;
+extern s32 *D_000E6C00;
+extern s32 *D_000E6D30;
+extern s32 *D_000E6080;
+
+/* void or int: EAX is not set before ret, so void */
+void func_0002712A(s32 *a, s32 *b, short c, short d);
+
+void func_0001B9F0(void)
+{
+    struct unk_0014 *p;
+    int x1;
+    int y1;
+    int x2;
+    int y2;
+    short i;
+    short width;
+    short height;
+
+    p =D_000F2F60;
+    D_000E6D30 = D_000E6C00;
+    for (i = 0; i < D_000E6C18; i++) {
+        s32 *src;
+
+        x2 = p->unk_04;
+        y2 = p->unk_0C;
+        x1 = p->unk_00;
+        y1 = p->unk_08;
+        width = x2 - x1;
+        height = y2 - y1;
+        p->unk_10 = D_000E6D30;
+        D_000E6C1C[D_000E6C20++] = x1 - D_000E6BF8;
+        D_000E6C1C[D_000E6C20++] = y1 - D_000E6BFC;
+        D_000E6C1C[D_000E6C20++] = x2 - D_000E6BF8;
+        D_000E6C1C[D_000E6C20++] = y2 - D_000E6BFC;
+        src = D_000E6080 + (y1 - D_000E6BFC) * 640 / 4 + (x1 - D_000E6BF8) / 4;
+        func_0002712A(D_000E6D30, src, height, width / 4);
+        D_000E6D30 += height * width / 4;
+        p++;
+    }
+}
