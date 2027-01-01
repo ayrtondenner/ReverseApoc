@@ -22,7 +22,7 @@ from reverseapoc import check, contextpack, driver, flags
 from reverseapoc.cflags import parse_cflags, select_rule
 from reverseapoc.check import CheckError, CheckResult, ExeLand, FunctionCheck
 from reverseapoc.cli import main as cli_main
-from reverseapoc.functions import FunctionRow, write_functions_csv
+from reverseapoc.functions import FunctionRow, SymbolRow, write_functions_csv, write_symbols_csv
 from reverseapoc.land import LandResult
 from reverseapoc.relocs import RelocResult
 from reverseapoc.status import lf_sha256
@@ -2207,6 +2207,219 @@ def test_approve_refuses_evidence_whose_c_is_missing(tmp_path):
     with pytest.raises(flags.FlagsError, match="checks/0005.c"):
         a.approve(["F-0001"])
     assert a.gate.calls == []
+
+
+# ---- a hand merge edits a hit's C (F-0075): no attempt's C is the landed one, so approve asks
+# the owner whose it was (`--credit PATH`) instead of dropping the co-author without a word ----
+
+LATER = "20261030-010101"
+HAND_EDITED = (_evidence(RUN, F50, 2), _evidence(LATER, F50, 1))  # F50's hits, Fable then GLM
+GLM = "z-ai/glm-5.3"
+GLM_LINE = "Co-Authored-By: GLM-5.3 <noreply@z.ai>"
+
+
+def _hit_c(a: Approval, evidence: str, data: bytes) -> None:
+    """The C that hit of one evidence path, in place of the landed text `_queued` puts there."""
+    path = a.repo / (evidence.removesuffix(".json") + ".c")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+def _hand_merged(tmp_path: Path, **changes) -> Approval:
+    """F-0001 lands F30 as Opus's attempt 3 wrote it and F50 as neither of its two hits did."""
+    a = approve_repo(tmp_path, records=(
+        _v2_attempt(F30, 3, requested=OPUS, pass_n=1),
+        _v2_attempt(F50, 2, requested=FABLE, pass_n=3),
+        _v2_attempt(F50, 1, requested=GLM, pass_n=2, run=LATER)))  # fmt: skip
+    for path in HAND_EDITED:
+        _hit_c(a, path, c_text(F50, marked=(F30,), tag="before the edit").encode())
+    fields = dict(functions=(F30, F50), evidence=(_evidence(RUN, F30, 3), *HAND_EDITED))
+    _requeue(a, c_text(F30, F50, tag="hit"), **{**fields, **changes})
+    a.gate.functions[UNIT] = (F30, F50)
+    return a
+
+
+def _refused(a: Approval, **kw) -> str:
+    """approve's refusal of F-0001: nothing written, no gate run."""
+    base, before = a.head(), a.files()
+    with pytest.raises(flags.FlagsError) as caught:
+        a.approve(["F-0001"], **kw)
+    assert a.head() == base and a.files() == before and a.gate.calls == []
+    return str(caught.value)
+
+
+def test_approve_refuses_a_function_no_attempts_c_landed_for(tmp_path):
+    """The refusal names the function, and the option and paths that give its credit."""
+    said = _refused(_hand_merged(tmp_path))
+    assert said.startswith("F-0001: ") and F30 not in said
+    assert "`flags approve`" in said
+    assert f"{F50}: --credit {HAND_EDITED[0]} or --credit {HAND_EDITED[1]}" in said
+
+
+def test_approve_names_every_function_that_lacks_a_credit(tmp_path):
+    a = _hand_merged(tmp_path)
+    _hit_c(a, _evidence(RUN, F30, 3), c_text(F30, tag="another text").encode())
+    said = _refused(a, credits=(HAND_EDITED[0],))
+    assert f"{F30}: --credit {_evidence(RUN, F30, 3)}" in said and f"{F50}: " not in said
+    said = _refused(a)
+    assert f"{F30}: --credit" in said and f"{F50}: --credit" in said
+
+
+@pytest.mark.parametrize(("credits", "trailers"), [
+    ((HAND_EDITED[0],), [OPUS_LINE, FABLE_LINE]),
+    (HAND_EDITED, [OPUS_LINE, GLM_LINE, FABLE_LINE]),  # in pass order, as byte-identical hits
+], ids=["one", "both"])  # fmt: skip
+def test_approve_lands_under_the_credit_the_owner_gives(tmp_path, credits, trailers):
+    """The named attempts' models co-author the commit, which says the owner named them. The
+    landed C is still no attempt's, so the function records attempts 0, a hand-matched row."""
+    a = _hand_merged(tmp_path)
+    assert a.approve(["F-0001"], credits=credits).landed == ("F-0001",)
+    assert _trailers(a) == trailers
+    assert [line for line in _message(a) if line.startswith("credit ")] == [
+        f"credit {F50}: {path} given by {OWNER} (its landed C is not proven this hit's)"
+        for path in credits]
+    assert a.gate.calls[0][-5:] == ["--attempts", "0", "--attempts", "0x00061F30=3", "--json"]
+
+
+@pytest.mark.parametrize("credit", [
+    _evidence(RUN, F30, 3),  # its C landed byte for byte: credited without being asked
+    _evidence(RUN, F50, 9),  # no evidence of the proposal
+], ids=["already-credited", "not-evidence"])  # fmt: skip
+def test_approve_refuses_a_credit_nothing_asks_for(tmp_path, credit):
+    said = _refused(_hand_merged(tmp_path), credits=(HAND_EDITED[0], credit))
+    assert f"--credit {credit}" in said and HAND_EDITED[0] not in said
+
+
+def test_approve_asks_nothing_for_c_a_credited_attempt_wrote(tmp_path):
+    """F50 rode along in the file of F30's attempt, and its own later hits only added evidence:
+    the landed C is that attempt's, which is credited."""
+    a = _hand_merged(tmp_path)
+    _hit_c(a, _evidence(RUN, F30, 3), c_text(F30, F50, tag="hit").encode())
+    assert a.approve(["F-0001"]).landed == ("F-0001",)
+    assert _trailers(a) == [OPUS_LINE]
+
+
+def test_approve_offers_the_attempt_whose_file_held_the_landed_c(tmp_path):
+    """The same, with F30 edited by hand: F30's attempt is the credit of both functions."""
+    a = _hand_merged(tmp_path)
+    path = _evidence(RUN, F30, 3)
+    _hit_c(a, path, c_text(F30, F50, tag="hit").replace("return a + ", "return a - ", 1).encode())
+    said = _refused(a)
+    assert f"{F30}: --credit {path};" in said
+    assert f"{F50}: " + " or ".join(f"--credit {hit}" for hit in (*HAND_EDITED, path)) in said
+    assert a.approve(["F-0001"], credits=(path,)).landed == ("F-0001",)
+    assert _trailers(a) == [OPUS_LINE]
+    assert [line for line in _message(a) if line.startswith("credit ")] == [
+        f"credit {F30}: {path} given by {OWNER} (its landed C is not proven this hit's)",
+        f"credit {F50}: {path} given by {OWNER} (this file held its landed C byte for byte)"]
+
+
+def _renamed(tmp_path: Path) -> Approval:
+    """_hand_merged with F50 named in symbols.csv: the re-gate names it so, as gate does, and its
+    attempt directory keeps the func_ placeholder."""
+    a = _hand_merged(tmp_path, functions=(F30, "MadeUpTotal_"))
+    _functions_csv(a.repo, "ufo2p", [(0x61F30, F30, "game", UNIT), (0x61F50, F50, "game", UNIT)])
+    write_symbols_csv(a.repo / "config" / "ufo2p" / "symbols.csv",
+                      [SymbolRow(0x61F50, "MadeUpTotal_", "func")], "UFO2P.EXE")  # fmt: skip
+    return a
+
+
+def test_approve_asks_the_credit_of_a_renamed_function(tmp_path):
+    assert f"MadeUpTotal_: --credit {HAND_EDITED[0]}" in _refused(_renamed(tmp_path))
+
+
+def test_approve_offers_the_file_that_held_a_renamed_functions_landed_c(tmp_path):
+    """The C still has the placeholder the queue no longer uses: both are one start."""
+    a = _renamed(tmp_path)
+    path = _evidence(RUN, F30, 3)
+    _hit_c(a, path, c_text(F30, F50, tag="hit").replace("return a + ", "return a - ", 1).encode())
+    offered = " or ".join(f"--credit {hit}" for hit in (*HAND_EDITED, path))
+    assert f"MadeUpTotal_: {offered}" in _refused(a)
+
+
+REWRITE_HIT = _evidence(RUN, KEEP, 2)
+
+
+def _rewrite_with_evidence(tmp_path: Path) -> Approval:
+    """F-0001 lands F30 as Opus wrote it and rewrites the matched KEEP, for which Fable's
+    attempt 2 hit with other C."""
+    a = approve_repo(tmp_path, records=(_v2_attempt(F30, 3, requested=OPUS, pass_n=1),
+                                        _v2_attempt(KEEP, 2, requested=FABLE)))  # fmt: skip
+    _commit_unit(a, COMMITTED_KEEP, [(0x60C50, KEEP, UNIT, "matched", "100.00"),
+                                     (0x61F30, F30, UNIT, "partial", "77.14")])  # fmt: skip
+    _hit_c(a, REWRITE_HIT, c_text(KEEP, tag="before the edit").encode())
+    _requeue(a, c_text(F30, marked=(F50,), tag="hit") + REWRITTEN_KEEP, rewrites=(KEEP,),
+             evidence=(_evidence(RUN, F30, 3), REWRITE_HIT))  # fmt: skip
+    a.gate.functions[UNIT] = (KEEP, F30)
+    return a
+
+
+def test_approve_says_that_a_rewrite_lands_without_its_hits_credit(tmp_path):
+    """A rewrite may come from the committed C, so no credit is required; the owner reads which
+    option gives it before anything is linted, gated or committed."""
+    a = _rewrite_with_evidence(tmp_path)
+    said = []
+    report = a.approve(["F-0001"], say=lambda line: said.append((line, len(a.gate.lints))))
+    assert report.landed == ("F-0001",) and _trailers(a) == [OPUS_LINE]
+    ((line, lints),) = said
+    assert line.startswith("F-0001: ") and "\n" not in line and lints == 0
+    assert f"{KEEP}: --credit {REWRITE_HIT}" in line
+
+
+def test_approve_takes_the_credit_of_a_rewrite(tmp_path):
+    a = _rewrite_with_evidence(tmp_path)
+    said = []
+    assert a.approve(["F-0001"], credits=(REWRITE_HIT,), say=said.append).landed == ("F-0001",)
+    assert said == [] and _trailers(a) == [OPUS_LINE, FABLE_LINE]
+    assert f"credit {KEEP}: {REWRITE_HIT} given by {OWNER} " in "\n".join(_message(a))
+
+
+def test_cli_approve_prints_the_credit_a_rewrite_lacks(tmp_path, monkeypatch, capsys):
+    a = _rewrite_with_evidence(tmp_path)
+    git = a.git()
+    monkeypatch.setattr(driver, "command_runner", lambda repo, **kw: a.gate)
+    monkeypatch.setattr(driver, "git_runner", lambda repo, **kw: git)
+    monkeypatch.delenv("REVERSEAPOC_CLAIM", raising=False)
+    assert cli_main(["flags", "approve", "F-0001", "--by", OWNER, "--repo", str(a.repo)]) == 0
+    assert f"--credit {REWRITE_HIT}" in capsys.readouterr().out.splitlines()[0]
+
+
+NOT_UTF_8 = c_text(F50, marked=(F30,), tag="caf\u00e9").encode("latin-1")
+
+
+def test_approve_passes_over_a_hit_that_is_not_utf_8(tmp_path):
+    """As propose does (_taken): C that is not UTF-8 is never the landed C, and another hit of
+    the function still is."""
+    a = _hand_merged(tmp_path)
+    _hit_c(a, HAND_EDITED[0], NOT_UTF_8)
+    _hit_c(a, HAND_EDITED[1], c_text(F30, F50, tag="hit").encode())
+    assert a.approve(["F-0001"]).landed == ("F-0001",)
+    assert _trailers(a) == [OPUS_LINE, GLM_LINE]
+
+
+def test_approve_names_the_hit_that_is_not_utf_8(tmp_path):
+    """The only hit of a function: refused with its file and why, and the owner can credit it."""
+    a = _hand_merged(tmp_path, evidence=(_evidence(RUN, F30, 3), HAND_EDITED[0]))
+    _hit_c(a, HAND_EDITED[0], NOT_UTF_8)
+    said = _refused(a)
+    assert f"{HAND_EDITED[0].removesuffix('.json')}.c: not UTF-8" in said
+    assert f"{F50}: --credit {HAND_EDITED[0]}" in said
+    assert a.approve(["F-0001"], credits=(HAND_EDITED[0],)).landed == ("F-0001",)
+    assert _trailers(a) == [OPUS_LINE, FABLE_LINE]
+
+
+def test_cli_approve_credit(tmp_path, monkeypatch, capsys):
+    a = _hand_merged(tmp_path)
+    git = a.git()
+    monkeypatch.setattr(driver, "command_runner", lambda repo, **kw: a.gate)
+    monkeypatch.setattr(driver, "git_runner", lambda repo, **kw: git)
+    monkeypatch.delenv("REVERSEAPOC_CLAIM", raising=False)
+    argv = ["flags", "approve", "F-0001", "--by", OWNER, "--repo", str(a.repo)]
+    assert cli_main(argv) == 2
+    assert f"--credit {HAND_EDITED[0]}" in capsys.readouterr().err
+    given = [part for path in HAND_EDITED for part in ("--credit", path)]
+    assert cli_main([*argv, *given]) == 0
+    assert _trailers(a) == [OPUS_LINE, GLM_LINE, FABLE_LINE]
 
 
 def test_cli_approve_refusal_exits_2(tmp_path, monkeypatch, capsys):

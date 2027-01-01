@@ -3149,7 +3149,7 @@ def _add_flags_command(sub: argparse._SubParsersAction) -> None:
 def _flags_approve(args: argparse.Namespace) -> int:
     """Exit 0 when every proposal landed, 1 when a lint or gate failed (restored, marked
     failed)."""
-    report = flags.approve(args.ids, args.by, repo=args.repo)
+    report = flags.approve(args.ids, args.by, repo=args.repo, credits=tuple(args.credit or ()))
     print(report.format())
     return report.exit_code
 
@@ -3176,6 +3176,11 @@ def _add_flags_owner_verbs(verbs: argparse._SubParsersAction) -> tuple:
     )
     ap.add_argument("ids", nargs="+", metavar="ID", help="e.g. F-0001; landed in this order")
     ap.add_argument("--by", required=True, metavar="NAME", help="the approving owner's name")
+    ap.add_argument("--credit", action="append", metavar="PATH",
+                    help="repeatable: the evidence path of an attempt whose C was edited by hand "
+                    "before landing, so its model is a co-author; approve refuses, naming the "
+                    "paths, while a function it matches needs one, and names them for a rewrite "
+                    "that lacks one")  # fmt: skip
     ap.set_defaults(flags_func=_flags_approve)
     df = verbs.add_parser(
         "default",

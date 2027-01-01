@@ -1134,6 +1134,61 @@ def test_splice_puts_the_intrinsic_pragma_after_a_carried_prototype(later: str):
     assert contextpack.splice_definition(spliced, "func_00010000", _INTRINSIC_SOURCE) == spliced
 
 
+_TWO_NAMES = "#pragma intrinsic(sqrt, abs)"
+_USES_SQRT = "int func_00010000(int a)\n{\n    return (int)sqrt((double)a);\n}\n"
+_USES_ABS = "int func_00010040(int a)\n{\n    return abs(a);\n}\n"
+
+
+@pytest.mark.parametrize("declared", ["int abs(int);\n", ""], ids=["in-both", "in-the-unit"])
+def test_splice_moves_every_declaration_a_moved_intrinsic_pragma_names(declared: str):
+    """The unit's `#pragma intrinsic(sqrt, abs)` moves above the function that needs it for
+    sqrt. `int abs(int);` goes with it, before it: left below, wcc386 ignores the pragma for
+    abs, which func_00010040 uses."""
+    own = f"int abs(int);\ndouble sqrt(double);\n{_TWO_NAMES}\n"
+    unit = f'#include "common.h"\n\nINCLUDE_ASM(func_00010000);\n\n{own}\n{_USES_ABS}'
+    source = f'#include "common.h"\n\n{declared}double sqrt(double);\n{_TWO_NAMES}\n\n{_USES_SQRT}'
+    spliced = contextpack.splice_definition(unit, "func_00010000", source)
+    assert spliced == (f'#include "common.h"\n\ndouble sqrt(double);\nint abs(int);\n{_TWO_NAMES}'
+                       f"\n\n{_USES_SQRT}\n\n{_USES_ABS}")  # fmt: skip
+    assert contextpack.splice_definition(spliced, "func_00010000", source) == spliced
+
+
+@pytest.mark.parametrize("size_t", ["typedef unsigned int size_t;", '#include "made_up.h"'],
+                         ids=["typedef", "header"])  # fmt: skip
+def test_splice_moves_what_a_moved_intrinsic_pragmas_declarations_use(size_t: str):
+    """A header is not read, so one that may declare what they use moves with them."""
+    pragma = "#pragma intrinsic(sqrt, memset)\n"
+    own = (f"{size_t}\nvoid *memset(void *, int, size_t);\n"
+           f"double sqrt(double);\n{pragma}")  # fmt: skip
+    unit = f'#include "common.h"\n\nINCLUDE_ASM(func_00010000);\n\n{own}'
+    source = f'#include "common.h"\n\ndouble sqrt(double);\n{pragma}\n{_USES_SQRT}'
+    spliced = contextpack.splice_definition(unit, "func_00010000", source)
+    at = _positions(spliced, size_t, "void *memset(", pragma, "int func_00010000(")
+    assert at == sorted(at)
+
+
+def test_in_address_order_keeps_a_two_name_intrinsic_pragma_after_its_declarations():
+    own = f"double sqrt(double);\nint abs(int);\n{_TWO_NAMES}\n"
+    later = _USES_ABS.replace("abs(a)", "a")
+    unit = f'#include "common.h"\n\n{later}\n{own}\n{_USES_SQRT}'
+    starts = {"func_00010000": 0x10000, "func_00010040": 0x10040}
+    text = contextpack.in_address_order(unit, starts.get)
+    assert text.startswith(f'#include "common.h"\n\n{own}\n{_USES_SQRT}')
+    assert text.count("int abs(int);") == text.count("#pragma") == 1
+
+
+def test_splice_leaves_a_declaration_whose_pragma_the_unit_does_not_hold():
+    """The unit calls abs with no pragma for it. `int abs(int);` stays below the carried pragma,
+    which wcc386 then ignores for abs, so the unit's own code keeps its call."""
+    unit = f'#include "common.h"\n\nINCLUDE_ASM(func_00010000);\n\nint abs(int);\n\n{_USES_ABS}'
+    source = (f'#include "common.h"\n\nint abs(int);\ndouble sqrt(double);\n{_TWO_NAMES}\n\n'
+              f"{_USES_SQRT}")  # fmt: skip
+    spliced = contextpack.splice_definition(unit, "func_00010000", source)
+    at = _positions(spliced, "double sqrt(double);", _TWO_NAMES, "int func_00010000(",
+                    "int abs(int);", _USES_ABS)  # fmt: skip
+    assert at == sorted(at)
+
+
 # ---- a prototype with and without `extern` is one declaration (C89 6.1.2.2, 6.5.1) ----
 
 CALLEE = "void func_00010010(void)"

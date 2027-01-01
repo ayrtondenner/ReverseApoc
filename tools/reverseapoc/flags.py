@@ -65,6 +65,7 @@ import tomllib
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -644,12 +645,12 @@ def _next_id(proposals: Iterable[Proposal]) -> str:
     return f"F-{max(numbers, default=0) + 1:04d}"
 
 
-def _hit_text(repo: Path, hit: Hit) -> str:
+def _hit_text(repo: Path, snapshot: Path) -> str:
     """The C that hit; a FlagsError naming its file when it is not UTF-8."""
     try:
-        return hit.snapshot.read_bytes().decode("utf-8")
+        return snapshot.read_bytes().decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise FlagsError(f"{_relative(repo, hit.snapshot)}: not UTF-8 ({exc})") from None
+        raise FlagsError(f"{_relative(repo, snapshot)}: not UTF-8 ({exc})") from None
 
 
 def _candidate(ctx: _Context, pid: str, hit: Hit) -> tuple[str, str, str]:
@@ -658,7 +659,7 @@ def _candidate(ctx: _Context, pid: str, hit: Hit) -> tuple[str, str, str]:
     in that order, the C as it hit and why."""
     data, why = hit.snapshot.read_bytes(), ""
     try:
-        text = _hit_text(ctx.repo, hit)
+        text = _hit_text(ctx.repo, hit.snapshot)
         ordered = _ordered(ctx, hit.exe, text, _relative(ctx.repo, hit.snapshot))
         data = data if ordered == text else ordered.encode("utf-8")
     except FlagsError as exc:
@@ -743,7 +744,7 @@ def _taken(repo: Path, hits: Sequence[Hit]) -> list[Hit]:
 
     def agrees(name: str, hit: Hit) -> bool:
         try:
-            return _declares_as_committed(committed, name, _hit_text(repo, hit))
+            return _declares_as_committed(committed, name, _hit_text(repo, hit.snapshot))
         except FlagsError:
             return False
 
@@ -804,7 +805,8 @@ def _merge(repo: Path, ctx: _Context, existing: Proposal, hit: Hit) -> Proposal:
     path = repo / existing.candidate
     hitting = f"{hit.evidence.removesuffix('.json')}.c"
     try:
-        text = _spliced(path.read_bytes().decode("utf-8"), hit.function, _hit_text(repo, hit))
+        text = _spliced(path.read_bytes().decode("utf-8"), hit.function,
+                        _hit_text(repo, hit.snapshot))  # fmt: skip
     except FlagsError as exc:
         return _failed(merged, str(exc))
     except contextpack.SpliceConflict as exc:
@@ -1984,15 +1986,45 @@ def _check_owner(by: str, today: str) -> None:
         raise FlagsError(f"today {today!r} is not YYYY-MM-DD")
 
 
-def _hitting_attempts(repo: Path, p: Proposal, landed: str) -> list[tuple[str, str, str, int]]:
-    """(run, exe, function, attempt) of every attempt whose C the candidate holds: its hit's
-    checks/NNNN.c defines its function as the landed text `landed` does. A later hit of a
-    function the candidate already held only adds evidence (_merge), so its attempt wrote none
-    of the landed C (review 2026-11-20, F-0077)."""
+Attempt = tuple[str, str, str, int]  # (run, exe, function, attempt) of an evidence path
+
+
+@dataclass(frozen=True)
+class _Credit:
+    """One evidence path that can credit a function no hitting attempt wrote (_uncredited)."""
+
+    function: str  # as the proposal names it
+    path: str
+    attempt: Attempt
+    held: bool  # the path's file held the function's landed C byte for byte
+
+    def line(self, by: str) -> str:
+        why = ("this file held its landed C byte for byte" if self.held
+               else "its landed C is not proven this hit's")  # fmt: skip
+        return f"credit {self.function}: {self.path} given by {by} ({why})"
+
+
+def _options(choices: Mapping[str, Sequence[_Credit]]) -> str:
+    """What to write for each function of `choices`: `NAME: --credit PATH or --credit PATH`."""
+    return "; ".join(f"{name}: " + " or ".join(f"--credit {c.path}" for c in ways)
+                     for name, ways in choices.items())  # fmt: skip
+
+
+def _hitting_attempts(repo: Path, p: Proposal, landed: str, credits: Sequence[str]
+                      ) -> tuple[list[Attempt], list[_Credit], str]:  # fmt: skip
+    """Every attempt whose C the candidate holds: its hit's checks/NNNN.c defines its function
+    as the landed text `landed` does. A later hit of a function the candidate already held only
+    adds evidence (_merge), so its attempt wrote none of the landed C (review 2026-11-20,
+    F-0077); C that is not UTF-8 never is the landed C, as in _taken. Then the credits that
+    `credits` names for the functions left without an attempt (_uncredited), and the line that
+    says which rewrites have none ("" for no such rewrite): one may come from the committed C,
+    so it is told, not refused."""
     if not p.evidence:
         raise FlagsError(f"{p.id} has no evidence; the model that wrote its C is unknown")
     held = contextpack.definitions(landed)
-    out = []
+    attempts: dict[str, Attempt] = {}
+    wrote: dict[str, set[str]] = {}  # the landed definitions each path's C holds as they landed
+    unread: dict[str, str] = {}
     for path in p.evidence:
         found = _EVIDENCE.fullmatch(path)
         if found is None:
@@ -2003,13 +2035,70 @@ def _hitting_attempts(repo: Path, p: Proposal, landed: str) -> list[tuple[str, s
         if not (repo / snapshot).is_file():
             raise FlagsError(f"{p.id}: {snapshot}, the C that hit, is missing; whether that "
                              "attempt wrote the landed C is unknown")  # fmt: skip
-        mine = contextpack.definitions((repo / snapshot).read_bytes().decode("utf-8")).get(function)
-        if mine is not None and function in held and held[function].source == mine.source:
-            out.append((run, exe, function, int(n)))
-    if not out:
+        attempts[path] = (run, exe, function, int(n))
+        try:
+            mine = contextpack.definitions(_hit_text(repo, repo / snapshot))
+        except FlagsError as exc:
+            mine, unread[path] = {}, str(exc)
+        wrote[path] = {name for name, new in mine.items()
+                       if name in held and held[name].source == new.source}  # fmt: skip
+    hits = [path for path, (_, _, function, _) in attempts.items() if function in wrote[path]]
+    choices = _uncredited(repo, p, attempts, wrote, hits)
+    given = [c for ways in choices.values() for c in ways if c.path in credits]
+    lacking = {name: ways for name, ways in choices.items()
+               if name not in {c.function for c in given}}  # fmt: skip
+    _refuse_uncredited(p, {name: ways for name, ways in lacking.items() if name in p.functions},
+                       unread)  # fmt: skip
+    if not hits and not given:
         raise FlagsError(f"{p.id}: no evidence attempt's C is in the landed text; the model that "
                          "wrote it is unknown")  # fmt: skip
-    return out
+    told = (f"{p.id}: no credited attempt wrote the rewritten C of {', '.join(lacking)} byte for "
+            "byte, so it lands with no co-author of its own; if it comes from a hit, the option "
+            f"that credits it is {_options(lacking)}") if lacking else ""  # fmt: skip
+    return [attempts[path] for path in hits], given, told
+
+
+def _uncredited(repo: Path, p: Proposal, attempts: Mapping[str, Attempt],
+                wrote: Mapping[str, set[str]], hits: Sequence[str]
+                ) -> dict[str, list[_Credit]]:  # fmt: skip
+    """Each function the proposal matches or rewrites that has evidence, but whose landed C no
+    attempt of `hits` (the credited paths) wrote: a hand merge edited it (F-0075's cast dropped
+    its model from the commit without a word). With it, the credits it can take: its own hits,
+    then any path whose file held its landed C. Functions compare by start, since a re-gate
+    names a renamed one by its symbols.csv name and its evidence by the placeholder."""
+    ctx = _Context(repo)
+
+    def key(name: str) -> int | str:
+        return ctx.start(p.exe, name) or name
+
+    held = {path: {key(name) for name in names} for path, names in wrote.items()}
+    credited = {start for path in hits for start in held[path]}
+    own = {path: key(attempt[2]) for path, attempt in attempts.items()}
+    choices = {}
+    for name in (*p.functions, *p.rewrites):
+        start = key(name)
+        if start in credited or start not in own.values():
+            continue
+        paths = [path for path in attempts if own[path] == start]
+        paths += [path for path in attempts if own[path] != start and start in held[path]]
+        choices[name] = [_Credit(name, path, attempts[path], start in held[path])
+                         for path in paths]  # fmt: skip
+    return choices
+
+
+def _refuse_uncredited(p: Proposal, missing: Mapping[str, Sequence[_Credit]],
+                       unread: Mapping[str, str]) -> None:  # fmt: skip
+    """Refused while a function the proposal matches lacks a credit (`missing`, of _uncredited):
+    the message names every such function, with the options to write. `unread`: why a path's C
+    could not be read."""
+    if missing:
+        notes = "".join(f" ({unread[c.path]})" for ways in missing.values() for c in ways
+                        if c.path in unread)  # fmt: skip
+        raise FlagsError(f"{p.id}: no credited attempt wrote the landed C of {', '.join(missing)} "
+                         "byte for byte (as after a hand merge), so its co-author is unknown; "
+                         "run `flags approve` again with the option of each attempt that C comes "
+                         "from, at least one per function: "
+                         f"{_options(missing)}{notes}")  # fmt: skip
 
 
 AttemptKey = tuple[str, str, int | str, int]  # (run, exe, start or function name, attempt)
@@ -2061,12 +2150,13 @@ def _transcript_model(repo: Path, run: str, exe: str, function: str, n: int) -> 
 
 
 def _coauthors(repo: Path, p: Proposal, models: Mapping[AttemptKey, AttemptModel],
-               hitting: Sequence[tuple[str, str, str, int]]) -> tuple[str, ...]:  # fmt: skip
+               hitting: Sequence[Attempt]) -> tuple[str, ...]:  # fmt: skip
     """Ruling F33 (07-30): the Co-Authored-By line of each model that wrote the candidate (the
-    `hitting` attempts, _hitting_attempts), through driver.coauthor, one per distinct model in
-    pass order (then evidence order). An attempt with no record is a cut-off session: its
-    transcript names the model (owner ruling, 2026-11-07) and, its pass unknown, it sorts
-    first. With neither, or with a model the co-author table does not name, it is refused."""
+    `hitting` attempts and those the owner credits, _hitting_attempts), through
+    driver.coauthor, one per distinct model in pass order (then evidence order). An attempt
+    with no record is a cut-off session: its transcript names the model (owner ruling,
+    2026-11-07) and, its pass unknown, it sorts first. With neither, or with a model the
+    co-author table does not name, it is refused."""
     found: list[tuple[int, int, str]] = []
     for index, (run, exe, function, n) in enumerate(hitting):
         key = _evidence_key(run, exe, function, n)
@@ -2121,6 +2211,8 @@ class _Landing:
     coauthors: tuple[str, ...]  # one Co-Authored-By line per model (ruling F33)
     attempts: int  # gate's --attempts N for a function with no hitting attempt of its own
     own: Mapping[int, int] = dataclasses.field(default_factory=dict)  # start -> its own (R1)
+    credits: tuple[_Credit, ...] = ()  # what the owner's --credit gave (_uncredited)
+    told: str = ""  # the rewrites that land with no credit, said before anything is written
 
     @property
     def unit_rel(self) -> str:
@@ -2128,12 +2220,13 @@ class _Landing:
 
 
 def _approvable(repo: Path, proposals: Sequence[Proposal], ids: Sequence[str],
-                sha_now: str) -> list[_Landing]:  # fmt: skip
+                sha_now: str, credits: Sequence[str] = ()) -> list[_Landing]:  # fmt: skip
     """D-12: every refusal before anything is written. Each ID must be regated with exit 0 on
     today's cflags.txt (a batch's own appends do not count: each rule names one exact unit),
     its C as re-gated, no two on one unit, every committed definition of the unit kept byte for
     byte (_refuse_matched_rewrite), no row its gate could match reserved (_refuse_reserved),
-    and the model of its attempts known. A batch
+    and the model of its attempts known, a hand-edited function's through `credits`, each of
+    which must be one a named proposal can take (_uncredited). A batch
     proposal (07-48c) has no attempt: its C was written by its author, so it has no co-author
     and lands with gate's attempts 0 (BY_HAND_ATTEMPTS); attempts.jsonl is not read for it."""
     by_id = {p.id: p for p in proposals}
@@ -2165,18 +2258,25 @@ def _approvable(repo: Path, proposals: Sequence[Proposal], ids: Sequence[str],
             continue
         if models is None:
             models = _attempt_models(repo / driver.ATTEMPT_LOG)
-        hitting = _hitting_attempts(repo, p, landed)
-        out.append(_Landing(p, source, _coauthors(repo, p, models, hitting), BY_HAND_ATTEMPTS,
-                            _own_attempts(repo, p, hitting)))  # fmt: skip
+        hitting, given, told = _hitting_attempts(repo, p, landed, credits)
+        out.append(_Landing(p, source,
+                            _coauthors(repo, p, models, [*hitting, *(c.attempt for c in given)]),
+                            BY_HAND_ATTEMPTS, _own_attempts(repo, p, hitting),
+                            tuple(given), told))  # fmt: skip
+    taken = {c.path for land in out for c in land.credits}
+    stray = [path for path in credits if path not in taken]
+    if stray:
+        raise FlagsError(f"--credit {' --credit '.join(stray)}: not evidence of a function of "
+                         f"{' '.join(ids)} that can take a credit (one can only when no "
+                         "credited attempt wrote its landed C byte for byte)")  # fmt: skip
     return out
 
 
-def _own_attempts(repo: Path, p: Proposal, hitting: Sequence[tuple[str, str, str, int]]
-                  ) -> dict[int, int]:  # fmt: skip
+def _own_attempts(repo: Path, p: Proposal, hitting: Sequence[Attempt]) -> dict[int, int]:
     """Owner ruling R1 (2026-11-21): start -> the attempt number of each function's own hitting
     attempt (the larger when byte-identical C hit more than once, R3). A function whose C rode
-    along with a sibling's attempt has none, so gate gives it BY_HAND_ATTEMPTS, as a
-    hand-matched row."""
+    along with a sibling's attempt, or was edited by hand after its own (_uncredited), has none,
+    so gate gives it BY_HAND_ATTEMPTS, as a hand-matched row."""
     ctx: _Context | None = None
     own: dict[int, int] = {}
     for _, _, function, n in hitting:
@@ -2370,6 +2470,7 @@ def _approve_message(land: _Landing, by: str, today: str) -> str:
     lines += [_rewrite_line(p, name) for name in p.rewrites]
     lines += [f"sibling {text}" for text in p.siblings]
     lines += [f"evidence {path}" for path in p.evidence]
+    lines += [credit.line(by) for credit in land.credits]
     by_whom = ([f"{MATCHED_BY_KEY} {p.author}"] if p.source == BATCH
                else [*land.coauthors, driver.MATCHED_BY])  # fmt: skip
     lines += ["", *by_whom, f"{APPROVED_TRAILER} {by} ({p.id}, {today})"]
@@ -2540,9 +2641,13 @@ class _Approver:
         write_atomic(doc, _with_doc_rows(doc.read_bytes().decode("utf-8"), [row]).encode("utf-8"))
 
 
+_print_now = partial(print, flush=True)  # a landing takes minutes: a line must not wait for it
+
+
 def approve(ids: Sequence[str], by: str, *, repo: Path, today: str | None = None,
             runner: Runner | None = None, git: Git | None = None, queue: Path | None = None,
-            env: Mapping[str, str] | None = None) -> ApproveReport:  # fmt: skip
+            env: Mapping[str, str] | None = None, credits: Sequence[str] = (),
+            say: Callable[[str], None] = _print_now) -> ApproveReport:  # fmt: skip
     """The owner's approval (D-12, D-13, D-32): for each ID in the given order, append its rule
     to config/cflags.txt, copy its C (the reduced variant when the re-gate reverted functions)
     to src/<exe>/<unit>.c, add its docs/matching.md row, run the container C89 `lint` of the
@@ -2553,9 +2658,12 @@ def approve(ids: Sequence[str], by: str, *, repo: Path, today: str | None = None
     failed lint (or one that cannot run) or a failed gate restores every file byte for byte,
     fails the proposal and stops the batch (exit 1). Everything is refused before any write
     unless each ID is regated with exit 0 on today's cflags.txt, its C is as re-gated, its
-    landing would match no row of a reserved benchmark set, no two IDs share a unit,
+    landing would match no row of a reserved benchmark set, no two IDs share a unit, each
+    function with evidence has an attempt that wrote its landed C byte for byte or one that
+    `credits` names (evidence paths; the owner's word after a hand merge, _uncredited),
     REVERSEAPOC_CLAIM is unset and build/driver/drive.lock is free (held
-    throughout)."""
+    throughout). A rewrite with evidence that lacks such a credit is not refused: `say` gets
+    one line per proposal naming each and its options, before the first landing."""
     repo = Path(repo)
     queue = Path(queue) if queue is not None else repo / QUEUE
     today = today or date.today().isoformat()
@@ -2564,13 +2672,15 @@ def approve(ids: Sequence[str], by: str, *, repo: Path, today: str | None = None
     lock = hold_drive_lock(repo)
     try:
         proposals = read_queue(queue)
-        landings = _approvable(repo, proposals, ids, cflags_sha256(repo / CFLAGS))
+        landings = _approvable(repo, proposals, ids, cflags_sha256(repo / CFLAGS), credits)
         approver = _Approver(repo, queue, by, today, runner or driver.command_runner(repo),
                              git or driver.git_runner(repo), proposals)  # fmt: skip
         _table_rows_end((repo / MATCHING_DOC).read_text(encoding="utf-8").splitlines())
         for land in landings:
             refuse_dirty(approver.git, [r for r in approver.paths(land.proposal)
                                         if r != _relative(repo, queue)])  # fmt: skip
+        for told in filter(None, (land.told for land in landings)):
+            say(told)
         return _approve_all(approver, landings)
     finally:
         lock.release()

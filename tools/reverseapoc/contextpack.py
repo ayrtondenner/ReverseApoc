@@ -973,6 +973,22 @@ def _compared(item: _Item) -> str:
     return found[1] if found and item.declared == {found[2]} else text
 
 
+def _pragma_declarations(mine: Sequence[_Item], pragmas: Sequence[_Item], end: int, function: str
+                         ) -> list[_Item]:  # fmt: skip
+    """What must move up with `pragmas`, the unit's copies after `end` of one `#pragma
+    intrinsic`: the unit's declarations of every name it lists, with what those use, that lie
+    between `end` and the last copy. Every #include there but common.h moves too, needed or
+    not: headers are not read here, and one may declare a type those declarations use. A
+    declaration after the last copy stays: the unit's own code was compiled with the pragma
+    ignored for it."""
+    if not pragmas:
+        return []
+    names = " ".join(sorted(pragmas[-1].used))
+    between = [item for item in mine if end <= item.span[0] < pragmas[-1].span[0]]
+    return [item for item in _needed(between, names, function)
+            if item.kind in (DECL, MACRO, INCLUDE)]  # fmt: skip
+
+
 def _carried(unit: str, span: tuple[int, int], function: str, needed: Sequence[_Item]
              ) -> tuple[list[str], list[tuple[int, int]]]:  # fmt: skip
     """splice_definition's declarations: (the texts of `needed` to put at `span`, in file
@@ -980,9 +996,10 @@ def _carried(unit: str, span: tuple[int, int], function: str, needed: Sequence[_
     holds before `span` stays where it is; one that only declares `function` is left to its
     definition; a prototype and its definition's head are put there once. A `#pragma intrinsic`
     of a name put there goes after it even when the unit holds one before `span`: wcc386 ignores
-    the pragma when a prototype of the name follows it. SpliceConflict names each name an item
-    declares that the unit declares otherwise. The unit's items inside `span` (the definition
-    replaced) are not compared."""
+    the pragma when a prototype of the name follows it. So the unit's own pragma, moved up from
+    after `span`, takes the declarations of its other names with it (_pragma_declarations).
+    SpliceConflict names each name an item declares that the unit declares otherwise. The unit's
+    items inside `span` (the definition replaced) are not compared."""
     start, end = span
     mine = [item for item in _items(unit) if not start <= item.span[0] < end]
     carried: list[str] = []
@@ -1003,9 +1020,17 @@ def _carried(unit: str, span: tuple[int, int], function: str, needed: Sequence[_
             continue
         seen.add(key)
         put |= names
+        after = [m for m in same  # a definition stays put, and so does what is before
+                 if m.kind != DEF and m.span[0] >= end]  # fmt: skip
+        pragmas = after if item.kind == INTRINSIC else []
+        for m in _pragma_declarations(mine, pragmas, end, function):
+            moved.append(m.span)
+            put |= m.declared
+            if _compared(m) not in seen:
+                seen.add(_compared(m))
+                carried.append(m.text)
         carried.append(item.text)
-        moved += [m.span for m in same  # a definition stays put, and so does what is before
-                  if m.kind != DEF and m.span[0] >= end]  # fmt: skip
+        moved += [m.span for m in after]
     if clashes:
         raise SpliceConflict(", ".join(dict.fromkeys(clashes)))
     return carried, moved
