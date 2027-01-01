@@ -19,7 +19,10 @@ struct unk_049C {
     /* 0x020 */ s16 field_20;
     /* 0x022 */ s16 pad_22;
     /* 0x024 */ s16 field_24;
-    /* 0x026 */ u8 pad_26[0x3E];
+    /* 0x026 */ u8 pad_26[0x1F];
+    /* 0x045 */ u8 field_45;
+    /* 0x046 */ u8 pad_46[0xC];
+    /* 0x052 */ s8 field_52[0x12]; /* length not known; bounded by field_64 */
     /* 0x064 */ s16 field_64;
     /* 0x066 */ u8 pad_66[0x1A];
     /* 0x080 */ s16 field_80;
@@ -35,7 +38,10 @@ struct unk_049C {
     /* 0x0EE */ s16 field_EE;
     /* 0x0F0 */ s16 pad_F0;
     /* 0x0F2 */ s16 field_F2;
-    /* 0x0F4 */ u8 pad_F4[0x1C8];
+    /* 0x0F4 */ u8 pad_F4[0xC];
+    /* 0x100 */ u16 field_100;
+    /* 0x102 */ u16 field_102;
+    /* 0x104 */ u8 pad_104[0x1B8];
     /* 0x2BC */ u8 field_2BC;
     /* 0x2BD */ u8 field_2BD;
     /* 0x2BE */ u8 pad_2BE[0x1BB];
@@ -111,7 +117,6 @@ void func_0005F130(s16 arg0, s16 arg1, s16 arg2, s16 arg3)
 }
 
 INCLUDE_ASM(func_0005F240);
-INCLUDE_ASM(func_0005FA90);
 
 extern s16 D_000E4C20;
 extern char D_000E4C28[];
@@ -132,6 +137,46 @@ void func_00057D20(struct unk_049C *p);
 char *func_0005B360(u16 idx, u16 count);
 void func_00062F50(int a, int b, int c, int d);
 void func_00088410(struct unk_049C *p);
+void func_0005B0E0(struct unk_049C *p);
+
+/* void: EAX holds no one value at ret; the callers decide. */
+void func_0005FA90(struct unk_049C *p, s16 amount, s16 index)
+{
+    if (p->field_20 == D_000E6D60 && p->field_24 == D_000E6D62) {
+        strcpy(D_000E4C28, func_0005B360(0x18, 5));
+        strcat(D_000E4C28, p->name);
+        func_00037400(D_000E4C28, (s8)p->field_AA, (s8)p->field_AC, (s8)p->field_AE, -1, 5);
+        D_00292DE8 = 1;
+    }
+    if (p->field_45 <= 1) {
+        if (index == 0) {
+            if (amount > 5) {
+                amount = 5;
+            }
+            if (amount > p->field_100 - 1) {
+                amount = p->field_100 - 1;
+            }
+            if (amount + p->field_52[index] > 5) {
+                amount = 5 - p->field_52[index];
+            }
+            p->field_52[index] += amount;
+            func_0005B0E0(p);
+            if (p->field_102 > p->field_100) {
+                p->field_102 = p->field_100;
+            }
+        } else {
+            p->field_52[index] += amount;
+            if (p->field_52[index] > 5) {
+                p->field_52[index] = 5;
+            }
+        }
+    } else {
+        p->field_52[index] += amount;
+        if (p->field_52[index] > 5) {
+            p->field_52[index] = 5;
+        }
+    }
+}
 
 void func_0005FC20(struct unk_049C *p)
 {
