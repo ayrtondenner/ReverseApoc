@@ -9,7 +9,6 @@
 
 INCLUDE_ASM(func_000642E0);
 INCLUDE_ASM(func_000645C0);
-INCLUDE_ASM(func_00064660);
 INCLUDE_ASM(func_00064770);
 
 struct unk_049C {
@@ -60,6 +59,34 @@ extern struct unk_0012 D_002B2854[];
 /* D_002B2854 + 1: the same 0x12-stride table seen from its link byte */
 extern struct unk_0012 D_002B2855[];
 extern struct unk_000C D_002B2E70[];
+
+void func_00059540(s16 idx, int a, int b);
+
+/* void: EAX is only scratch at ret */
+void func_00064660(struct unk_049C *p, int amount) {
+    struct unk_0030 *rec;
+    struct unk_000C *st;
+    int i;
+    int row;
+    int id;
+
+    rec = D_000EA2BE;
+    row = p - tacrec_table;
+    for (i = 0; i < 0x2EE; i++, rec++) {
+        id = rec->id;
+        if (id == -1) continue;
+        if (rec->row != row) continue;
+        if (D_002B2854[id].kind != 2) continue;
+        st = &D_002B2E70[D_002B2855[id].kind];
+        if (st->state != 8) continue;
+        if (amount < rec->count) {
+            rec->count -= amount;
+            return;
+        }
+        amount -= rec->count;
+        func_00059540(i, -1, 0);
+    }
+}
 
 /* void: EAX is only the loop counter at ret */
 void func_000646F0(struct unk_049C *p) {
