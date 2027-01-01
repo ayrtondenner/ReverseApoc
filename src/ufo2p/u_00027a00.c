@@ -71,7 +71,66 @@ int func_00028160(int r_eax)
 }
 
 INCLUDE_ASM(func_00028180);
-INCLUDE_ASM(func_000281A0);
+struct unk_0EB4 {
+    /* 0x000 */ s16 count;
+    /* 0x002 */ s16 unk_002;
+    /* 0x004 */ u16 x[40];
+    /* 0x054 */ u16 w[40];
+    /* 0x0A4 */ u16 y[40];
+    /* 0x0F4 */ u16 h[40];
+    /* 0x144 */ u16 unk_144[40];
+    /* 0x194 */ char text[40][81];
+    /* 0xE3C */ u16 unk_E3C[40];
+    /* 0xE8C */ u8 state[40];
+};
+extern unsigned short D_000D4CD6;
+extern unsigned short D_000D4CD8;
+extern unsigned short D_000D4CDA;
+extern unsigned short D_000D4CDC;
+char *strcpy(char *, const char *);
+#pragma intrinsic(strcpy)
+void func_000286A0(unsigned short, unsigned short, unsigned short, unsigned short,
+                   unsigned short, int, char *);
+
+void func_000281A0(unsigned short x, unsigned short y, unsigned short w, unsigned short h,
+                   unsigned short arg5, char *text, struct unk_0EB4 *list, unsigned short arg8)
+{
+    unsigned short old_x2;
+    unsigned short old_y2;
+    unsigned short old_x;
+    unsigned short old_y;
+    short i;
+
+    old_x = D_000D4CD6;
+    old_x2 = D_000D4CDA;
+    old_y = D_000D4CD8;
+    old_y2 = D_000D4CDC;
+    i = list->count;
+    if (i < 40) {
+        list->x[i] = x;
+        list->y[i] = y;
+        list->w[i] = w;
+        list->h[i] = h;
+        list->unk_144[i] = arg5;
+        list->unk_E3C[i] = arg8;
+        if (list->state[i] != 0 && list->state[i] != 1) list->state[i] = 0;
+        strcpy(list->text[i], text);
+        D_000D4CD6 = x;
+        D_000D4CDA = x + w;
+        D_000D4CD8 = y;
+        D_000D4CDC = y + h;
+        if (list->state[i] == 0) {
+            func_000286A0(x, y, w, h, arg5, 0, text);
+        } else {
+            func_000286A0(x, y, w, h, arg5, 1, text);
+        }
+        list->count++;
+    }
+    D_000D4CD6 = old_x;
+    D_000D4CDA = old_x2;
+    D_000D4CD8 = old_y;
+    D_000D4CDC = old_y2;
+}
 INCLUDE_ASM(func_00028320);
 INCLUDE_ASM(func_000286A0);
 INCLUDE_ASM(func_00028AC0);
