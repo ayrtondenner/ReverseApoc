@@ -49,7 +49,9 @@ void func_000A0E60(int a)
 /* A record of tacrec_table; only the fields func_000A0C60 reads are known (partial). */
 struct unk_049C {
     /* 0x000 */ s16 id;
-    /* 0x002 */ u8 pad_002[0xA8];
+    /* 0x002 */ u8 pad_002[0x5F];
+    /* 0x061 */ u8 unk_61;
+    /* 0x062 */ u8 pad_062[0x48];
     /* 0x0AA */ s16 x;
     /* 0x0AC */ s16 y;
     /* 0x0AE */ u8 pad_0AE[0x12];
@@ -243,7 +245,37 @@ int func_000A10A0(struct unk_02B6 *p)
 }
 
 INCLUDE_ASM(func_000A1150);
-INCLUDE_ASM(func_000A1280);
+extern struct unk_049C D_0011B360[];
+extern signed char D_0033492F[][0x29];
+
+void func_000A1280(struct unk_049C *self)
+{
+    struct unk_049C *rec;
+    signed char *cell;
+    int dx;
+    int dy;
+    int v;
+
+    if (func_000A10A0((struct unk_02B6 *)self)) {
+        memset(D_003345BD, 0, 0x691);
+        for (rec = tacrec_table; rec < D_0011B360; rec++) {
+            if (rec->id != -1) {
+                dx = rec->x;
+                dx -= self->x;
+                dy = self->y;
+                dy = rec->y - dy;
+                if (abs(dx) <= 0x14 && abs(dy) <= 0x14) {
+                    cell = &D_0033492F[dy][dx];
+                    v = *cell + rec->unk_61 / 2;
+                    if (v >= 0xe) {
+                        v = 0xe;
+                    }
+                    *cell = v;
+                }
+            }
+        }
+    }
+}
 
 
 /* 18-byte records indexed by the short argument: byte 0x00 compared with 2, byte 0x01 an index. */
