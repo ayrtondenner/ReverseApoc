@@ -9,7 +9,6 @@
 
 INCLUDE_ASM(func_00040B40);
 INCLUDE_ASM(func_00040B70);
-INCLUDE_ASM(func_00040CB0);
 
 extern u8 *D_000E6080;
 extern int func_00063C90(u8 *unit, int side, int target);
@@ -47,6 +46,42 @@ void func_00040BF0(int side, u8 *unit)
         dst[640] = color;
         dst += step;
     }
+}
+
+extern short D_000E4D74;
+extern short D_000E4D76;
+extern short D_000E4D78;
+extern short D_000E4D7A;
+
+extern void func_00026197(void);
+
+/* void: EAX only holds the last restored value at ret. */
+void func_00040CB0(int side, void *unit)
+{
+    int x1;
+    int y1;
+    int x2;
+    int y2;
+
+    x1 = D_000E4D74;
+    y1 = D_000E4D76;
+    x2 = D_000E4D78;
+    y2 = D_000E4D7A;
+    D_000E4D76 = 0x1da;
+    D_000E4D7A = 0x1dc;
+    if (side == 0) {
+        D_000E4D74 = 0x106;
+        D_000E4D78 = 0x138;
+    } else {
+        D_000E4D74 = 0x148;
+        D_000E4D78 = 0x17a;
+    }
+    func_00040BF0(side, unit);
+    func_00026197();
+    D_000E4D74 = x1;
+    D_000E4D76 = y1;
+    D_000E4D78 = x2;
+    D_000E4D7A = y2;
 }
 
 extern void func_00027841(int x1, int y1, int x2, int y2, int color);
