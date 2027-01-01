@@ -8,8 +8,51 @@
 #include "common.h"
 
 INCLUDE_ASM(func_0001DBE0);
-INCLUDE_ASM(func_0001DCD0);
+
+extern short D_000E4D74;
+extern short D_000E4D76;
+extern short D_000E4D78;
+extern short D_000E4D7A;
+extern unsigned char *D_000E6080;
+extern int D_002BB550[];
+extern int D_002BBF50[];
+extern void func_0001DAC0(int a1, int a2, int a3, int a4);
+extern void func_0001DBE0(int a1, int a2, int a3, int a4);
+extern void func_00027C6D(int a1, int a2);
+
+/* Returns void: nothing sets EAX for a result before the ret. */
+void func_0001DCD0(int x1, int y1, int x2, int y2)
+{
+    int x;
+    int t;
+    int row;
+    int ofs;
+
+    func_0001DAC0(D_000E4D76, y1, D_000E4D7A, y2);
+    func_0001DBE0(D_000E4D74, x1, D_000E4D78, x2);
+    if (y2 < y1) {
+        t = y2;
+        y2 = y1;
+        y1 = t;
+    }
+    if (x2 < x1) {
+        t = x2;
+        x2 = x1;
+        x1 = t;
+    }
+    ofs = y1 * 640;
+    for (; y1 != y2; y1++) {
+        row = D_002BBF50[y1];
+        for (x = x1; x != x2; x++) {
+            func_00027C6D(x + ofs, (D_000E6080 + row)[D_002BB550[x]]);
+        }
+        ofs += 640;
+    }
+}
+
 INCLUDE_ASM(func_0001DED0);
+
+
 struct unk_049C {
     /* 0x00 */ s16 kind;
     /* 0x02 */ u8 pad_02[0x62];
