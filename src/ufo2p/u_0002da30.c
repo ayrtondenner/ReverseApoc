@@ -9,39 +9,52 @@
 
 INCLUDE_ASM(func_0002DA30);
 INCLUDE_ASM(func_0002DCE0);
-INCLUDE_ASM(func_0002DFA0);
+struct unk_0006 {
+    /* 0x000 */ s16 x;
+    /* 0x002 */ s16 y;
+    /* 0x004 */ s16 state;
+};
+struct unk_0104 {
+    /* 0x000 */ s32 unk_000[64];
+    /* 0x100 */ s32 unk_100[1];
+};
+extern struct unk_0104 *D_00182D78;
+extern s32 *D_00182D5C;
+extern short D_000D4CD6;
+extern short D_000D4CD8;
+extern short D_000D4CDA;
+extern short D_000D4CDC;
+void func_0007B2E7(s32 *a, unsigned short b, unsigned short c);
+
+void func_0002DFA0(struct unk_0006 *p)
+{
+    struct unk_0104 *t = D_00182D78;
+    int index;
+    int *base;
+
+    D_000D4CD6 = p->x;
+    D_000D4CD8 = p->y;
+    D_000D4CDA = D_000D4CD6 + 0x12;
+    D_000D4CDC = D_000D4CD8 + 0x10;
+    func_0007B2E7((index = t->unk_100[p->state], base = D_00182D5C, base += index), D_000D4CD6, D_000D4CD8);
+}
+
 INCLUDE_ASM(func_0002E020);
 INCLUDE_ASM(func_0002E030);
 INCLUDE_ASM(func_0002E100);
 INCLUDE_ASM(func_0002E280);
 
-struct unk_0006 {
-    /* 0x00 */ s16 x;
-    /* 0x02 */ s16 y;
-    /* 0x04 */ s16 state;
-}; /* size: 0x6 */
 
 struct unk_0242 {
     /* 0x000 */ struct unk_0006 entries[96];
     /* 0x240 */ s16 count;
 }; /* size: 0x242 */
 
-struct unk_0104 {
-    /* 0x000 */ s32 unk_000[64];
-    /* 0x100 */ s32 unk_100[1];
-}; /* size: at least 0x104 */
 
-extern short D_000D4CD6;
-extern short D_000D4CD8;
-extern short D_000D4CDA;
-extern short D_000D4CDC;
 extern volatile short D_000D4CE0;
 extern volatile short D_000D4CE2;
-extern s32 *D_00182D5C;
-extern struct unk_0104 *D_00182D78;
 extern volatile short D_00183AF2;
 void func_000B5B70(int a, int b, int c, int d, int e);
-void func_0007B2E7(s32 *a, unsigned short b, unsigned short c);
 void func_0001695B(void);
 void func_000B5E30(void);
 void func_000B5FD0(void);
@@ -107,4 +120,3 @@ void func_0002E310(short a, short b, short c, short d, unsigned char e, struct u
 
 INCLUDE_ASM(func_0002E350);
 
- /* size: 0x9 */
