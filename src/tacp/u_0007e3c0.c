@@ -7,7 +7,6 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_0007E3C0);
 INCLUDE_ASM(func_0007E4E0);
 
 int func_0007FCD0(int a, int x, int b, int n, int c)
@@ -107,6 +106,47 @@ int func_00080110(struct unk_049C *p, int index)
     bonus = p->f7c == 3 ? 200 : 0;
     extra = p->f2e != -1 ? 1000 : 0;
     return (int)sqrt((double)(score * score + damage * damage + skill * skill + bonus * bonus + extra * extra));
+}
+
+extern u8 D_0027A808;
+short func_0005AE80(int index);
+
+int func_0007E3C0(int recIndex, int index)
+{
+    int v;
+    u8 *rec;
+    u8 *entry;
+    int k, n, q, d, num, r;
+
+    rec = (u8 *)tacrec_table + recIndex * 0x49C;
+    entry = D_000EA2BE + index * 0x30;
+    v = rec[0x71];
+    if (index == *(short *)(rec + 0x32) || index == *(short *)(rec + 0x34)) {
+        if (entry[5] == 1) {
+            v = v * 9 / 10;
+        }
+        if ((rec[0x45] == 0 || rec[0x45] == 1) && rec[(k = 3 - entry[5]) + 0x52] != 0) {
+            v = v / 4;
+        }
+    } else {
+        if ((rec[0x45] == 0 || rec[0x45] == 1) && rec[0x54] != 0 && rec[0x55] != 0) {
+            v = v / 4;
+        }
+    }
+    if (D_0027A808 == 0) {
+        n = func_0005AE80(index);
+    } else {
+        n = 0;
+    }
+    q = v * 49 * v / 25;
+    d = q - n * n;
+    num = (v * 7 / 160 + 16) * d;
+    q += n * 128 * n;
+    r = num / q;
+    if (r <= 0) {
+        r = 0;
+    }
+    return r;
 }
 
 INCLUDE_ASM(func_00080310);
