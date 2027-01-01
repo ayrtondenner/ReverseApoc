@@ -227,14 +227,17 @@ INCLUDE_ASM(func_00072360);
 INCLUDE_ASM(func_000724B0);
 void func_00071900(void);
 struct unk_007C {
-    /* 0x00 */ s32 field_00;
-    /* 0x04 */ s32 field_04;
-    /* 0x08 */ s32 pad_08[2];
-    /* 0x10 */ s32 field_10;
-    /* 0x14 */ s32 field_14;
-    /* 0x18 */ s32 pad_18[23];
-    /* 0x74 */ s32 field_74;
-    /* 0x78 */ s32 field_78;
+    /* 0x000 */ s32 field_00;
+    /* 0x004 */ s32 field_04;
+    /* 0x008 */ u8 pad_008[0x8];
+    /* 0x010 */ s32 field_10;
+    /* 0x014 */ s32 field_14;
+    /* 0x018 */ u8 pad_018[0x18];
+    /* 0x030 */ s32 unk_30;
+    /* 0x034 */ s32 unk_34;
+    /* 0x038 */ u8 pad_038[0x3C];
+    /* 0x074 */ s32 field_74;
+    /* 0x078 */ s32 field_78;
 };
 extern char D_000D26E8[];
 extern char D_000D26F0[];
@@ -280,7 +283,33 @@ void func_00072850(void)
     func_0002F7F0(a, b, D_00182D5C + D_00182D78->field_10, 0, D_00248DAC, &D_001A44CC);
 }
 
-INCLUDE_ASM(func_00072AA0);
+void func_00071460(void);
+void func_00071740(void);
+
+void func_00072AA0(void)
+{
+    s32 a;
+    s32 b;
+
+    D_000D4CD6 = 0x221;
+    D_000D4CDA = 0x237;
+    D_000D4CD8 = 0x7B;
+    D_000D4CDC = 0x1BD;
+    func_000181A6(0x221, 0x7B, 0x237, 0x1BD);
+    func_0002E430();
+    func_0002F220();
+    func_0002E470(D_00182CB0);
+    func_0002E640(0x25A, 0x28, 0x280, 0x50, 0, D_00182D5C + D_00182D78->unk_34, 0, func_00071460, (int)func_00063800(0x26, 0x75));
+    func_0002E640(0x25A, 0x50, 0x280, 0x78, 0, D_00182D5C + D_00182D78->unk_30, 0, func_00071740, (int)func_00063800(0x26, 0x76));
+    func_0002E640(0x25A, 0x78, 0x280, 0x9F, 0, D_00182D5C + D_00182D78->field_74, 0, func_00071900, (int)func_00063800(0x26, 0x4B));
+    func_0002E640(0x25A, 0xA0, 0x280, 0xC7, 0, D_00182D5C + D_00182D78->field_78, 0, func_00071940, (int)func_00063800(0x26, 0x42));
+    func_0002E640(0x25A, 0x1BB, 0x280, 0x1E0, 0, D_00182D5C + D_00182D78->field_14, func_000B7800(D_000D26E8), func_00071450, 0);
+    func_0002E640(0x25A, 0x1BB, 0x280, 0x1E0, 0, D_00182D5C + D_00182D78->field_14, func_000B7800(D_000D26F0), func_00071450, 0);
+    a = func_0002E640(0x21E, 0x63, 0x234, 0x7B, 0, D_00182D5C + D_00182D78->field_04, func_000B7800(D_000D26F8), 0, 0);
+    b = func_0002E640(0x21E, 0x1BD, 0x234, 0x1D3, 0, D_00182D5C + D_00182D78->field_00, func_000B7800(D_000D26FC), 0, 0);
+    func_0002F7F0(a, b, D_00182D5C + D_00182D78->field_10, 0, D_00248DAC, &D_001A44CC);
+}
+
 INCLUDE_ASM(func_00072DB0);
 
 extern s32 D_001A44D4;
