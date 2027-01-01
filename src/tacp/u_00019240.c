@@ -52,8 +52,6 @@ INCLUDE_ASM(func_0001BED0);
 INCLUDE_ASM(func_0001C100);
 INCLUDE_ASM(func_0001C250);
 INCLUDE_ASM(func_0001C410);
-INCLUDE_ASM(func_0001C6A0);
-
 struct unk_049C {
     /* 0x000 */ u8 pad_000[0xAE];
     /* 0x0AE */ s16 unk_0AE;
@@ -67,8 +65,7 @@ struct unk_049C {
     /* 0x0CA */ u8 pad_0CA[0x26];
     /* 0x0F0 */ s16 unk_0F0;
     /* 0x0F2 */ u8 pad_0F2[0x3AA];
-}; /* size: 0x49C */
-
+};
 extern struct unk_049C tacrec_table[];
 extern short D_001B24AC[];
 extern short D_000E6D44;
@@ -78,9 +75,214 @@ extern int D_000E6BFC;
 extern short D_000E6C18;
 extern unsigned char D_000E9E3E;
 extern unsigned char D_0027A804;
-
 void func_000A73D0(void);
 void func_000A72F0(void);
+extern short D_000E4D70;
+extern short D_000E4D72;
+extern short D_000E4D74;
+extern short D_000E4D76;
+extern short D_000E4D78;
+extern short D_000E4D7A;
+extern short D_000E6BF6;
+extern short D_000E6C1A;
+extern int D_000E6C20;
+extern short D_002B6F68;
+extern short D_002B6F6A;
+void func_00016820(void);
+void func_00017630(void);
+void func_00019FA0(void);
+void func_0001B9F0(void);
+void func_0001BED0(void);
+void func_0001C100(short a);
+void func_0001C250(void);
+void func_0001D5F0(void);
+void func_00026197(void);
+void func_000275A9(short h);
+void func_000275E7(short h);
+void func_0002763D(short w);
+void func_00027678(short w);
+void func_000276CD(short w, short h);
+void func_0002772F(short w, short h);
+void func_00027793(short w, short h);
+void func_000277DD(short w, short h);
+void func_0005CA80(void);
+int abs(int);
+#pragma intrinsic(abs)
+
+void func_0001C6A0(void)
+{
+    struct unk_049C *p;
+    short oldy;
+    short oldx;
+    short dy;
+    short dx;
+    short ax;
+    short ay;
+    short w;
+    short changed;
+    short sx;
+    short sy;
+
+    oldx = D_000E6BF8;
+    oldy = D_000E6BFC;
+    changed = 0;
+    p = &tacrec_table[D_001B24AC[D_000E6D44]];
+    if (D_0027A804 != 0 && D_000E9E3E != 0) {
+        D_000E6C18 = -1;
+        D_000E9E3E = 0;
+    }
+    if (D_000E6C18 == -1) {
+        D_000E4D76 = 0;
+        D_000E4D74 = 0;
+        D_000E4D78 = 640;
+        D_000E4D7A = 352;
+        func_00016820();
+        D_000E6C20 = 0;
+    } else {
+        func_0001BED0();
+        func_0001D5F0();
+    }
+    D_000E6BF8 = p->unk_0BA - p->unk_0BC - 320;
+    D_000E6BFC = (p->unk_0BA + p->unk_0BC) / 2 - p->unk_0BE - 176;
+    D_000E6BFC += p->unk_0AE * 40;
+    D_000E6BFC -= p->unk_0C8 / 2;
+    sy = D_000E6BFC - D_000E6BF8 / 2 - 680;
+    sx = D_000E6BF8 + sy + 320;
+    D_002B6F6A = sx / 24;
+    D_000E4D70 = sx % 24;
+    D_002B6F68 = sy / 24;
+    D_000E4D72 = sy % 24;
+    D_000E6BF6 = D_000E6BF8 % 2;
+    if (D_000E4D6E != p->unk_0AE) {
+        D_000E4D6E = p->unk_0AE;
+        changed = 1;
+    }
+    dx = D_000E6BF8 - oldx;
+    dy = D_000E6BFC - oldy;
+    ay = abs(dy);
+    ax = w = abs(dx);
+    if (ay > 240 || ax > 300 || changed != 0) {
+        func_000A73D0();
+        func_000A72F0();
+        D_000E4D74 = 0;
+        D_000E4D76 = 0;
+        D_000E4D78 = 640;
+        D_000E4D7A = 352;
+        func_00016820();
+    } else if (dy == 0 && dx < 0) {
+        func_00027678(w);
+        D_000E4D74 = 0;
+        D_000E4D76 = 0;
+        if (w < 4)
+            D_000E4D78 = 4;
+        else
+            D_000E4D78 = w;
+        D_000E4D7A = 352;
+        func_00016820();
+    } else if (dy == 0 && dx > 0) {
+        func_0002763D(ax);
+        if (ax < 4)
+            D_000E4D74 = 636;
+        else
+            D_000E4D74 = 640 - ax;
+        D_000E4D76 = 0;
+        D_000E4D78 = 640;
+        D_000E4D7A = 352;
+        func_00016820();
+    } else if (dy < 0 && dx == 0) {
+        func_000275E7(ay);
+        D_000E4D74 = 0;
+        D_000E4D76 = 0;
+        D_000E4D78 = 640;
+        D_000E4D7A = ay;
+        func_00016820();
+    } else if (dy > 0 && dx == 0) {
+        func_000275A9(ay);
+        D_000E4D74 = 0;
+        D_000E4D76 = 352 - ay;
+        D_000E4D78 = 640;
+        D_000E4D7A = 352;
+        func_00016820();
+    } else if (dy < 0 && dx > 0) {
+        func_000276CD(ax, ay);
+        D_000E4D74 = 0;
+        D_000E4D76 = 0;
+        D_000E4D78 = 640;
+        D_000E4D7A = ay;
+        func_00016820();
+        if (ax < 4)
+            D_000E4D74 = 636;
+        else
+            D_000E4D74 = 640 - ax;
+        D_000E4D76 = ay;
+        D_000E4D78 = 640;
+        D_000E4D7A = 352;
+        func_00016820();
+    } else if (dy < 0 && dx < 0) {
+        func_0002772F(ax, ay);
+        D_000E4D74 = 0;
+        D_000E4D76 = 0;
+        D_000E4D78 = 640;
+        D_000E4D7A = ay;
+        func_00016820();
+        D_000E4D74 = 0;
+        D_000E4D76 = 0;
+        if (ax < 4)
+            D_000E4D78 = 4;
+        else
+            D_000E4D78 = ax;
+        D_000E4D7A = 352;
+        func_00016820();
+    } else if (dy > 0 && dx > 0) {
+        func_00027793(ax, ay);
+        if (ax < 4)
+            D_000E4D74 = 636;
+        else
+            D_000E4D74 = 640 - ax;
+        D_000E4D76 = 0;
+        D_000E4D78 = 640;
+        D_000E4D7A = 352;
+        func_00016820();
+        D_000E4D74 = 0;
+        D_000E4D76 = 352 - ay;
+        D_000E4D78 = 640 - ax;
+        D_000E4D7A = 352;
+        func_00016820();
+    } else if (dy > 0 && dx < 0) {
+        func_000277DD(ax, ay);
+        D_000E4D74 = 0;
+        D_000E4D76 = 352 - ay;
+        D_000E4D78 = 640;
+        D_000E4D7A = 352;
+        func_00016820();
+        D_000E4D74 = 0;
+        D_000E4D76 = 0;
+        if (ax < 4)
+            D_000E4D78 = 4;
+        else
+            D_000E4D78 = ax;
+        D_000E4D7A = 352 - ay;
+        func_00016820();
+    }
+    func_0001C250();
+    func_0005CA80();
+    func_00019FA0();
+    if (D_000E6C18 > 0)
+        func_0001B9F0();
+    else
+        D_000E6C20 = 0;
+    func_0001C100(D_000E6C1A);
+    func_00017630();
+    D_000E4D74 = 0;
+    D_000E4D76 = 0;
+    D_000E4D78 = 640;
+    D_000E4D7A = 352;
+    func_00026197();
+}
+
+ /* size: 0x49C */
+
+
 void func_0001CF70(void);
 
 short func_0001CC80(void)
@@ -159,7 +361,6 @@ struct unk_0014 {
 
 extern struct unk_0014 D_000F2F60[];
 extern short *D_000E6C1C;
-extern int D_000E6C20;
 extern s32 *D_000E6C00;
 extern s32 *D_000E6D30;
 extern s32 *D_000E6080;
