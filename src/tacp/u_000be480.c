@@ -7,30 +7,29 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_000BE780);
 INCLUDE_ASM(func_000BE9C0);
 INCLUDE_ASM(func_000BEC00);
 
 /* One record of tacrec_table (stride 0x49C); only the fields the hits read are named. */
 struct unk_049C {
     /* 0x000 */ s16 id;
-    /* 0x002 */ u8 pad_002[4];
+    /* 0x002 */ u8 pad_002[0x4];
     /* 0x006 */ char unk_006[0x1A];
     /* 0x020 */ s16 unk_020;
-    /* 0x022 */ s16 pad_022;
+    /* 0x022 */ u8 pad_022[0x2];
     /* 0x024 */ s16 unk_024;
     /* 0x026 */ u8 pad_026[0xC];
     /* 0x032 */ s16 unk_032;
     /* 0x034 */ s16 unk_034;
     /* 0x036 */ u8 pad_036[0x24];
     /* 0x05A */ u8 unk_05A;
-    /* 0x05B */ u8 pad_05B[9];
+    /* 0x05B */ u8 pad_05B[0x9];
     /* 0x064 */ s16 unk_064;
     /* 0x066 */ u8 pad_066[0xC];
     /* 0x072 */ u8 unk_072;
-    /* 0x073 */ u8 pad_073[9];
+    /* 0x073 */ u8 pad_073[0x9];
     /* 0x07C */ u8 unk_07C;
-    /* 0x07D */ u8 pad_07D[3];
+    /* 0x07D */ u8 pad_07D[0x3];
     /* 0x080 */ s16 unk_080;
     /* 0x082 */ u8 pad_082[0x28];
     /* 0x0AA */ s16 unk_0AA;
@@ -44,7 +43,7 @@ struct unk_049C {
     /* 0x0CC */ u16 unk_0CC;
     /* 0x0CE */ u8 pad_0CE[0x20];
     /* 0x0EE */ s16 unk_0EE;
-    /* 0x0F0 */ u8 pad_0F0[2];
+    /* 0x0F0 */ u8 pad_0F0[0x2];
     /* 0x0F2 */ s16 unk_0F2;
     /* 0x0F4 */ s16 unk_0F4;
     /* 0x0F6 */ u8 pad_0F6[0x10];
@@ -53,7 +52,7 @@ struct unk_049C {
     /* 0x214 */ s16 unk_214;
     /* 0x216 */ s16 unk_216;
     /* 0x218 */ s16 unk_218;
-    /* 0x21A */ u8 pad_21A[2];
+    /* 0x21A */ u8 pad_21A[0x2];
     /* 0x21C */ s16 unk_21C;
     /* 0x21E */ u8 pad_21E[0xA];
     /* 0x228 */ s16 unk_228;
@@ -256,14 +255,106 @@ void func_000BFD40(s16 idx)
     p->unk_05A = 0;
 }
 
+struct unk_000E {
+    /* 0x00 */ s16 unk_00;
+    /* 0x02 */ u8 pad_02[0xC];
+};
+extern struct unk_000E D_00127D90[];
+extern struct unk_000E D_001300D0[];
 extern int D_000E6BF8;
 extern int D_000E6BFC;
+void func_000581C0(void);
+void func_0006CAE0(struct unk_049C *p);
+void func_000BF930(int count);
+
+void func_000BE780(struct unk_049C *p, int idx)
+{
+    struct unk_049C *q;
+    struct unk_000E *r;
+    int seen;
+    int visible;
+    int done;
+    int y;
+    int x;
+    int w;
+    int h;
+    u32 t;
+
+    q = &tacrec_table[idx];
+    seen = p->unk_020 == D_000E6D60 || p->unk_25E[D_000E6D60] != 0
+        || q->unk_020 == D_000E6D60 || q->unk_25E[D_000E6D60] != 0;
+    if (seen) {
+        visible = 0;
+        x = q->unk_0B0;
+        y = q->unk_0B4 - q->unk_0B8;
+        w = q->unk_0CA;
+        h = q->unk_0CC;
+        if (x > D_000E6BF8 && D_000E6BF8 + 0x280 > x + w
+                && y > D_000E6BFC && y + h < D_000E6BFC + 0x160
+                && q->unk_0AE == D_000E4D6E) {
+            visible = 1;
+        }
+        if (!visible) {
+            func_000406E0(q->unk_0AA, q->unk_0AC, q->unk_0AE);
+        } else {
+            func_0003D0B0();
+        }
+        D_000E4D74 = 0;
+        D_000E4D78 = 0x280;
+        D_000E4D76 = 0;
+        D_000E4D7A = 0x1e0;
+        D_00284CEE = 0;
+        func_000BA340();
+        if (D_002B0024 == 0) {
+            func_00013E40(D_000E6CDC, D_000E452C);
+        }
+        D_002B0024 = 1;
+        func_0003BC00();
+        memcpy(D_000E4D7C, D_000E597C, 0x300);
+        func_000267BB(D_000E4D7C);
+        func_000260A0();
+        D_002B0000 = 1;
+    }
+    t = clock_read_ticks() + 1;
+    while (clock_read_ticks() < t) {
+    }
+    func_0006CAE0(p);
+    do {
+        func_00013AB0();
+        t = clock_read_ticks();
+        if (seen) {
+            func_00036DE0();
+            func_000B9BA0();
+            func_0003A430();
+        }
+        func_000581C0();
+        func_0005EFD0();
+        func_0005CA10();
+        func_00080440();
+        t++;
+        while (clock_read_ticks() < t) {
+        }
+        func_000AFDF0();
+        func_000AFC50();
+        done = 1;
+        for (r = D_00127D90; r < D_001300D0; r++) {
+            if (r->unk_00 != 0) {
+                done = 0;
+                break;
+            }
+        }
+    } while (!done);
+    if (seen) {
+        func_000BF930(9);
+    }
+}
+
+
 extern int D_00336024;
 
 void func_0004F0E0(struct unk_049C *p, s16 x, s16 y, s16 z);
 int func_000BADA0(struct unk_049C *p, int arg1, int arg2, int arg3);
 void func_000BEC00(int idx);
-void func_000BF930(int count);
 
 /* void: EAX holds nothing meaningful at ret. */
 void func_000BE480(struct unk_049C *p, int target)
