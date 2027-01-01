@@ -68,7 +68,27 @@ void func_0009F8E0(void)
     func_0001695B();
 }
 
-INCLUDE_ASM(func_0009FA20);
+extern s32 D_0012ED88;
+
+void func_0009FA20(void)
+{
+    D_000D4CD6 = 0x1AD;
+    D_000D4CDA = 0x23D;
+    D_000D4CD8 = 0x33;
+    D_000D4CDC = 0x7B;
+    func_000181A6(0x1AD, 0x33, 0x23D, 0x7B);
+    func_0006B8B0(D_0012ED88 % 4 * 36 + 0x1AD, D_0012ED88 / 4 * 36 + 0x33, 0x24, 0x24, -4);
+    func_0001695B();
+    D_000D4CD6 = 0x1A6;
+    D_000D4CDA = 0x244;
+    D_000D4CD8 = 0x7D;
+    D_000D4CDC = 0x8C;
+    func_000181A6(0x1A6, 0x7D, 0x244, 0x8C);
+    D_000D4D14 = 0x1F5;
+    func_00027020((int)(char *)D_000D942E[D_0012ED88].pad_002, 0, 0x1F5, 0x7D, 0);
+    func_0001695B();
+}
+
 INCLUDE_ASM(func_0009FB60);
 INCLUDE_ASM(func_0009FDF0);
 extern int D_0012ED98;
@@ -125,7 +145,6 @@ extern struct unk_000C *D_0017FB4C;
 extern s32 D_0012E730[][4];
 extern s32 D_0012E7B0[][4];
 extern s32 D_0012E830[][4];
-extern s32 D_0012ED88;
 extern s32 D_0012ED90;
 int sprintf(char *s, const char *fmt, ...);
 void *memset(void *s, int c, u32 n);
