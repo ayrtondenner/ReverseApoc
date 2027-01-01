@@ -150,5 +150,31 @@ int func_0007E3C0(int recIndex, int index)
 }
 
 INCLUDE_ASM(func_00080310);
-INCLUDE_ASM(func_000803A0);
+struct unk_001E {
+    /* 0x00 */ s16 f0;
+    /* 0x02 */ u8 pad_02[0x1C];
+};
+extern u8 D_000EA2C1;
+extern u8 D_000EA2C4;
+extern s16 D_000EA2CE;
+extern struct unk_001E D_001C9810[];
+short func_0007E4E0(int a, int b, int c, int d, int e, int f, int g, int h, int i, int j, int k);
+
+int func_000803A0(int a, int b, int c, int d, int e, int f, int g, int h, int i, int j)
+{
+    int old_c1, old_c4, old_ce;
+    int result;
+
+    old_c1 = D_000EA2C1;
+    old_c4 = D_000EA2C4;
+    old_ce = D_000EA2CE;
+    result = func_0007E4E0(a, b, c, d, e, f, g, 0, h, i, j);
+    if (result == 0) {
+        D_001C9810[D_000EA2CE - 1].f0 = -1;
+    }
+    D_000EA2C1 = old_c1;
+    D_000EA2C4 = old_c4;
+    D_000EA2CE = old_ce;
+    return result == 0;
+}
 INCLUDE_ASM(func_00080440);
