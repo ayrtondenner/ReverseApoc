@@ -136,7 +136,127 @@ void func_000AD4E0(s16 arg0, s16 arg1)
 
 INCLUDE_ASM(func_000AD630);
 INCLUDE_ASM(func_000ADA30);
-INCLUDE_ASM(func_000ADBF0);
+struct unk_000C {
+    /* 0x00 */ s32 unk_00;
+    /* 0x04 */ s32 unk_04;
+    /* 0x08 */ s32 unk_08;
+};
+struct unk_005C {
+    /* 0x00 */ s32 unk_00;
+    /* 0x04 */ s32 unk_04;
+    /* 0x08 */ s32 unk_08;
+    /* 0x0C */ s32 unk_0C;
+    /* 0x10 */ s32 unk_10;
+    /* 0x14 */ s32 unk_14;
+    /* 0x18 */ s32 unk_18;
+    /* 0x1C */ s32 unk_1C;
+    /* 0x20 */ struct unk_000C unk_20[5];
+};
+extern struct unk_005C D_000F5248[];
+extern int D_002440C4;
+u16 func_0005CD00(s16 arg0);
+int func_000AE050(s16 arg0, int arg1, int arg2);
+int func_000B4B20(int arg0);
+
+int func_000ADBF0(s16 arg0, s16 arg1)
+{
+    struct unk_005C *p;
+    int saved;
+    int result;
+    int flag;
+    int ok;
+    int id;
+    int i;
+    int j;
+
+    saved = D_002440C4;
+    result = 1;
+    if (arg1 != -1) {
+        p = &D_000F5248[arg1];
+        flag = 0;
+        if (p->unk_00 != -1 && func_0005CD00(100) <= p->unk_04) {
+            ok = 1;
+            if (arg0 == 1) {
+                ok = func_000B4B20(p->unk_00);
+            }
+            if (ok != 0) {
+                flag = 1;
+            }
+        }
+        if (flag != 0) {
+            id = p->unk_00;
+            if (id != -1) {
+                if (D_002440C4 < 500) {
+                    func_000AE050(arg0, id, 0);
+                } else {
+                    result = 0;
+                }
+            }
+            id = p->unk_08;
+            if (id != -1) {
+                for (i = 0; i < p->unk_0C; i++) {
+                    if (D_002440C4 < 500) {
+                        func_000AE050(arg0, id, 2);
+                    } else {
+                        result = 0;
+                    }
+                }
+            }
+        }
+        if (flag == 0 || p->unk_14 == 100) {
+            flag++;
+        } else {
+            flag = 0;
+            if (p->unk_14 != 0 && func_0005CD00(100) <= p->unk_14) {
+                flag = 1;
+            }
+        }
+        if (flag != 0) {
+            id = p->unk_10;
+            if (id != -1) {
+                if (D_002440C4 < 500) {
+                    func_000AE050(arg0, id, flag - 1);
+                } else {
+                    result = 0;
+                }
+                id = p->unk_18;
+                if (id != -1) {
+                    for (i = 0; i < p->unk_1C; i++) {
+                        if (D_002440C4 < 500) {
+                            func_000AE050(arg0, id, 2);
+                        } else {
+                            result = 0;
+                        }
+                    }
+                }
+            }
+        }
+        for (i = 0; i < 5; i++) {
+            id = p->unk_20[i].unk_00;
+            if (id != -1) {
+                for (j = 0; j < p->unk_20[i].unk_08; j++) {
+                    if (func_0005CD00(100) <= p->unk_20[i].unk_04) {
+                        ok = 1;
+                        if (arg0 == 1) {
+                            ok = func_000B4B20(id);
+                        }
+                        if (ok != 0) {
+                            if (D_002440C4 < 500) {
+                                func_000AE050(arg0, id, 2);
+                            } else {
+                                result = 0;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (result == 0) {
+        D_002440C4 = saved;
+    }
+    return result;
+}
 INCLUDE_ASM(func_000ADE30);
 INCLUDE_ASM(func_000AE050);
 
