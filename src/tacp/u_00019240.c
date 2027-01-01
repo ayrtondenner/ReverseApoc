@@ -47,7 +47,84 @@ int func_0001B8F0(struct unk_021E *p)
 }
 
 INCLUDE_ASM(func_0001BBA0);
-INCLUDE_ASM(func_0001BD30);
+struct unk_0014 {
+    /* 0x000 */ s32 unk_00;
+    /* 0x004 */ s32 unk_04;
+    /* 0x008 */ s32 unk_08;
+    /* 0x00C */ s32 unk_0C;
+    /* 0x010 */ s32 *unk_10;
+};
+extern struct unk_0014 D_000F2F60[];
+extern struct unk_0014 D_000F2F64[];
+extern struct unk_0014 D_000F2F68[];
+extern struct unk_0014 D_000F2F6C[];
+extern struct unk_0014 D_000F2F74[];
+extern int D_000E6C14;
+extern short D_000E6C18;
+
+void func_0001BD30(void)
+{
+    short i;
+    short j;
+    short count;
+    short y1;
+    short x2;
+    short y2;
+    short x1;
+    short dy2;
+    short dy1;
+    short dx2;
+    short dx1;
+    short w;
+    short h;
+    struct unk_0014 *src;
+    struct unk_0014 *dst;
+
+    if (D_000E6C18 > 0) {
+        count = 1;
+        src = D_000F2F74;
+        for (i = 1; i < D_000E6C18; i++, src++) {
+            x1 = src->unk_00;
+            y1 = src->unk_08;
+            x2 = src->unk_04;
+            y2 = src->unk_0C;
+            dst = D_000F2F60;
+            for (j = 0; j < count; j++, dst++) {
+                dx1 = dst->unk_00;
+                dy1 = dst->unk_08;
+                dx2 = dst->unk_04;
+                dy2 = dst->unk_0C;
+                if (x1 < dx2 && dx1 < x2 && dy2 > y1 && dy1 < y2) {
+                    if (dx1 > x1)
+                        dst->unk_00 = x1;
+                    if (dy1 > y1)
+                        dst->unk_08 = y1;
+                    if (x2 > dx2)
+                        dst->unk_04 = x2;
+                    if (dy2 < y2)
+                        dst->unk_0C = y2;
+                    break;
+                }
+            }
+            if (j == count) {
+                D_000F2F60[count].unk_00 = x1;
+                D_000F2F68[count].unk_00 = y1;
+                D_000F2F64[count].unk_00 = x2;
+                D_000F2F6C[count].unk_00 = y2;
+                count++;
+            }
+        }
+        D_000E6C18 = count;
+        D_000E6C14 = 0;
+        dst = D_000F2F60;
+        for (i = 0; i < D_000E6C18; i++, dst++) {
+            w = dst->unk_04 - dst->unk_00;
+            h = dst->unk_0C - dst->unk_08;
+            D_000E6C14 += w * h;
+        }
+    }
+}
+
 INCLUDE_ASM(func_0001BED0);
 INCLUDE_ASM(func_0001C100);
 INCLUDE_ASM(func_0001C250);
@@ -72,7 +149,6 @@ extern short D_000E6D44;
 extern short D_000E4D6E;
 extern int D_000E6BF8;
 extern int D_000E6BFC;
-extern short D_000E6C18;
 extern unsigned char D_000E9E3E;
 extern unsigned char D_0027A804;
 void func_000A73D0(void);
@@ -280,7 +356,6 @@ void func_0001C6A0(void)
     func_00026197();
 }
 
- /* size: 0x49C */
 
 
 void func_0001CF70(void);
@@ -349,17 +424,8 @@ short func_0001CC80(void)
     return result;
 }
 
- /* size: at least 0x21E */
 
-struct unk_0014 {
-    /* 0x00 */ s32 unk_00;
-    /* 0x04 */ s32 unk_04;
-    /* 0x08 */ s32 unk_08;
-    /* 0x0C */ s32 unk_0C;
-    /* 0x10 */ s32 *unk_10;
-}; /* size: 0x14 */
 
-extern struct unk_0014 D_000F2F60[];
 extern short *D_000E6C1C;
 extern s32 *D_000E6C00;
 extern s32 *D_000E6D30;
