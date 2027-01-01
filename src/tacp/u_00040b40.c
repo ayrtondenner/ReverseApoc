@@ -9,8 +9,45 @@
 
 INCLUDE_ASM(func_00040B40);
 INCLUDE_ASM(func_00040B70);
-INCLUDE_ASM(func_00040BF0);
 INCLUDE_ASM(func_00040CB0);
+
+extern u8 *D_000E6080;
+extern int func_00063C90(u8 *unit, int side, int target);
+
+/* void: EAX holds nothing meaningful at ret. */
+void func_00040BF0(int side, u8 *unit)
+{
+    int step;
+    int x;
+    int n;
+    int i;
+    u8 *dst;
+    u8 color;
+
+    if (side == 0) {
+        n = func_00063C90(unit, 0, -1);
+        x = 0x106;
+        step = 1;
+    } else {
+        n = func_00063C90(unit, 1, -1);
+        x = 0x179;
+        step = -1;
+    }
+    n = n / 2;
+    if (n > 50)
+        n = 49;
+    n = 50 - n;
+    dst = D_000E6080 + 474 * 640 + x;
+    for (i = 0; i < 50; i++) {
+        if (i >= n)
+            color = 0;
+        else
+            color = 0xd9 - i * 7 / n;
+        dst[0] = color;
+        dst[640] = color;
+        dst += step;
+    }
+}
 
 extern void func_00027841(int x1, int y1, int x2, int y2, int color);
 
