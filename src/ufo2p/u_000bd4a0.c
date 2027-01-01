@@ -125,14 +125,132 @@ void func_000BD4A0(int arg0)
     func_000BE280(2);
 }
 
-INCLUDE_ASM(func_000BD760);
 INCLUDE_ASM(func_000BDA80);
 INCLUDE_ASM(func_000BDDC0);
 INCLUDE_ASM(func_000BE0E0);
 
-extern int D_0013B8C0;
+struct unk_002E {
+    /* 0x00 */ u8 pad_00[0x2E];
+}; /* size: 0x2E */
 
+extern int D_0013B8C0;
+extern int D_0013B8C8;
+extern int D_0013B8CC;
+extern int D_0013B8D0;
+extern int D_0013B8D4;
+extern int D_0013B8D8[];
+extern struct unk_002E *D_0013B900[];
+extern struct unk_002E D_00170CD0[];
+extern int D_002497C8[];
+extern char D_000D46F8[];
+extern u16 hover_info_changed;
+extern s16 D_00183A80;
+
+void *memcpy(void *dst, const void *src, unsigned int n);
+#pragma intrinsic(memcpy)
+void func_000134C0(void);
 void func_000181A6(short x, short y, short w, short h);
+void func_0002E540(void);
+void func_0002EA00(void);
+void func_0002EEB0(void);
+void func_0002F510(struct unk_002E *p);
+int func_0002FAF0(void);
+void func_0005EDF0(void);
+s16 func_00088720(int a, char *b, int c, int d, int e, int f);
+void func_000B5E30(void);
+void func_000B5FD0(void);
+void func_000BDA80(int a);
+void func_000BDDC0(void);
+void func_000BEAC0(int a);
+void func_000BF230(void);
+
+void func_000BD760(int arg0)
+{
+    int i;
+    int hit;
+    int last;
+
+    for (;;) {
+        D_0013B8C0 = arg0;
+        func_000BDDC0();
+        func_000BD4A0(1);
+        D_0013B8C8 = 0;
+        D_0013B8CC = 0;
+        last = 0;
+        hover_info_changed = 0;
+        do {
+            int old;
+
+            old = D_0013B8C4;
+            memcpy(D_002497C8, D_0013B8D8, 40);
+            func_000134C0();
+            func_0002EA00();
+            hit = func_0002FAF0();
+            for (i = 0; i < D_0013B8D4; i++) {
+                if (D_0013B900[i] - D_00170CD0 == hit - 1 || D_0013B8D8[i] != D_002497C8[i]) {
+                    func_000BEAC0(i);
+                }
+            }
+            if (D_0013B8C4 != old) {
+                func_000BE280(1);
+            } else if (hit == 1) {
+                func_0002F510(D_00170CD0);
+                D_000D4CD6 = 562;
+                D_000D4CDA = 592;
+                D_000D4CD8 = 181;
+                D_000D4CDC = 465;
+                func_0001695B();
+            }
+            func_000BDA80(0);
+            if (hover_info_changed != last) {
+                hover_info_changed = 0;
+                D_000D4CD6 = 0;
+                D_000D4CDA = 640;
+                D_000D4CD8 = 0;
+                D_000D4CDC = 480;
+                func_000181A6(0, 0, 640, 181);
+                func_000181A6(0, 181, 213, 465);
+                func_000181A6(562, 181, 640, 465);
+                func_000181A6(0, 465, 640, 480);
+                func_000BE130();
+                func_000BEFB0();
+                func_000BE280(0);
+                func_000BDA80(1);
+                func_0002E540();
+                D_000D4CD6 = 0;
+                D_000D4CDA = 640;
+                D_000D4CD8 = 0;
+                D_000D4CDC = 480;
+                func_0002EEB0();
+                func_00016864();
+                last = hover_info_changed;
+            }
+            hover_info_changed = 0;
+            func_000B5E30();
+            func_000B5FD0();
+        } while (!D_0013B8CC);
+        if (D_0013B8D0) {
+            if (func_00088720(func_00063800(0x25, 0x17E), D_000D46F8, func_00063800(0x26, 0xB),
+                              func_00063800(0x26, 0xC), 320, 240) == 1) {
+                func_000BF230();
+                break;
+            }
+        } else {
+            if (D_0013B8C8) {
+                if (func_00088720(func_00063800(0x25, 0x17E), D_000D46F8, func_00063800(0x26, 0xB),
+                                  func_00063800(0x26, 0xC), 320, 240) == 1) {
+                    func_000BF230();
+                }
+            }
+            break;
+        }
+    }
+    func_0005EDF0();
+    func_0005E430(1);
+    hover_info_changed = 1;
+    D_00183A80 = 1;
+}
+
 void func_0006B8B0(short x, short y, int w, int h, int e);
 
 void func_000BE130(void)
