@@ -7,9 +7,38 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_000AA5F0);
+struct unk_0030 {
+    /* 0x00 */ u8 pad_00[0x2C];
+    /* 0x2C */ u16 kind;
+    /* 0x2E */ s16 index;
+};
+struct unk_0018 {
+    /* 0x00 */ u8 value;
+    /* 0x01 */ u8 pad_01[0x17];
+};
+struct unk_0012 {
+    /* 0x00 */ u8 value;
+    /* 0x01 */ u8 pad_01[0x11];
+};
+extern struct unk_0018 D_001296BA[];
+extern struct unk_0012 D_0013A012[];
+extern short D_000DD53C[];
+int func_0005F230(int);
+
+int func_000AA5F0(s16 x, struct unk_0030 *p)
+{
+    switch (p->kind) {
+    case 0:
+        return func_0005F230(x) >= D_001296BA[p->index].value;
+    case 1:
+        return func_0005F230(x) >= D_0013A012[p->index].value;
+    case 2:
+        return func_0005F230(x) >= D_000DD53C[p->index];
+    }
+    return 1;
+}
+
 INCLUDE_ASM(func_000AA690);
-INCLUDE_ASM(func_000AAD30);
 
 extern int list_screen_is_closed;
 
@@ -24,3 +53,11 @@ void list_screen_on_close(void)
 {
     list_screen_is_closed = 1;
 }
+
+INCLUDE_ASM(func_000AAD30);
+
+ /* size: at least 0x30 */
+
+ /* size: 0x18 */
+
+ /* size: 0x12 */
