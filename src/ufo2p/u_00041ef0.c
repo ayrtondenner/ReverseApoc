@@ -31,9 +31,184 @@ INCLUDE_ASM(func_00042790);
 INCLUDE_ASM(func_00042C10);
 INCLUDE_ASM(func_00043A20);
 INCLUDE_ASM(func_00046400);
-INCLUDE_ASM(func_000469C0);
 INCLUDE_ASM(func_00046F30);
 INCLUDE_ASM(func_00047340);
+
+struct unk_011A {
+    /* 0x000 */ u8 pad_00[0x02];
+    /* 0x002 */ s16 unk_02;
+    /* 0x004 */ u8 pad_04[0x110];
+    /* 0x114 */ s16 unk_114;
+    /* 0x116 */ s16 unk_116;
+    /* 0x118 */ s16 unk_118;
+}; /* size: 0x11A, as far as it is read here */
+
+int abs(int);
+#pragma intrinsic(abs)
+
+extern int D_000D5054, D_000D4D44, D_00182CDC, D_00182CE0;
+extern short D_00183A40, D_00183A4A, D_00183A56, D_00183A60;
+extern short D_00183AD2, D_00183AD4, D_00183B04, D_00183B06;
+extern short D_000D4CD2, D_000D4CD4, D_000D4D42;
+extern struct unk_011A *D_00182AD4[], *D_00182BD8[];
+void func_0001695B(void);
+void func_00017D6D(int);
+void func_00017DAB(int);
+void func_00017E01(int);
+void func_00017E3C(int);
+void func_00017E91(int, int);
+void func_00017EF3(int, int);
+void func_00017F57(int, int);
+void func_00017FA1(int, int);
+void func_00030D60(void);
+void func_000311F0(void);
+void func_00031E90(int);
+void func_00032B50(struct unk_011A *);
+void func_00036670(void);
+void func_000368A0(void);
+void func_00036B40(void);
+void func_00037B90(void);
+void func_00054720(void);
+struct unk_0008 *func_0005F3E0(void);
+
+/* void: EAX just holds a scratch zero or a callee's result at ret; the callers decide. */
+void func_000469C0(void)
+{
+    struct unk_011A *p;
+    short ox, oy, tx, ty, dy, dx, ay, ax;
+
+    ox = D_00182CDC;
+    oy = D_00182CE0;
+    p = 0;
+    if (D_000D5054 == 2 && D_00183A56) p = D_00182AD4[D_00183A40];
+    if (D_000D5054 == 7 && D_00183A60) p = D_00182BD8[D_00183A4A];
+    if (D_00183AD2 == -1) {
+        *(short *)D_000D4CD8 = 0;
+        *(short *)D_000D4CD6 = 0;
+        *(short *)D_000D4CDA = 640;
+        *(short *)D_000D4CDC = 352;
+        func_00046F30();
+        D_000D4D44 = 0;
+        func_0005F3E0();
+    } else {
+        func_00036670();
+        func_000368A0();
+    }
+    if (p->unk_02 == 0) func_00032B50(p);
+    D_00182CDC = p->unk_114 - p->unk_116 - 320;
+    D_00182CE0 = (p->unk_114 + p->unk_116) / 2 - p->unk_118 - 176;
+    ty = D_00182CE0 - D_00182CDC / 2 - 480;
+    tx = D_00182CDC + ty + 320;
+    D_00183B06 = tx / 32;
+    D_000D4CD2 = tx % 32;
+    D_00183B04 = ty / 32;
+    D_000D4CD4 = ty % 32;
+    D_000D4D42 = D_00182CDC % 2;
+    dx = D_00182CDC - ox;
+    dy = D_00182CE0 - oy;
+    ay = abs(dy);
+    ax = abs(dx);
+    if (ay > 240 || ax > 300) {
+        *(short *)D_000D4CD6 = 0;
+        *(short *)D_000D4CD8 = 0;
+        *(short *)D_000D4CDA = 640;
+        *(short *)D_000D4CDC = 352;
+        func_00046F30();
+    } else if (dy == 0 && dx < 0) {
+        func_00017E3C(ax);
+        *(short *)D_000D4CD6 = 0;
+        *(short *)D_000D4CD8 = 0;
+        if (ax < 4) *(short *)D_000D4CDA = 4;
+        else *(short *)D_000D4CDA = ax;
+        *(short *)D_000D4CDC = 352;
+        func_00046F30();
+    } else if (dy == 0 && dx > 0) {
+        func_00017E01(ax);
+        if (ax < 4) *(short *)D_000D4CD6 = 636;
+        else *(short *)D_000D4CD6 = 640 - ax;
+        *(short *)D_000D4CD8 = 0;
+        *(short *)D_000D4CDA = 640;
+        *(short *)D_000D4CDC = 352;
+        func_00046F30();
+    } else if (dy < 0 && dx == 0) {
+        func_00017DAB(ay);
+        *(short *)D_000D4CD6 = 0;
+        *(short *)D_000D4CD8 = 0;
+        *(short *)D_000D4CDA = 640;
+        *(short *)D_000D4CDC = ay;
+        func_00046F30();
+    } else if (dy > 0 && dx == 0) {
+        func_00017D6D(ay);
+        *(short *)D_000D4CD6 = 0;
+        *(short *)D_000D4CD8 = 352 - ay;
+        *(short *)D_000D4CDA = 640;
+        *(short *)D_000D4CDC = 352;
+        func_00046F30();
+    } else if (dy < 0 && dx > 0) {
+        func_00017E91(ax, ay);
+        *(short *)D_000D4CD6 = 0;
+        *(short *)D_000D4CD8 = 0;
+        *(short *)D_000D4CDA = 640;
+        *(short *)D_000D4CDC = ay;
+        func_00046F30();
+        if (ax < 4) *(short *)D_000D4CD6 = 636;
+        else *(short *)D_000D4CD6 = 640 - ax;
+        *(short *)D_000D4CD8 = ay;
+        *(short *)D_000D4CDA = 640;
+        *(short *)D_000D4CDC = 352;
+        func_00046F30();
+    } else if (dy < 0 && dx < 0) {
+        func_00017EF3(ax, ay);
+        *(short *)D_000D4CD6 = 0;
+        *(short *)D_000D4CD8 = 0;
+        *(short *)D_000D4CDA = 640;
+        *(short *)D_000D4CDC = ay;
+        func_00046F30();
+        *(short *)D_000D4CD6 = 0;
+        *(short *)D_000D4CD8 = 0;
+        if (ax < 4) *(short *)D_000D4CDA = 4;
+        else *(short *)D_000D4CDA = ax;
+        *(short *)D_000D4CDC = 352;
+        func_00046F30();
+    } else if (dy > 0 && dx > 0) {
+        func_00017F57(ax, ay);
+        if (ax < 4) *(short *)D_000D4CD6 = 636;
+        else *(short *)D_000D4CD6 = 640 - ax;
+        *(short *)D_000D4CD8 = 0;
+        *(short *)D_000D4CDA = 640;
+        *(short *)D_000D4CDC = 352;
+        func_00046F30();
+        *(short *)D_000D4CD6 = 0;
+        *(short *)D_000D4CD8 = 352 - ay;
+        *(short *)D_000D4CDA = 640 - ax;
+        *(short *)D_000D4CDC = 352;
+        func_00046F30();
+    } else if (dy > 0 && dx < 0) {
+        func_00017FA1(ax, ay);
+        *(short *)D_000D4CD6 = 0;
+        *(short *)D_000D4CD8 = 352 - ay;
+        *(short *)D_000D4CDA = 640;
+        *(short *)D_000D4CDC = 352;
+        func_00046F30();
+        *(short *)D_000D4CD6 = 0;
+        *(short *)D_000D4CD8 = 0;
+        if (ax < 4) *(short *)D_000D4CDA = 4;
+        else *(short *)D_000D4CDA = ax;
+        *(short *)D_000D4CDC = 352 - ay;
+        func_00046F30();
+    }
+    func_00030D60();
+    func_00054720();
+    func_00036B40();
+    if (D_00183AD2 > 0) func_00037B90();
+    func_00031E90(D_00183AD4);
+    func_000311F0();
+    *(short *)D_000D4CD6 = 0;
+    *(short *)D_000D4CD8 = 0;
+    *(short *)D_000D4CDA = 640;
+    *(short *)D_000D4CDC = 352;
+    func_0001695B();
+}
 
 extern float D_000D227E, D_000D228A, D_000D2296, D_000D229A;
 extern double D_000D2282, D_000D228E;
