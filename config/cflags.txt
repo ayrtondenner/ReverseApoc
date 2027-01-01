@@ -230,3 +230,4 @@ src/tacp/u_0004b6a0.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0230 approved ayrton
 src/tacp/u_0004e690.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0231 approved ayrtondenner via Claude Code 2027-01-01
 src/tacp/u_00053bc0.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0232 approved ayrtondenner via Claude Code 2027-01-01
 src/tacp/u_00054f20.c  wcc386@10.6 -4r -oneatx -s -fpi  # F-0233 approved ayrtondenner via Claude Code 2027-01-01
+src/tacp/u_000594d0.c  wcc386@10.6 -4r -ox -s -fpi  # F-0235 approved ayrtondenner via Claude Code 2027-01-01
