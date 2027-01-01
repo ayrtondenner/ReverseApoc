@@ -110,6 +110,8 @@ struct unk_0018 {
     /* 0x014 */ s32 unk_14;
     /* 0x018 */ u8 pad_018[0xA8];
     /* 0x0C0 */ s32 unk_C0;
+    /* 0x0C4 */ u8 pad_0C4[0x34];
+    /* 0x0F8 */ s32 unk_F8;
 };
 extern char D_000D3138[];
 extern s16 D_000D4D18;
@@ -154,7 +156,103 @@ void func_000A0880(struct unk_0017 *a, struct unk_0017 *b, s32 y)
 }
 
 INCLUDE_ASM(func_000A0A40);
-INCLUDE_ASM(func_000A12B0);
+extern char D_000D313C[];
+extern s32 D_0012E7B0[][4];
+extern s32 D_0012E830[][4];
+extern s32 D_0012E8B0[];
+extern s32 D_0012ED8C;
+extern char D_001A9E18[];
+void func_00018005(int x1, int y1, int x2, int y2, int color);
+#define SET_CLIP(x1, y1, x2, y2) \
+    D_000D4CD6 = (x1);           \
+    D_000D4CDA = (x2);           \
+    D_000D4CD8 = (y1);           \
+    D_000D4CDC = (y2)
+
+void func_000A12B0(void)
+{
+    s32 used;
+    s32 used2;
+    s32 total;
+    s32 total2;
+    s32 left;
+    s32 left2;
+
+    if (D_0012E8B0[D_0012ED8C] == 0) {
+        SET_CLIP(0xd6, 0x3c, 0xdc, 0x6e);
+        func_000181A6(0xd6, 0x3c, 0xdc, 0x6e);
+        func_0001695B();
+        SET_CLIP(0xda, 0x3c, 0xdc, 0x6e);
+        func_000181A6(0xda, 0x3c, 0xdc, 0x6e);
+        func_0001695B();
+        SET_CLIP(0xc8, 0x78, 0xec, 0x88);
+        func_000181A6(0xc8, 0x78, 0xec, 0x88);
+        func_0001695B();
+        SET_CLIP(0x177, 0x3c, 0x17d, 0x6e);
+        func_000181A6(0x177, 0x3c, 0x17d, 0x6e);
+        func_0001695B();
+        SET_CLIP(0x17b, 0x3c, 0x17d, 0x6e);
+        func_000181A6(0x17b, 0x3c, 0x17d, 0x6e);
+        func_0001695B();
+        SET_CLIP(0x174, 0x78, 0x198, 0x88);
+        func_000181A6(0x174, 0x78, 0x198, 0x88);
+        func_0001695B();
+    } else {
+        SET_CLIP(0xd6, 0x3c, 0xdc, 0x6e);
+        func_000181A6(0xd6, 0x3c, 0xdc, 0x6e);
+        SET_CLIP(0xda, 0x3c, 0xdc, 0x6e);
+        func_000181A6(0xda, 0x3c, 0xdc, 0x6e);
+        SET_CLIP(0xd6, 0x3c, 0xdc, 0x6e);
+        func_0007B2E7(&D_00182D5C[D_00182D78->unk_F8], 0xd6, 0x3c);
+        SET_CLIP(0xda, 0x3c, 0xdc, 0x6e);
+        total = D_0012E830[D_0012ED84][D_0012E8B0[D_0012ED8C]];
+        used = D_0012E7B0[D_0012ED84][D_0012E8B0[D_0012ED8C]] > 0
+                   ? D_0012E7B0[D_0012ED84][D_0012E8B0[D_0012ED8C]] : 0;
+        left = total - used;
+        if (total > 0) {
+            func_00018005(D_000D4CD6, D_000D4CDC - (left * 100 + total) / (total * 2),
+                          D_000D4CDA, (u32)D_000D4CDC, 0xfc);
+        }
+        SET_CLIP(0xd6, 0x3c, 0xdc, 0x6e);
+        func_0001695B();
+        SET_CLIP(0xda, 0x3c, 0xdc, 0x6e);
+        func_0001695B();
+        SET_CLIP(0xc8, 0x78, 0xec, 0x88);
+        func_000181A6(0xc8, 0x78, 0xec, 0x88);
+        if (total > 0) {
+            sprintf(D_001A9E18, D_000D313C, (left * 200 + total) / (total * 2));
+            func_00027020((int)D_001A9E18, 0, 0xc8, 0x78, 0);
+        }
+        func_0001695B();
+        SET_CLIP(0x177, 0x3c, 0x17d, 0x6e);
+        func_000181A6(0x177, 0x3c, 0x17d, 0x6e);
+        SET_CLIP(0x17b, 0x3c, 0x17d, 0x6e);
+        func_000181A6(0x17b, 0x3c, 0x17d, 0x6e);
+        SET_CLIP(0x177, 0x3c, 0x17d, 0x6e);
+        func_0007B2E7(&D_00182D5C[D_00182D78->unk_F8], 0x177, 0x3c);
+        SET_CLIP(0x17b, 0x3c, 0x17d, 0x6e);
+        total2 = D_0012E830[D_0012ED88][D_0012E8B0[D_0012ED8C]];
+        used2 = D_0012E7B0[D_0012ED88][D_0012E8B0[D_0012ED8C]] > 0
+                    ? D_0012E7B0[D_0012ED88][D_0012E8B0[D_0012ED8C]] : 0;
+        left2 = total2 - used2;
+        if (total2 > 0) {
+            func_00018005(D_000D4CD6, D_000D4CDC - (left2 * 100 + total2) / (total2 * 2),
+                          D_000D4CDA, (u32)D_000D4CDC, 0xfc);
+        }
+        SET_CLIP(0x177, 0x3c, 0x17d, 0x6e);
+        func_0001695B();
+        SET_CLIP(0x17b, 0x3c, 0x17d, 0x6e);
+        func_0001695B();
+        SET_CLIP(0x174, 0x78, 0x198, 0x88);
+        func_000181A6(0x174, 0x78, 0x198, 0x88);
+        if (total2 > 0) {
+            sprintf(D_001A9E18, D_000D313C, (left2 * 200 + total2) / (total2 * 2));
+            func_00027020((int)D_001A9E18, 0, 0x174, 0x78, 0);
+        }
+        func_0001695B();
+    }
+}
+
 int func_00063800(int, int);
 struct unk_000C {
     /* 0x00 */ s32 pad_00[2];
@@ -190,8 +288,6 @@ extern int D_00182CB0;
 extern int D_00182DEC;
 extern struct unk_000C *D_0017FB4C;
 extern s32 D_0012E730[][4];
-extern s32 D_0012E7B0[][4];
-extern s32 D_0012E830[][4];
 extern s32 D_0012ED90;
 void *memset(void *s, int c, u32 n);
 void func_00016864(void);
