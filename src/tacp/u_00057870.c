@@ -9,20 +9,72 @@
 
 INCLUDE_ASM(func_00057870);
 INCLUDE_ASM(func_000578E0);
-INCLUDE_ASM(func_00057C70);
 INCLUDE_ASM(func_00057D20);
 INCLUDE_ASM(func_00057DE0);
 INCLUDE_ASM(func_00057F70);
 
 struct unk_049C {
-    /* 0x000 */ u8 pad_000[0x2b2];
+    /* 0x000 */ u8 pad_000[0x32];
+    /* 0x032 */ s16 f_032;
+    /* 0x034 */ s16 f_034;
+    /* 0x036 */ u8 pad_036[0x27a];
+    /* 0x2B0 */ s16 f_2B0;
     /* 0x2B2 */ s8 f_2B2;
-    /* 0x2B3 */ u8 pad_2B3[3];
+    /* 0x2B3 */ u8 pad_2B3;
+    /* 0x2B4 */ s16 f_2B4;
     /* 0x2B6 */ s8 f_2B6;
-    /* 0x2B7 */ u8 pad_2B7[0x1e5];
+    /* 0x2B7 */ u8 pad_2B7;
+    /* 0x2B8 */ u8 f_2B8;
+    /* 0x2B9 */ u8 pad_2B9[0x1e3];
 };
 extern struct unk_049C tacrec_table[];
 extern int D_000E6C24;
+
+struct unk_0030 {
+    /* 0x00 */ u8 pad_00[2];
+    /* 0x02 */ s8 f_02;
+    /* 0x03 */ u8 f_03;
+    /* 0x04 */ u8 pad_04[0x2c];
+}; /* size: 0x30 */
+
+struct unk_0012 {
+    /* 0x00 */ u8 f_00;
+    /* 0x01 */ u8 pad_01[0x11];
+}; /* size: 0x12 */
+
+extern struct unk_0030 D_000EA2BE[];
+extern struct unk_0030 D_000F2F5E[];
+extern struct unk_0012 D_002B2854[];
+
+void func_00023AA0(struct unk_049C *p);
+void func_00057DE0(struct unk_0030 *p, int id);
+void func_00075EF0(int index, struct unk_049C *p);
+
+/* void: the callers decide; EAX holds the last callee's result at ret. */
+void func_00057C70(s16 id)
+{
+    struct unk_049C *rec;
+    struct unk_0030 *p;
+    int i;
+
+    rec = &tacrec_table[id];
+    i = 0;
+    for (p = D_000EA2BE; p < D_000F2F5E; p++, i++) {
+        if (p->f_02 != -1 && p->f_03 == id) {
+            if (rec->f_2B8 == 0) {
+                p->f_02 = -1;
+            } else if (D_002B2854[p->f_02].f_00 != 0) {
+                func_00075EF0(i, &tacrec_table[id]);
+                func_00057DE0(p, id);
+            }
+        }
+    }
+    rec->f_032 = -1;
+    rec->f_034 = -1;
+    rec->f_2B0 = -1;
+    rec->f_2B4 = -1;
+    func_00023AA0(rec);
+}
 
 /* void: EAX holds the record pointer at ret. */
 void func_00058090(void)
