@@ -15,8 +15,11 @@ struct unk_02BE {
 }; /* size: 0x2BE */
 
 struct unk_0018 {
-    /* 0x00 */ u8 pad_00[0x14];
-    /* 0x14 */ s32 unk_14;
+    /* 0x000 */ u8 pad_000[0x14];
+    /* 0x014 */ s32 unk_14;
+    /* 0x018 */ u8 pad_018[0x114];
+    /* 0x12C */ s32 unk_12C;
+    /* 0x130 */ s32 unk_130;
 }; /* size: 0x18 */
 
 struct unk_000C {
@@ -278,8 +281,44 @@ void func_000BE270(void)
 {
     D_0013B8CC = 1;
 }
+
 INCLUDE_ASM(func_000BE280);
-INCLUDE_ASM(func_000BE960);
+struct unk_0017 {
+    /* 0x00 */ u8 pad_00[0xA];
+    /* 0x0A */ s32 unk_0A;
+    /* 0x0E */ s32 unk_0E;
+    /* 0x12 */ s32 unk_12;
+    /* 0x16 */ s8 unk_16;
+};
+extern char D_002497F0[];
+extern char D_000D4708[];
+extern s16 D_000D4D18;
+char *itoa(int value, char *buf, int radix);
+void func_0007B2E7(int *a, int x, u16 y);
+
+void func_000BE960(struct unk_0017 *arg0, int arg1)
+{
+    int a;
+    int b;
+
+    a = arg0->unk_0E / arg0->unk_16;
+    b = arg0->unk_12 / arg0->unk_16;
+    itoa(a, D_002497F0, 10);
+    D_000D4D18 = 0x100;
+    func_00027020(D_002497F0, 0, 0x100, (s16)(arg1 + 0x17), 0);
+    if (a == b) {
+        func_0007B2E7(D_00182D5C + D_00182D78->unk_12C, 0x112, arg1 + 0x16);
+    } else {
+        sprintf(D_002497F0, D_000D4708, a - b);
+        D_000D4D18 = 0x121;
+        func_00027020(D_002497F0, 0, 0x121, (s16)(arg1 + 0x17), 0);
+    }
+    itoa(arg0->unk_0A, D_002497F0, 10);
+    D_000D4D18 = 0x224;
+    func_00027020(D_002497F0, 0, 0x224, (s16)(arg1 + 0x18), 0);
+    func_0007B2E7(D_00182D5C + D_00182D78->unk_130, 0x1E3, arg1 + 0x17);
+}
+
 INCLUDE_ASM(func_000BEAC0);
 INCLUDE_ASM(func_000BEFB0);
 INCLUDE_ASM(func_000BF230);
