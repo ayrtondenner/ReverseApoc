@@ -4,7 +4,7 @@ bytes; every file is written under pytest's tmp_path."""
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
@@ -287,15 +287,66 @@ def test_the_header_lays_the_fields_out_with_padding():
 
 
 def test_shapes_round_trip_through_json(tmp_path):
-    shapes = made_up_shapes()
-    header, data = structs.write(shapes, frozenset({A}), repo=tmp_path)
+    shapes, exe = made_up_shapes(), stub_exe("c3")
+    header, data = structs.write(shapes, frozenset({A}), exe=exe, repo=tmp_path)
     assert header == tmp_path / "build" / "structs" / "stub" / "structs.h"
     assert data == structs.shapes_path(tmp_path, "stub")
-    assert structs.load(tmp_path, "stub") == shapes
+    assert structs.load(tmp_path, exe) == shapes
 
 
 def test_a_missing_file_loads_as_none(tmp_path):
-    assert structs.load(tmp_path, "stub") is None
+    assert structs.load(tmp_path, stub_exe("c3")) is None
+
+
+# ---- todo stale-pack-inputs: the key ----
+
+STALE = (r"^build/structs/stub/structs\.json is stale: .*"
+         r"`uv run reverseapoc structs stub` rebuilds it")  # fmt: skip
+
+
+class RenamedData(StubSymbols):
+    def c_name(self, va: int, *, data: bool = False) -> str:
+        return "made_up" if data else super().c_name(va)
+
+
+def test_a_file_built_for_other_rows_is_stale(tmp_path):
+    exe = stub_exe("c3")
+    structs.write(made_up_shapes(), frozenset(), exe=exe, repo=tmp_path)
+    longer = replace(exe.rows[0], end=exe.rows[0].end + 1)
+    with pytest.raises(structs.StructsError, match=STALE):
+        structs.load(tmp_path, replace(exe, rows=(longer,)))
+
+
+def test_a_data_rename_keeps_the_file(tmp_path):
+    """It only leaves a shape's label old: a readability night's first data rename must not
+    take the section from every later pack."""
+    exe = stub_exe("a100800000 8b4804 8b5008 c3", fixups=(data_fixup(VA + 1),))
+    shapes = structs.analyze(exe)
+    renamed = replace(exe, symbols=RenamedData())
+    assert only(shapes).name != only(structs.analyze(renamed)).name
+    structs.write(shapes, frozenset(), exe=exe, repo=tmp_path)
+    assert structs.load(tmp_path, renamed) == shapes
+
+
+@pytest.mark.parametrize(("module", "digest"), [(lift, "_code_digest"),
+                                                (structs, "_own_digest")],
+                         ids=["decoding code", "structs.py"])  # fmt: skip
+def test_a_file_built_by_other_code_is_stale(tmp_path, monkeypatch, module, digest):
+    exe = stub_exe("c3")
+    structs.write(made_up_shapes(), frozenset(), exe=exe, repo=tmp_path)
+    monkeypatch.setattr(module, digest, lambda: "made-up other code")
+    with pytest.raises(structs.StructsError, match=STALE):
+        structs.load(tmp_path, exe)
+
+
+def test_an_old_file_without_a_key_is_stale(tmp_path):
+    exe = stub_exe("c3")
+    path = structs.write(made_up_shapes(), frozenset(), exe=exe, repo=tmp_path)[1]
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    del doc["key"]
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(structs.StructsError, match=STALE):
+        structs.load(tmp_path, exe)
 
 
 @pytest.mark.parametrize("text", ["{", "[]", '{"format": 0, "exe": "stub", "shapes": []}',
@@ -304,8 +355,9 @@ def test_a_malformed_file_is_an_error_naming_it(tmp_path, text):
     path = structs.shapes_path(tmp_path, "stub")
     path.parent.mkdir(parents=True)
     path.write_text(text, encoding="utf-8")
-    with pytest.raises(structs.StructsError, match="structs.json"):
-        structs.load(tmp_path, "stub")
+    named = "structs.json.*`uv run reverseapoc structs stub`"
+    with pytest.raises(structs.StructsError, match=named):
+        structs.load(tmp_path, stub_exe("c3"))
 
 
 # ---- the pack section ----
@@ -387,3 +439,4 @@ def test_the_verb_writes_the_header_and_prints_counts(monkeypatch, capsys, tmp_p
     assert "struct shape_func_00001000_arg0 {" in header.read_text(encoding="utf-8")
     saved = json.loads(structs.shapes_path(tmp_path, "stub").read_text(encoding="utf-8"))
     assert saved["exe"] == "stub"
+    assert structs.load(tmp_path, exe) == structs.analyze(exe)  # under the EXE's current key

@@ -30,7 +30,8 @@ Entry format:
   2026-12-26 held an entry; the note shows in 211 of the held-v2 base run's packs.
 - **Fix.** Rebuilt on 2026-12-30 with the listings and the struct shapes, before held-v4.
 - **What we do differently.** After any functions.csv change run `asm`, `signatures` and `structs` for both
-  EXEs. Nothing checks it yet (todo `stale-pack-inputs`).
+  EXEs. `drive` now refuses to start on a missing or stale signature table or `structs.json` (reason
+  `pack tables`, todo `stale-pack-inputs`); its preflight writes the listings again by itself.
 
 ## 2026-12-30: one filler predicate too narrow kept 26 jump tables in the wrong row
 

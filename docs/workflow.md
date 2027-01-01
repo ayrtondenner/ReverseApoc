@@ -164,7 +164,8 @@ Any failure before the night starts is a refusal: exit 2, a reason, a detail, an
 | `container sync` / `host sync` | `uv sync --locked` fails in the container / on the host |
 | `compile` | `compileall` of `tools/` and `configure.py` fails |
 | `asm` | the asm listings of an EXE cannot be written |
-| `world` | an EXE cannot be loaded (orig/, a config CSV) |
+| `world` | an EXE cannot be loaded (orig/, a config CSV), or its hint file or signature table is malformed |
+| `pack tables` | `build/signatures/<exe>.json` or `build/structs/<exe>/structs.json` of either EXE is missing or stale (its key does not match the current functions.csv rows, the functions' names or the code of `lift.py`, `x86.py` and `asm.py`, and for `structs.json` also `structs.py`), or a `structs.json` cannot be read. The detail names each file and the command that writes it: `uv run reverseapoc signatures <exe>` or `uv run reverseapoc structs <exe>`. `--land-held` builds no pack and skips this check; the canary does not reach it |
 | `picks` | a status table or `build/driver/difficult.json` cannot be read, or the pilot cannot be filled with 5 + 5 |
 | `drafts` | `ghidra-export --drafts` fails. Exit 1 is accepted only with a JSON document that names the missing drafts (a pack works without a draft); every other failure refuses |
 | `pack` | the dry run cannot build a pack |
@@ -270,6 +271,8 @@ The queue is bottom-up. A unit is offered once each matched callee it has in ano
 **What a session may change.** In its view unit only: comments (above all each function's header comment), the names of locals and parameters, whitespace, `#define`s that name literals, and types the unit introduces. Function and global names change only through `proposals.jsonl` (D-19). Shared headers change only through header proposals. It never changes which functions the unit defines in C or marks `INCLUDE_ASM`.
 
 **The rename commits.** After the session's audit, the driver applies its proposals first (07-34). Each valid rename is its own `refactor(<exe>): rename <old> to <new>` commit (`Renamed-By: reverseapoc drive`), and each header proposal is a `refactor(include): write include/<name>.h` commit. Before its gate, each one runs the C89 lint over every unit it rewrites or gates and, for a header, over a probe unit that includes `common.h` and then the header. A failing lint refuses the proposal, and nothing is committed. The session's view unit is rewritten under the new names.
+
+After a night that renamed a function, the signature tables and `structs.json` of its EXE are stale, and the next drive refuses to start (`pack tables`) until `uv run reverseapoc signatures EXE` and `uv run reverseapoc structs EXE` have run again. For the rest of that night a session's own `attempt context` leaves both out, with a note, and `attempt asm` makes its call notes without the census; the launch pack, built from what the drive loaded at its start, keeps both. A data rename makes neither stale: it only leaves an old label on a shape.
 
 **The landing.** It runs under the gate lock, in this order:
 

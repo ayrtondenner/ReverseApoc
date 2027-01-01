@@ -16,6 +16,7 @@ else raises Unliftable with a short reason, which the harness counts as a failur
 from __future__ import annotations
 
 import bisect
+import hashlib
 import itertools
 import json
 import re
@@ -2133,18 +2134,38 @@ def _branch_target(ci) -> int | None:
     return None
 
 
+# Todo stale-pack-inputs: the code the census and the pack tables (signatures.py, structs.py) are
+# read through: this module, its decoder and filler rule (x86.py) and its fixup index (asm.py).
+KEY_CODE = tuple(Path(__file__).with_name(f"{name}.py") for name in ("lift", "x86", "asm"))
+
+
+def _code_digest() -> str:
+    code = [hashlib.sha256(path.read_bytes()).hexdigest() for path in KEY_CODE]
+    return hashlib.sha256("".join(code).encode("ascii")).hexdigest()
+
+
+def inputs_key(exe: ExeInputs) -> str:
+    """sha256 over what the lifter's verdicts on `exe` depend on beside the binary, which the
+    manifest fixes: KEY_CODE and every row's start, end, kind and C name, in address order. The
+    census is kept under it, and so are the signature table and structs.json."""
+    rows = sorted((row.start, row.end, row.kind, exe.symbols.c_name(row.start))
+                  for row in exe.rows)  # fmt: skip
+    return hashlib.sha256(json.dumps([_code_digest(), rows]).encode("utf-8")).hexdigest()
+
+
 _RESULT_USED: dict[str, tuple] = {}
 _BUILDING: set[str] = set()
 
 
 def result_used(exe: ExeInputs) -> tuple[set, set] | None:
     """(callees whose result some caller reads, callees with any direct caller) over every
-    game row of the EXE, cached in CACHE_DIR / result-used-<exe>.json. Signatures made during
-    the build skip the demotion this census feeds, so they stay in a dict of its own."""
+    game row of the EXE, cached in CACHE_DIR / result-used-<exe>.json under inputs_key: a file
+    without that key is built again, as an absent one is. Signatures made during the build skip
+    the demotion this census feeds, so they stay in a dict of its own."""
     stem = exe.stem
     if stem in _BUILDING:
         return _RESULT_USED.get(stem)
-    found = _read_census(stem)
+    found = _read_census(exe)
     if found is not None:
         return found
     _BUILDING.add(stem)
@@ -2153,7 +2174,7 @@ def result_used(exe: ExeInputs) -> tuple[set, set] | None:
     finally:
         _BUILDING.discard(stem)
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    census = {"used": sorted(used), "called": sorted(called)}
+    census = {"key": inputs_key(exe), "used": sorted(used), "called": sorted(called)}
     write_atomic(_census_file(stem), json.dumps(census).encode("ascii"))
     _RESULT_USED[stem] = (used, called)
     return _RESULT_USED[stem]
@@ -2163,8 +2184,10 @@ def _census_file(stem: str) -> Path:
     return CACHE_DIR / f"result-used-{stem}.json"
 
 
-def _read_census(stem: str) -> tuple[set, set] | None:
-    """The census of `stem` from memory or from a valid file, or None. It never builds one."""
+def _read_census(exe: ExeInputs) -> tuple[set, set] | None:
+    """The census of `exe` from memory or from a valid file under its inputs_key, or None. It
+    never builds one."""
+    stem = exe.stem
     if stem in _RESULT_USED:
         return _RESULT_USED[stem]
     cache = _census_file(stem)
@@ -2172,6 +2195,8 @@ def _read_census(stem: str) -> tuple[set, set] | None:
         return None
     try:
         data = json.loads(cache.read_text(encoding="utf-8"))
+        if data["key"] != inputs_key(exe):
+            return None
         _RESULT_USED[stem] = (set(data["used"]), set(data["called"]))
     except ValueError, KeyError, TypeError:
         return None  # a truncated file, or one of another shape, is no census
@@ -2291,7 +2316,7 @@ def call_notes(exe: ExeInputs, row: FunctionRow) -> dict[int, str]:
     if row.kind == KIND_DATA_IN_CODE:
         return {}  # its bytes only happen to decode
     lifter = Lifter(exe, row, holes=True)
-    if _read_census(exe.stem) is None:
+    if _read_census(exe) is None:
         _BUILDING.add(exe.stem)
     try:
         lifter.lift()

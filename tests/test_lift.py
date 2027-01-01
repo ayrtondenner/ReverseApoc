@@ -1354,20 +1354,62 @@ def census_file():
 @pytest.mark.parametrize(
     "bad",
     [
-        '{"used": [',
-        '{"called": []}',
+        '{"key": KEY, "used": [',
+        '{"key": KEY, "called": []}',
         "[]",
-        '{"used": 1, "called": 2}',
-        '{"used": [[]], "called": []}',
+        '{"key": KEY, "used": 1, "called": 2}',
+        '{"key": KEY, "used": [[]], "called": []}',
+        '{"used": [], "called": []}',
+        '{"key": "of other inputs", "used": [], "called": []}',
     ],
-    ids=["truncated", "wrong keys", "a list", "not lists", "unhashable"],
+    ids=["truncated", "wrong keys", "a list", "not lists", "unhashable", "no key", "stale"],
 )
 def test_a_bad_census_file_reads_as_no_census(bad):
+    """Todo stale-pack-inputs: a census of other rows, names or code is none either. Without
+    the key a table under a current key could be built from it."""
     callee = VA + ROW_SPACING
     exe = stub_exe(f"{call_to(VA, callee)} c3", "c3")
-    census_file().write_text(bad, encoding="utf-8")
+    census_file().write_text(bad.replace("KEY", f'"{lift.inputs_key(exe)}"'), encoding="utf-8")
     assert callee in lift.result_used(exe)[1]
     assert str(callee) in census_file().read_text(encoding="utf-8")
+
+
+def test_a_census_under_the_current_key_is_read_not_built(monkeypatch):
+    exe = stub_exe("c3")
+    built = lift.result_used(exe)
+    clear_caches()
+    monkeypatch.setattr(lift, "_census", lambda _exe: pytest.fail("built again"))
+    assert lift.result_used(exe) == built
+
+
+class RenamedSymbols(StubSymbols):
+    def c_name(self, va: int, *, data: bool = False) -> str:
+        return "made_up_name" if va == VA and not data else super().c_name(va, data=data)
+
+
+def test_the_inputs_key_follows_the_rows_and_their_names():
+    exe = stub_exe("c3")
+    longer = replace(exe.rows[0], end=exe.rows[0].end + 1)
+    keys = [lift.inputs_key(e) for e in (
+        exe, replace(exe, rows=(longer,)), replace(exe, symbols=RenamedSymbols()))]  # fmt: skip
+    assert len(set(keys)) == 3
+    assert lift.inputs_key(stub_exe("c3")) == keys[0]
+
+
+@pytest.mark.parametrize("name", ["lift.py", "x86.py", "asm.py"])
+def test_the_inputs_key_follows_the_decoding_code(tmp_path, monkeypatch, name):
+    """x86.py decodes and says what is filler, asm.py holds the fixup index: a table or a census
+    depends on them as on the lifter."""
+    copies = [tmp_path / path.name for path in lift.KEY_CODE]
+    for path, copy in zip(lift.KEY_CODE, copies, strict=True):
+        copy.write_bytes(path.read_bytes())
+    exe = stub_exe("c3")
+    before = lift.inputs_key(exe)
+    monkeypatch.setattr(lift, "KEY_CODE", tuple(copies))
+    assert lift.inputs_key(exe) == before
+    with (tmp_path / name).open("ab") as code:
+        code.write(b"# a made-up change\n")
+    assert lift.inputs_key(exe) != before
 
 
 def test_a_failed_census_write_leaves_no_file(monkeypatch):
@@ -2248,7 +2290,7 @@ def test_call_notes_read_a_census_that_exists(monkeypatch):
     call_at = VA + 4
     exe = stub_exe(f"85d2 7400 {call_to(call_at, CALLEE)} 31c0 c3", VOID_WITH_A_CENSUS)
     assert notes_of(exe) == {call_at: "eax=r_eax"}
-    census = f'{{"used": [], "called": [{CALLEE}]}}'
+    census = f'{{"key": "{lift.inputs_key(exe)}", "used": [], "called": [{CALLEE}]}}'
     census_file().write_text(census, encoding="utf-8")
     assert notes_of(exe) == {}
     assert census_file().read_text(encoding="utf-8") == census

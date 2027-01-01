@@ -9,8 +9,10 @@ Building the table lifts every row of the EXE (minutes, and the census on first 
 generated once per EXE by `reverseapoc signatures EXE` into the gitignored
 build/signatures/<exe>.json and only read afterwards: a live session never builds it. Beside
 the binary (fixed by the manifest), the table depends on the functions.csv rows, their C names
-(the lifter refuses a stack-convention name) and lift.py itself, so it carries a key over all
-three; a table built under another key is stale and the pack says so instead of using it.
+(the lifter refuses a stack-convention name) and the lifter's code (lift.KEY_CODE), so it
+carries a key over all three (lift.inputs_key, which the census it reads carries too); a table
+built under another key is stale: the pack says so instead of using it, and `drive` refuses to
+start.
 
 Calling convention: Watcom 10.6 -4r passes the first four arguments in eax, edx, ebx and ecx
 and the rest on the stack, which the callee pops (`ret N`); the result comes back in eax.
@@ -18,7 +20,6 @@ and the rest on the stack, which the callee pops (`ret N`); the result comes bac
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -89,16 +90,9 @@ def _shown(stem: str) -> str:
     return "/".join([*TABLE_PARTS, f"{stem}.json"])
 
 
-def _lifter_digest() -> str:
-    return hashlib.sha256(Path(lift.__file__).read_bytes()).hexdigest()
-
-
 def table_key(exe: lift.ExeInputs) -> str:
-    """sha256 over lift.py and every row's start, end, kind and C name, in address order."""
-    rows = sorted((row.start, row.end, row.kind, exe.symbols.c_name(row.start))
-                  for row in exe.rows)  # fmt: skip
-    text = json.dumps([_lifter_digest(), rows])
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    """The key of `exe`'s table: lift.inputs_key, the census' own key."""
+    return lift.inputs_key(exe)
 
 
 def _refusal(exe: lift.ExeInputs, row: FunctionRow) -> str:
@@ -156,11 +150,12 @@ def load(path: Path, exe: lift.ExeInputs) -> Table:
         doc = json.loads(path.read_text(encoding="utf-8"))
         entries = _entries(doc)
     except (ValueError, TypeError) as exc:
-        raise SignatureError(f"{path}: {exc}") from exc
+        raise SignatureError(f"{path}: {exc} (`uv run reverseapoc signatures {exe.stem}` "
+                             "rebuilds it)") from exc  # fmt: skip
     if doc["key"] != table_key(exe):
         return Table({}, f"the signature table at {shown} is stale: it was built for other "
-                         "functions.csv rows, names or lift.py (`uv run reverseapoc signatures "
-                         f"{exe.stem}` rebuilds it)")  # fmt: skip
+                         "functions.csv rows, function names or lifter code (`uv run "
+                         f"reverseapoc signatures {exe.stem}` rebuilds it)")  # fmt: skip
     return Table(entries)
 
 

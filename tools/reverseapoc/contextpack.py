@@ -1339,7 +1339,7 @@ def gather(
     `signatures` (the whole-program table, signatures.load) each callee gets a signature line;
     a row of structure.MIN_SIZE bytes and up gets its control-flow outline. `shapes` are the
     EXE's struct shapes (structs.load; None when none were built, the StructsError of an
-    unreadable file), of which the section shows the ones the row touches. ContextPackError
+    unreadable or stale file), of which the section shows the ones the row touches. ContextPackError
     for a status outside STATUSES (a typo would silently drop
     prototypes and look-alikes; review M-6). Unit texts should be read as bytes decoded as
     strict UTF-8, as check and configure read them, so a lone CR is refused, not translated."""

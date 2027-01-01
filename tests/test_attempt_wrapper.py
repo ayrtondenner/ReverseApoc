@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 
 from conftest import REPO_ROOT, build_le_image, fixup_record, write_manifest
-from reverseapoc import attempt, check, contextpack, hooks, lift, signatures, structs
+from reverseapoc import attempt, batch, check, contextpack, hooks, lift, signatures, structs
 from reverseapoc.cli import build_parser, main
 from reverseapoc.functions import (
     FunctionRow,
@@ -2631,7 +2631,7 @@ def test_view_asm_cache_hits_on_unchanged_inputs(tree: attempt.Roots, monkeypatc
     assert len(loads) == 1  # run 2 never loads the EXE
 
 
-CENSUS = '{"used": [], "called": []}'  # a valid, empty lifter census
+CENSUS = '{"used": [], "called": []}'  # a census file, for its digest only: it has no key
 
 
 def _add_line(path: Path, text: str) -> Path:
@@ -2756,11 +2756,15 @@ def _common_h(attempt_dir: Path, monkeypatch) -> Path:
 
 
 def _struct_shapes(attempt_dir: Path, monkeypatch) -> Path:
-    """Made-up shapes of the claimed function (B) in build/structs/ufo2p/structs.json."""
+    """Made-up shapes of the claimed function (B) in build/structs/ufo2p/structs.json, under the
+    EXE's key (loaded as the verb loads it, which `loads` does not count)."""
     made_up = structs.Shape("shape_made_up", (structs.Base(structs.ARG, FUNC_B, 0),), (
         structs.Field(0, 4, "", (), (FUNC_B,)), structs.Field(4, 2, "s", (), (FUNC_B,))))
     shapes = structs.Shapes("ufo2p", (made_up,), rows=3, skipped=0, bases=1, links=0, refused=0)
-    return structs.write(shapes, frozenset(), repo=attempt.ROOTS.repo)[1]
+    roots = attempt.ROOTS
+    data = batch.load_exe_inputs("ufo2p", orig_dir=roots.orig, manifest=roots.manifest,
+                                 config_root=roots.config)  # fmt: skip
+    return structs.write(shapes, frozenset(), exe=data, repo=roots.repo)[1]
 
 
 def _matching_md(attempt_dir: Path, monkeypatch) -> Path:
@@ -3005,6 +3009,20 @@ def test_an_unreadable_struct_shapes_file_costs_the_section_only(
     code, out, err = _attempt(capsys, "context")
     assert code == 0, err
     assert "## Struct shapes\n\nnone: " in out and "structs.json of format" in out
+
+
+def test_a_struct_shapes_file_without_a_key_costs_the_section_only(
+    tree: attempt.Roots, monkeypatch, capsys, loads
+):
+    """Todo stale-pack-inputs: a file written before the key is stale, so it is not used."""
+    path = _struct_shapes(_claim_b_view(tree, monkeypatch), monkeypatch)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc.pop("key", None)
+    _write(path, json.dumps(doc))
+    code, out, err = _attempt(capsys, "context")
+    assert code == 0, err
+    assert "## Struct shapes\n\nnone: build/structs/ufo2p/structs.json is stale" in out
+    assert "shape_made_up" not in out
 
 
 def test_view_context_cache_hits_on_unchanged_inputs(tree: attempt.Roots, monkeypatch, capsys,

@@ -2536,7 +2536,7 @@ def _cmd_structs(args: argparse.Namespace) -> int:
                                 config_root=args.config)  # fmt: skip
     matched = structs.matched_starts(args.config, exe.stem)
     shapes = structs.analyze(exe)
-    header, data = structs.write(shapes, matched, repo=args.repo)
+    header, data = structs.write(shapes, matched, exe=exe, repo=args.repo)
     print(structs.summary(shapes, matched))
     print(f"wrote {header.as_posix()} and {data.as_posix()}")
     return 0

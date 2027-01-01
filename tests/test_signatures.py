@@ -131,16 +131,16 @@ def _renamed(exe: StubExe) -> StubExe:
     return dataclasses.replace(exe, symbols=RenamedSymbols())
 
 
-@pytest.mark.parametrize("change", [_moved, _renamed, None], ids=["rows", "names", "lift.py"])
+@pytest.mark.parametrize("change", [_moved, _renamed, None], ids=["rows", "names", "code"])
 def test_load_of_a_table_for_other_inputs_is_stale(tmp_path: Path, monkeypatch, change):
     """The table is the lifter's verdict on these rows under these names (Lifter.callee
-    refuses by name): a change of either, or of lift.py, makes it stale."""
+    refuses by name): a change of either, or of the lifter's code, makes it stale."""
     exe = stub_exe(TWO_ARGS)
     path = signatures.table_path(tmp_path, exe.stem)
     signatures.write(path, exe, signatures.build(exe))
     assert signatures.load(path, exe).note == ""
     if change is None:
-        monkeypatch.setattr(signatures, "_lifter_digest", lambda: "made-up other lift.py")
+        monkeypatch.setattr(lift, "_code_digest", lambda: "made-up other code")
     loaded = signatures.load(path, exe if change is None else change(exe))
     assert loaded.entries == {} and "stale" in loaded.note
     assert "build/signatures/stub.json" in loaded.note
@@ -148,12 +148,13 @@ def test_load_of_a_table_for_other_inputs_is_stale(tmp_path: Path, monkeypatch, 
 
 @pytest.mark.parametrize(
     "text",
-    ["{", "[]", '{"format": 99}', json.dumps({"format": 1, "key": "x", "signatures": []})],
-)
+    ["{", "[]", '{"format": 99}', json.dumps({"format": 1, "key": "x", "signatures": []}),
+     json.dumps({"format": 1, "signatures": {}})],  # the last: no key
+)  # fmt: skip
 def test_load_refuses_a_malformed_table(tmp_path: Path, text: str):
     path = tmp_path / "t.json"
     path.write_text(text, encoding="utf-8")
-    with pytest.raises(SignatureError, match="t.json"):
+    with pytest.raises(SignatureError, match="t.json.*`uv run reverseapoc signatures stub`"):
         signatures.load(path, stub_exe(NOTHING))
 
 

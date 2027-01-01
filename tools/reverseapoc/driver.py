@@ -180,6 +180,7 @@ from . import (
     quota,
     signatures,
     streamjson,
+    structs,
     unitdefs,
 )
 from .callgraph import CallGraph
@@ -8090,6 +8091,9 @@ class ExeWorld:
     # todo twin-aware-picking: each game/thunk row's relocation-masked body (twins.row_bodies)
     # by its start, built on first call; None: the world has none, so no row of it has twins
     bodies: Callable[[], Mapping[int, Hashable]] | None = None
+    # todo stale-pack-inputs: a line for each pack table that is missing or stale, naming its file
+    # and the command that writes it (check_pack_inputs); refuse_stale_tables refuses on any
+    stale_tables: tuple[str, ...] = ()
 
 
 Runner = Callable[[Sequence[str]], subprocess.CompletedProcess]
@@ -8399,6 +8403,15 @@ def restricted_keys(options: DriveOptions) -> frozenset[Key] | None:
 
 def _key_list(keys: Iterable[Key]) -> str:
     return _listed([f"{exe} 0x{start:08X}" for exe, start in sorted(keys)])
+
+
+def refuse_stale_tables(worlds: Mapping[str, ExeWorld]) -> None:
+    """Todo stale-pack-inputs: a missing or stale signature table or structs.json only costs a
+    pack its section, so no run noticed one from the 2026-11-19 splits to 2026-12-30. It refuses
+    the run, naming each file and the command that writes it."""
+    notes = [note for world in worlds.values() for note in world.stale_tables]
+    if notes:
+        raise Refused("pack tables", "; ".join(notes))
 
 
 def refuse_board(options: DriveOptions, worlds: Mapping[str, ExeWorld]) -> None:
@@ -10061,6 +10074,8 @@ def _run_drive_locked(options: DriveOptions, seams: Seams, lock: ProcessLock) ->
             with _phase("canary"):
                 return run_canary(options, seams, lock=lock, arms=arms)
         worlds = _load_worlds(seams)
+        if not options.land_held:  # it builds no pack
+            refuse_stale_tables(worlds)
         refuse_reserved(options)  # owner ruling 2026-11-25: before any queue reads the list
         today = _today()
         near: list[NearMissItem] = []  # todo near-miss-lane: the lane's rows (`_lane_picks`)
@@ -11658,14 +11673,29 @@ def _runtime_starts(data: ExeInputs) -> set[int]:
     return {row.start for row in read_runtime_csv(path)} if path.is_file() else set()
 
 
-def check_pack_inputs(data: ExeInputs, roots: attempt.Roots) -> None:
+def _shapes_note(data: ExeInputs, repo: Path) -> str:
+    """Why a pack of `data` would have no struct shapes, or ''."""
+    try:
+        shapes = structs.load(repo, data)
+    except structs.StructsError as exc:
+        return str(exc)
+    if shapes is not None:
+        return ""
+    shown = structs.shapes_path(Path(), data.stem).as_posix()
+    return f"no {shown} on this machine (`uv run reverseapoc structs {data.stem}` writes it)"
+
+
+def check_pack_inputs(data: ExeInputs, roots: attempt.Roots) -> tuple[str, ...]:
     """Todo hint-file-preflight: read the owner's hints and the signature table once, as
     attempt.make_pack reads them at every session's launch, so a malformed one raises here
     (ContextPackError, SignatureError) and the drive refuses before any session; the night
-    catches only PackOverCap from a pack. No file, or a stale table, is no refusal."""
+    catches only PackOverCap from a pack. No hint file is no refusal. Todo stale-pack-inputs:
+    a missing or stale signature table and a missing, stale or malformed structs.json raise
+    nothing in a pack, so each comes back as a line (ExeWorld.stale_tables)."""
     starts = {row.start for row in data.rows if row.kind in attempt.CLAIMABLE_KINDS}
     contextpack.read_hints(contextpack.hints_path(roots.config, data.stem), starts)
-    signatures.load(signatures.table_path(roots.repo, data.stem), data)
+    table = signatures.load(signatures.table_path(roots.repo, data.stem), data)
+    return tuple(filter(None, (table.note, _shapes_note(data, roots.repo))))
 
 
 def _world_pack(data: ExeInputs, rows: Mapping[int, FunctionRow], roots: attempt.Roots,
@@ -11685,9 +11715,10 @@ def load_world(exe: str, *, roots: attempt.Roots) -> ExeWorld:
     """One EXE loaded once with check's loader: score.assess's survivors as `score` ranks them
     (D-09), the units, one CallIndex reused by every pack (06-15 notes), the context pack
     (attempt.make_pack, written under build/driver/) and the units scaffold. A malformed hint
-    file or signature table raises (check_pack_inputs): `_load_worlds` refuses the drive."""
+    file or signature table raises (check_pack_inputs): `_load_worlds` refuses the drive. A
+    missing or stale table is in `stale_tables`: `refuse_stale_tables` does."""
     data = attempt.exe_inputs(exe, orig=roots.orig, manifest=roots.manifest, config=roots.config)
-    check_pack_inputs(data, roots)
+    stale_tables = check_pack_inputs(data, roots)
     assessments = assess(data.rows, flat=data.flat, fixups=data.fixups, symbols=data.symbols,
                          chk_targets=_chk_targets(data), runtime_starts=_runtime_starts(data),
                          page_size=data.le.page_size)  # fmt: skip
@@ -11729,7 +11760,7 @@ def load_world(exe: str, *, roots: attempt.Roots) -> ExeWorld:
                     ranks=_ranks(assessments, data),
                     graph=functools.cache(lambda: callgraph.build_for(data)),
                     data_ranges=tuple(data.symbols.data_ranges),
-                    mnemonics=mnemonics, bodies=bodies)  # fmt: skip
+                    mnemonics=mnemonics, bodies=bodies, stale_tables=stale_tables)  # fmt: skip
 
 
 def _ranks(assessments: Iterable[Assessment], data: ExeInputs) -> dict[int, Candidate]:

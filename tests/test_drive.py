@@ -803,6 +803,33 @@ def test_a_failing_pack_in_the_dry_run_is_refused(tmp_path, capsys):
     assert "disk full" in doc["detail"]
 
 
+def _stale_world(packs: Packs) -> dict[str, ExeWorld]:
+    """Todo stale-pack-inputs: worlds whose pack tables do not match functions.csv."""
+    return {exe: replace(world, stale_tables=(f"made-up stale table of {exe}",))
+            for exe, world in _world(packs).items()}  # fmt: skip
+
+
+@pytest.mark.parametrize("options", [{"dry_run": True}, {}, {"session": driver.READABILITY}],
+                         ids=["dry run", "night", "readability"])  # fmt: skip
+def test_stale_pack_tables_refuse_the_drive(tmp_path, capsys, options):
+    """From the 2026-11-19 splits to 2026-12-30 every pack had a "stale" note for its callee
+    signatures and no run noticed: the drive names each EXE's stale tables and starts nothing."""
+    rig = Rig(tmp_path)
+    doc = _drive_refused(rig, capsys, seams=dict(world=lambda: _stale_world(rig.packs)),
+                         **options)  # fmt: skip
+    assert doc["reason"] == "pack tables"
+    assert all(f"made-up stale table of {exe}" in doc["detail"] for exe in EXES)
+    assert not rig.packs.built and not rig.commands("ghidra-export")
+
+
+def test_the_canary_skips_the_pack_table_check(tmp_path, capsys, monkeypatch):
+    rig = Rig(tmp_path)
+    monkeypatch.setattr(driver, "run_canary", lambda *args, **kwargs: 0)
+    code, _, err = rig.drive(capsys, canary=True,
+                             seams=dict(world=lambda: _stale_world(rig.packs)))  # fmt: skip
+    assert code == 0, err
+
+
 @pytest.mark.parametrize(("error", "code"),
                          [(PermissionError("made up"), 126), (FileNotFoundError("made up"), 127),
                           (OSError("made up"), 126)])  # fmt: skip
@@ -2196,7 +2223,8 @@ def test_land_held_applies_renames_since(tmp_path):
 
 def test_run_drive_hands_land_held_to_the_night(tmp_path, capsys, monkeypatch):
     """`drive --land-held` runs the landing through run_drive's preflight and lock, with no
-    Ghidra drafts and no claude version check."""
+    Ghidra drafts and no claude version check. Stale pack tables do not stop it: it builds no
+    pack (todo stale-pack-inputs)."""
     from test_attempts_schema import _attempt_v3
     from test_driver_records import _lines
 
@@ -2212,7 +2240,8 @@ def test_run_drive_hands_land_held_to_the_night(tmp_path, capsys, monkeypatch):
         return driver.DriveReport(driver.ENDED, driver.NOTHING_TO_DO, 0, 0)
 
     monkeypatch.setattr(driver, "drive", fake_drive)
-    code, _, _ = rig.drive(capsys, json=True, land_held=("spike012-*",))
+    code, _, _ = rig.drive(capsys, json=True, land_held=("spike012-*",),
+                           seams=dict(world=lambda: _stale_world(rig.packs)))  # fmt: skip
     assert code == 0
     assert seen[0].land_held == ("spike012-*",)
     assert not rig.commands("ghidra-export")
