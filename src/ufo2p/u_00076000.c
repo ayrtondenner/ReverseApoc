@@ -24,4 +24,39 @@ void func_00076070(s16 a, u8 b, u8 c, u8 d, u8 e, u8 f, u8 g, u8 h, u8 i)
     func_000170A5(a, x, y, z);
 }
 
-INCLUDE_ASM(func_00076100);
+extern u16 D_000F3DC4;
+extern u8 D_000F3E96;
+extern u8 D_000F3E97;
+
+/* void or int: eax is not set for a result at ret, so void */
+void func_00076100(void)
+{
+    switch (D_000F3DC4) {
+    case 0:
+        func_00076070(0xFC, 0x40, 0x40, 10, 10, 10, 10, D_000F3E96, 10);
+        func_000170A5(0xFD, 10, 10, 10);
+        func_000170A5(0xFE, 10, 10, 10);
+        break;
+    case 1:
+        func_00076070(0xFD, 0x40, 10, 10, 10, 10, 10, D_000F3E96, 10);
+        func_000170A5(0xFC, 10, 10, 10);
+        func_000170A5(0xFE, 10, 10, 10);
+        break;
+    case 2:
+        func_00076070(0xFE, 0x40, 10, 0x40, 10, 10, 10, D_000F3E96, 10);
+        func_000170A5(0xFC, 10, 10, 10);
+        func_000170A5(0xFD, 10, 10, 10);
+        break;
+    }
+    if (D_000F3E97) {
+        D_000F3E96++;
+    } else {
+        D_000F3E96--;
+    }
+    if (D_000F3E96 > 9) {
+        D_000F3E97 = 0;
+    }
+    if (D_000F3E96 < 2) {
+        D_000F3E97 = 1;
+    }
+}
