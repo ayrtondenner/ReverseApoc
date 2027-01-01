@@ -99,7 +99,60 @@ void func_000A0160(void)
 }
 
 INCLUDE_ASM(func_000A0170);
-INCLUDE_ASM(func_000A0880);
+struct unk_0017 {
+    /* 0x00 */ u8 pad_00[0xE];
+    /* 0x0E */ s32 unk_0E;
+    /* 0x12 */ s32 unk_12;
+    /* 0x16 */ s8 unk_16;
+};
+struct unk_0018 {
+    /* 0x000 */ u8 pad_000[0x14];
+    /* 0x014 */ s32 unk_14;
+    /* 0x018 */ u8 pad_018[0xA8];
+    /* 0x0C0 */ s32 unk_C0;
+};
+extern char D_000D3138[];
+extern s16 D_000D4D18;
+extern int *D_00182D5C;
+extern struct unk_0018 *D_00182D78;
+extern char D_001A9DC8[];
+char *itoa(int, char *, int);
+int sprintf(char *s, const char *fmt, ...);
+void func_0007B2E7(s32 *, s32, u16);
+
+void func_000A0880(struct unk_0017 *a, struct unk_0017 *b, s32 y)
+{
+    s32 a0;
+    s32 b0;
+    s32 a1;
+    s32 b1;
+
+    a0 = a->unk_0E / a->unk_16;
+    b0 = b->unk_0E / b->unk_16;
+    a1 = a->unk_12 / a->unk_16;
+    b1 = b->unk_12 / b->unk_16;
+    itoa(a0, D_001A9DC8, 10);
+    D_000D4D18 = 0x100;
+    func_00027020((int)D_001A9DC8, 0, (s16)(0x100), (s16)(y + 0x17), 0);
+    if (a0 == a1) {
+        func_0007B2E7(&D_00182D5C[D_00182D78->unk_C0], 0x111, y + 0x18);
+    } else {
+        sprintf(D_001A9DC8, D_000D3138, a0 - a1);
+        D_000D4D18 = 0x129;
+        func_00027020((int)D_001A9DC8, 0, (s16)(0x129), (s16)(y + 0x17), 0);
+    }
+    itoa(b0, D_001A9DC8, 10);
+    D_000D4D18 = 0x224;
+    func_00027020((int)D_001A9DC8, 0, (s16)(0x224), (s16)(y + 0x17), 0);
+    if (b0 == b1) {
+        func_0007B2E7(&D_00182D5C[D_00182D78->unk_C0], 0x1E3, y + 0x18);
+    } else {
+        sprintf(D_001A9DC8, D_000D3138, b0 - b1);
+        D_000D4D18 = 0x1FB;
+        func_00027020((int)D_001A9DC8, 0, (s16)(0x1FB), (s16)(y + 0x17), 0);
+    }
+}
+
 INCLUDE_ASM(func_000A0A40);
 INCLUDE_ASM(func_000A12B0);
 int func_00063800(int, int);
@@ -124,10 +177,6 @@ s32 func_000A1B30(struct unk_000C *a, struct unk_000C *b);
 void func_000A1B60(s32, s32);
 void qsort(void *, u32, u32, s32 (*)(struct unk_000C *, struct unk_000C *));
 
-struct unk_0018 {
-    /* 0x00 */ s32 pad_00[5];
-    /* 0x14 */ s32 unk_14;
-}; /* size: 0x18 */
 extern s8 D_000D9443[][0x2BE]; /* the active byte (+0x15) of each D_000D942E record */
 extern struct unk_02BE D_000DAA1E[]; /* the end of the 8 D_000D942E records */
 extern char D_00170998[];
@@ -139,14 +188,11 @@ extern char D_0012E3E8[];
 extern s16 D_00183ADA;
 extern int D_00182CB0;
 extern int D_00182DEC;
-extern int *D_00182D5C;
-extern struct unk_0018 *D_00182D78;
 extern struct unk_000C *D_0017FB4C;
 extern s32 D_0012E730[][4];
 extern s32 D_0012E7B0[][4];
 extern s32 D_0012E830[][4];
 extern s32 D_0012ED90;
-int sprintf(char *s, const char *fmt, ...);
 void *memset(void *s, int c, u32 n);
 void func_00016864(void);
 void func_00016F03(void);
