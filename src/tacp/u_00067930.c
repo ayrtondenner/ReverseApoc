@@ -7,7 +7,69 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_00067930);
+/* one coordinate of an x, y offset pair: D_001B2468 views the x, D_001B246A the y */
+struct unk_0004 {
+    /* 0x00 */ s16 val;
+    /* 0x02 */ s16 pad_02;
+}; /* size: 0x4 */
+
+extern int D_000E4C10;
+extern int D_000E4C14;
+extern int D_000E6BC4;
+extern struct unk_0004 D_001B2468[];
+extern struct unk_0004 D_001B246A[];
+extern u8 *func_0001EB80(s16 x, s16 y, s16 z);
+extern s8 *func_0001EC20(s16 x, s16 y, s16 z);
+extern s8 *func_0001EC70(s16 x, s16 y, s16 z);
+extern s8 *func_0001ECC0(s16 x, s16 y, s16 z);
+
+s16 func_00067930(int x, int y, s16 z)
+{
+    s16 found;
+    s16 i;
+    s16 nx;
+    s16 ny;
+
+    found = 0;
+    if (func_0001EC20(x, y, z)[0x4F] == -1) {
+        found = 1;
+    }
+    if (!found) {
+        if (func_0001EC70(x, y, z)[0x4F] == -1) {
+            found = 1;
+        }
+        if (!found) {
+            if ((s16)x + 1 < D_000E4C10 &&func_0001EC20(x + 1, y, z)[0x4F] == -1) {
+                found = 1;
+            }
+            if (!found) {
+                if ((s16)y + 1 < D_000E4C14 && func_0001EC70(x, y, z)[0x4F] == -1) {
+                    found = 1;
+                }
+                if (!found) {
+                    for (i = 0; i < 8; i++) {
+                        nx = D_001B2468[i].val;
+                        ny = D_001B246A[i].val;
+                        nx += x;
+                        ny += y;
+                        if (nx >= 0 && nx < D_000E4C10 && ny >= 0 && ny < D_000E4C14) {
+                            if (func_0001ECC0(nx, ny, z)[0x51] > 5) {
+                                found = 1;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (found) {
+        if (*func_0001EB80(x, y, z) >= (u32)(D_000E6BC4 - 4)) {
+            found = 0;
+        }
+    }
+    return found;
+}
 
 struct unk_049C {
     /* 0x000 */ s16 id;
