@@ -159,18 +159,31 @@ struct unk_0276 {
     /* 0x114 */ s16 unk_114;
     /* 0x116 */ s16 unk_116;
     /* 0x118 */ s16 unk_118;
-    /* 0x11A */ s16 unk_11A[4];
-    /* 0x122 */ u8 pad_122[0xA];
+    /* 0x11A */ s16 unk_11A[3];
+    /* 0x120 */ s16 unk_120[3];
+    /* 0x126 */ s16 unk_126[3];
     /* 0x12C */ s16 unk_12C;
     /* 0x12E */ s16 unk_12E;
-    /* 0x130 */ u8 pad_130[0x32];
+    /* 0x130 */ u8 pad_130[0x28];
+    /* 0x158 */ s16 unk_158;
+    /* 0x15A */ s16 unk_15A;
+    /* 0x15C */ s16 unk_15C;
+    /* 0x15E */ u8 pad_15E[0x4];
     /* 0x162 */ s16 unk_162;
     /* 0x164 */ s16 unk_164;
-    /* 0x166 */ u8 pad_166[0x2];
+    /* 0x166 */ u8 unk_166;
+    /* 0x167 */ u8 pad_167[0x1];
     /* 0x168 */ s16 unk_168;
     /* 0x16A */ u8 unk_16A;
     /* 0x16B */ u8 pad_16B[0x22];
-    /* 0x18D */ u8 unk_18D[0xE9];
+    /* 0x18D */ u8 unk_18D[0x2D];
+    /* 0x1BA */ s16 unk_1BA[0x2D];
+    /* 0x214 */ s16 unk_214[0x2D];
+    /* 0x26E */ u8 pad_26E[0x1];
+    /* 0x26F */ u8 unk_26F;
+    /* 0x270 */ u8 pad_270[0x1];
+    /* 0x271 */ u8 unk_271;
+    /* 0x272 */ u8 pad_272[0x4];
 };
 struct unk_007E {
     /* 0x00 */ s16 unk_00;
@@ -258,10 +271,10 @@ struct unk_0018 {
     /* 0x01 */ u8 pad_01[0x17];
 };
 struct unk_0022 {
-    /* 0x00 */ s16 unk_00;
-    /* 0x02 */ u8 pad_02[0xA];
-    /* 0x0C */ s16 unk_0C;
-    /* 0x0E */ u8 pad_0E[0x14];
+    /* 0x000 */ s16 unk_00;
+    /* 0x002 */ u8 pad_002[0xA];
+    /* 0x00C */ s16 unk_0C;
+    /* 0x00E */ u8 pad_00E[0x14];
 };
 extern struct unk_0018 D_001296A5[];
 extern struct unk_0022 D_00129B48[];
@@ -310,7 +323,76 @@ void func_00059530(struct unk_0276 *p)
 
 INCLUDE_ASM(func_000596A0);
 INCLUDE_ASM(func_00059AA0);
-INCLUDE_ASM(func_00059B70);
+struct unk_0018_s16 {
+    /* 0x00 */ s16 unk_00;
+    /* 0x02 */ u8 pad_02[0x16];
+};
+extern struct unk_0018_s16 D_001296AC[];
+extern struct unk_0018_s16 D_001296B6[];
+extern u8 D_0012D8E2[][0x94];
+extern u8 D_0012D8E3[][0x94];
+extern u8 D_0012D905[][0x94];
+extern void func_0005B2C0(int index, int target, int slot);
+extern u16 func_0005CD00(int range);
+extern void func_0005A5A0(s16 index, s16 target, s16 slot);
+extern void func_00059E20(s16 index, s16 target, s16 slot);
+extern void func_0005DAA0(struct unk_0276 *p);
+
+void func_00059B70(s16 index)
+{
+    struct unk_0276 *p;
+    struct unk_0276 *q;
+    s16 found;
+    s16 i;
+    s16 type;
+    s16 ok;
+    s16 empty;
+
+    found = 0;
+    p = &D_00160FD8[index];
+    if (p->unk_271 == 0 && p->unk_12E >= D_00128618[p->unk_004].unk_00
+        && D_0012D8E2[p->unk_166][0] != 0 && p->unk_26F == 0) {
+        for (i = 0; i < 3; i++) {
+            if (p->unk_11A[i] == -1) {
+                continue;
+            }
+            empty = D_001296AC[p->unk_18D[p->unk_11A[i]]].unk_00 == -1;
+            if (p->unk_1BA[p->unk_11A[i]] == 0 && empty == 0) {
+                continue;
+            }
+            found = 1;
+            if (p->unk_120[i] == 0 && p->unk_126[i] != 0
+                && p->unk_214[p->unk_11A[i]] < D_001296B6[p->unk_18D[p->unk_11A[i]]].unk_00) {
+                type = D_001296A5[p->unk_18D[p->unk_11A[i]]].unk_00;
+                if (D_00129B54[D_001296A5[p->unk_18D[p->unk_11A[i]]].unk_00].unk_00 != 0) {
+                    if (p->unk_164 != -1 && rec15e_table[p->unk_164].id != -1) {
+                        func_0005B2C0(index, p->unk_164, i);
+                    }
+                } else if ((p->unk_15C == 1 || p->unk_15C == 4) && p->unk_15A != -1
+                           && (p->unk_158 == -1 || func_0005CD00(100) < 50)) {
+                    ok = 1;
+                    if (type == 0xE) {
+                        ok = 0;
+                    }
+                    if (ok != 0) {
+                        func_0005A5A0(index, p->unk_15A, i);
+                    }
+                } else if (p->unk_158 != -1) {
+                    q = &D_00160FD8[p->unk_158];
+                    if (q->unk_002 != -1
+                        && (D_0012D8E3[p->unk_166][q->unk_004] != 0 || q->unk_004 == 0x21)) {
+                        func_00059E20(index, p->unk_158, i);
+                    }
+                }
+            }
+        }
+        if (found == 0 && D_0012D905[p->unk_166][0] != 0
+            && p->unk_12C != 0 && p->unk_12C != 1) {
+            p->unk_166 = 0;
+            func_0005DAA0(p);
+        }
+    }
+}
 
 
 
