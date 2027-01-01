@@ -75,5 +75,107 @@ int func_000B5320(int index)
 }
 
 INCLUDE_ASM(func_000B53E0);
-INCLUDE_ASM(func_000B5430);
 INCLUDE_ASM(func_000B5640);
+
+/* Records of 0x92 bytes, seen from the signed short at 0x00241DB6. */
+struct unk_0092 {
+    /* 0x00 */ s16 index;
+    /* 0x02 */ u8 pad_02[0x90];
+}; /* size: 0x92 */
+
+/* The same records, seen from the byte at 0x00241E02. */
+struct unk_0092_flag {
+    /* 0x00 */ u8 flag;
+    /* 0x01 */ u8 pad_01[0x91];
+}; /* size: 0x92 */
+
+/* Record of 0x1B6 bytes. */
+struct unk_01B6 {
+    /* 0x00 */ u8 pad_00[6];
+    /* 0x06 */ u8 level;
+    /* 0x07 */ u8 pad_07[0xA];
+    /* 0x11 */ u8 flag;
+    /* 0x12 */ u8 pad_12[0x1A4];
+}; /* size: 0x1B6 */
+
+/* Table entries of 3 shorts; each of the entry's shorts has its own symbol. */
+struct unk_0006 {
+    /* 0x00 */ s16 value;
+    /* 0x02 */ s16 pad_02[2];
+}; /* size: 0x6 */
+
+/* Table entries of 2 shorts; each of the entry's shorts has its own symbol. */
+struct unk_0004 {
+    /* 0x00 */ s16 value;
+    /* 0x02 */ s16 pad_02;
+}; /* size: 0x4 */
+
+extern struct unk_0092 D_00241DB6[];
+extern struct unk_0092_flag D_00241E02[];
+extern struct unk_01B6 *D_0017FB4C;
+extern int D_000E0E7C;
+extern int D_002440C4;
+extern int D_002440D4;
+extern struct unk_0006 D_0013ACFC[][12]; /* first kind */
+extern struct unk_0006 D_0013ACFE[][12]; /* second kind */
+extern struct unk_0006 D_0013AD00[][12]; /* count of the second kind */
+extern struct unk_0004 D_0013AFCC[][12]; /* kind */
+extern struct unk_0004 D_0013AFCE[][12]; /* its count */
+extern s16 D_0013B1AC[][12][2];
+
+u16 func_0005CD00(int);
+int func_000AE050(int, int, int);
+
+int func_000B5430(void)
+{
+    int saved;
+    int result;
+    int index;
+    int level;
+    int roll;
+    int kind;
+    int count;
+    int count2;
+    int i;
+
+    saved = D_002440C4;
+    result = 1;
+    if (D_00241E02[D_002440D4].flag != 0) {
+        index = D_00241DB6[D_002440D4].index;
+        level = D_0017FB4C[index].level + (D_000E0E7C - 1);
+        if (D_0017FB4C[index].flag != 0) level += 3;
+        if (level < 0) level = 0;
+        if (level >= 12) level = 11;
+
+        roll = func_0005CD00(9);
+        /* count holds the first kind here: the reuse decides the stack slots of the two counts. */
+        count = D_0013ACFC[roll][level].value;
+        if (D_002440C4 < 500) func_000AE050(index, count, 0);
+        else result = 0;
+        kind = D_0013ACFE[roll][level].value;
+        count = D_0013AD00[roll][level].value;
+        for (i = 0; i < count; i++) {
+            if (D_002440C4 < 500) func_000AE050(index, kind, 2);
+            else result = 0;
+        }
+
+        roll = func_0005CD00(9);
+        kind = D_0013AFCC[roll][level].value;
+        count2 = D_0013AFCE[roll][level].value;
+        for (i = 0; i < count2; i++) {
+            if (D_002440C4 < 500) func_000AE050(index, kind, 2);
+            else result = 0;
+        }
+
+        roll = func_0005CD00(9);
+        for (i = 0; i < 2; i++) {
+            kind = D_0013B1AC[roll][level][i];
+            if (kind != 0) {
+                if (D_002440C4 < 500) func_000AE050(index, kind, 2);
+                else result = 0;
+            }
+        }
+    }
+    if (result == 0) D_002440C4 = saved;
+    return result;
+}
