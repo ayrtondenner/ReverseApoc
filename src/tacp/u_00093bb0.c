@@ -13,7 +13,6 @@ INCLUDE_ASM(func_00093C04);
 INCLUDE_ASM(func_00093C0C);
 INCLUDE_ASM(func_00093C70);
 INCLUDE_ASM(func_00095080);
-INCLUDE_ASM(func_000953B0);
 
 struct unk_0014 {
     /* 0x00 */ u8 pad_00[4];
@@ -33,9 +32,21 @@ struct unk_049C {
     /* 0x026 */ s16 field_26;
     /* 0x028 */ u8 pad_28[0x3C];
     /* 0x064 */ s16 field_64;
-    /* 0x066 */ u8 pad_66[0x3AC];
+    /* 0x066 */ u8 pad_66[0x16];
+    /* 0x07C */ u8 field_7c;
+    /* 0x07D */ u8 pad_7d[3];
+    /* 0x080 */ s16 field_80;
+    /* 0x082 */ u8 pad_82[0x390];
     /* 0x412 */ s16 field_412;
-    /* 0x414 */ u8 pad_414[0x88];
+    /* 0x414 */ u8 pad_414[8];
+    /* 0x41C */ s16 field_41c;
+    /* 0x41E */ u8 pad_41e[6];
+    /* 0x424 */ float field_424;
+    /* 0x428 */ u8 pad_428;
+    /* 0x429 */ u8 field_429;
+    /* 0x42A */ u8 pad_42a[0x0A];
+    /* 0x434 */ s16 field_434;
+    /* 0x436 */ u8 pad_436[0x66];
 }; /* size: 0x49C */
 
 extern struct unk_049C tacrec_table[];
@@ -130,4 +141,120 @@ void func_00095010(int a, int b)
         D_002A1580[i] = a;
         D_002A1670[i] = b;
     }
+}
+
+extern float D_000E3220;
+extern void func_00095630(int a);
+
+/*
+ * The two record tests are helpers the original inlined (-oneatx); no row holds
+ * them, so each is written out here with its own copies of the arguments.
+ */
+int func_000953B0(int a, int b, float c)
+{
+    struct unk_049C *p;
+    int idx2;
+    int idx1;
+    int flag_y;
+    int found;
+    int flag_x;
+    float t;
+    float m;
+    int idx_b;
+    int r1;
+    int r2;
+
+    found = 0;
+    flag_x = 1;
+    flag_y = 1;
+    m = 0;
+    idx2 = -1;
+    idx1 = -1;
+    idx_b = -1;
+
+    for (p = tacrec_table; p < D_0011B360; p++) {
+        {
+            struct unk_049C *q1;
+            int a1;
+            int b1;
+
+            q1 = p;
+            a1 = a;
+            b1 = b;
+            r1 = q1->field_20 == a1 && (q1->field_24 == D_000E6D64 || D_000E6D66 != 0) &&
+                q1->field_26 == b1 && q1->id != -1 && q1->field_64 > 0 &&
+                q1->field_80 < q1->field_64 && q1->field_7c == 0;
+        }
+        if (r1) {
+            found = 1;
+            if (p->field_41c != -1) {
+                flag_x = 0;
+                if (p->field_429 == 0) {
+                    flag_y = 0;
+                }
+                t = (p->field_424 > m) ? p->field_424 : m;
+                m = t;
+                if (p->field_26 == p->field_412) {
+                    idx1 = p->field_434;
+                } else {
+                    idx_b = p->field_412;
+                    idx2 = p->field_434;
+                }
+            }
+        } else {
+            {
+                struct unk_049C *q2;
+                int a2;
+                int b2;
+
+                q2 = p;
+                a2 = a;
+                b2 = b;
+                r2 = q2->field_20 == a2 && (q2->field_24 == D_000E6D64 || D_000E6D66 != 0) &&
+                    q2->field_412 == b2 && q2->id != -1 && q2->field_64 > 0 &&
+                    q2->field_80 < q2->field_64 && q2->field_7c == 0;
+            }
+            if (r2) {
+                idx_b = p->field_26;
+            }
+        }
+    }
+
+    if (found == 0) {
+        return 0;
+    }
+    if (flag_x != 0) {
+        return 1;
+    }
+    if (flag_y == 0) {
+        return 0;
+    }
+    if (m == 0 && c == 0) {
+        return 0;
+    }
+    if (m == 0 && 0 < c) {
+        if (idx1 != -1) {
+            func_00095630(idx1);
+        }
+        if (idx2 != -1) {
+            func_00095630(idx2);
+        }
+        if (idx_b != -1) {
+            func_00095010(a, idx_b);
+        }
+        return 1;
+    }
+    if (c / m > D_000E3220) {
+        if (idx1 != -1) {
+            func_00095630(idx1);
+        }
+        if (idx2 != -1) {
+            func_00095630(idx2);
+        }
+        if (idx_b != -1) {
+            func_00095010(a, idx_b);
+        }
+        return 1;
+    }
+    return 0;
 }
