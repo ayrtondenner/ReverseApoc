@@ -7,7 +7,58 @@
  */
 #include "common.h"
 
-INCLUDE_ASM(func_00054F20);
+int strcmp(const char *a, const char *b);
+char *strcpy(char *dst, const char *src);
+#pragma intrinsic(strcpy)
+void *fopen(const char *name, const char *mode);
+int fseek(void *fp, long offset, int whence);
+unsigned int fread(void *buf, unsigned int size, unsigned int count, void *fp);
+int fclose(void *fp);
+char *func_00015AE0(char *name);
+void func_000281D7(void *data, u16 x, u16 y);
+extern char D_000E2824[];
+extern int D_0028DF8C;
+extern void *D_002B6D40;
+extern char D_002D164C[];
+extern char D_002D169C[];
+
+/*
+ * func_00054F20: draws entry `index` of the file `name` at x, y. The entry is read from the
+ * file unless D_0028DF8C and D_002D164C say it is the one already in the buffer D_002B6D40.
+ * Declared void: EAX only holds a callee's result at both returns.
+ */
+void func_00054F20(char *name, int *offsets, unsigned int count, u16 index, u16 x, u16 y)
+{
+    void *fp;
+    void *file;
+    unsigned int size;
+
+    if (index != D_0028DF8C || strcmp(name, D_002D164C) != 0) {
+        strcpy(D_002D169C, func_00015AE0(name));
+        D_002D164C[0] = 0;
+        D_0028DF8C = -1;
+        file = fp = fopen(D_002D169C, D_000E2824);
+        fseek(fp, offsets[0] * 4, 0);
+        if (index < count - 1) {
+            size = (offsets[1] - offsets[0]) * 4;
+            if (size >= 0x4A38) {
+                goto close;
+            }
+        } else if (index == count - 1) {
+            size = 0x4A38;
+        } else {
+            goto close;
+        }
+        fread(D_002B6D40, 1, size, fp);
+        func_000281D7(D_002B6D40, x, y);
+        D_0028DF8C = index;
+        strcpy(D_002D164C, name);
+close:
+        fclose(file);
+    } else {
+        func_000281D7(D_002B6D40, x, y);
+    }
+}
 
 int clock_read_ticks(void);
 extern int D_0028DF70;
