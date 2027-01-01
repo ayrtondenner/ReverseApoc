@@ -15,7 +15,14 @@ INCLUDE_ASM(func_000538B0);
 INCLUDE_ASM(func_000543D0);
 struct unk_015E {
     /* 0x000 */ s16 id;
-    /* 0x002 */ u8 data[0x15C];
+    /* 0x002 */ u8 pad_002[0x4];
+    /* 0x006 */ s16 unk_006[50];
+    /* 0x06A */ s16 unk_06A[50];
+    /* 0x0CE */ s16 unk_0CE[50];
+    /* 0x132 */ s16 unk_132;
+    /* 0x134 */ u8 pad_134[0x6];
+    /* 0x13A */ s16 unk_13A;
+    /* 0x13C */ u8 pad_13C[0x22];
 };
 extern struct unk_015E rec15e_table[];
 
@@ -38,6 +45,7 @@ struct unk_015E *func_000546A0(void)
     }
     return p;
 }
+
 INCLUDE_ASM(func_000546D0);
 struct unk_0010 {
     /* 0x00 */ s16 active;
@@ -113,6 +121,7 @@ void func_00054720(void)
         p++;
     } while (i < 50);
 }
+
 INCLUDE_ASM(func_00054990);
 INCLUDE_ASM(func_000564E0);
 INCLUDE_ASM(func_000566B0);
@@ -136,7 +145,7 @@ struct unk_0276 {
     /* 0x006 */ char unk_006[0x28];
     /* 0x02E */ s16 unk_02E;
     /* 0x030 */ s8 unk_030;
-    /* 0x031 */ u8 pad_031;
+    /* 0x031 */ u8 pad_031[0x1];
     /* 0x032 */ s8 unk_032;
     /* 0x033 */ u8 pad_033[0x9C];
     /* 0x0CF */ u8 unk_0CF;
@@ -146,15 +155,22 @@ struct unk_0276 {
     /* 0x102 */ s16 unk_102;
     /* 0x104 */ u8 pad_104[0x6];
     /* 0x10A */ s16 unk_10A;
-    /* 0x10C */ u8 pad_10C[0x20];
+    /* 0x10C */ u8 pad_10C[0x8];
+    /* 0x114 */ s16 unk_114;
+    /* 0x116 */ s16 unk_116;
+    /* 0x118 */ s16 unk_118;
+    /* 0x11A */ s16 unk_11A[4];
+    /* 0x122 */ u8 pad_122[0xA];
     /* 0x12C */ s16 unk_12C;
     /* 0x12E */ s16 unk_12E;
     /* 0x130 */ u8 pad_130[0x32];
     /* 0x162 */ s16 unk_162;
-    /* 0x164 */ u8 pad_164[0x4];
+    /* 0x164 */ s16 unk_164;
+    /* 0x166 */ u8 pad_166[0x2];
     /* 0x168 */ s16 unk_168;
     /* 0x16A */ u8 unk_16A;
-    /* 0x16B */ u8 pad_16B[0x10B];
+    /* 0x16B */ u8 pad_16B[0x22];
+    /* 0x18D */ u8 unk_18D[0xE9];
 };
 struct unk_007E {
     /* 0x00 */ s16 unk_00;
@@ -237,16 +253,66 @@ void func_000586C0(s16 index)
 
 INCLUDE_ASM(func_00058930);
 INCLUDE_ASM(func_00058EB0);
-INCLUDE_ASM(func_00059530);
+struct unk_0018 {
+    /* 0x00 */ u8 unk_00;
+    /* 0x01 */ u8 pad_01[0x17];
+};
+struct unk_0022 {
+    /* 0x00 */ s16 unk_00;
+    /* 0x02 */ u8 pad_02[0xA];
+    /* 0x0C */ s16 unk_0C;
+    /* 0x0E */ u8 pad_0E[0x14];
+};
+extern struct unk_0018 D_001296A5[];
+extern struct unk_0022 D_00129B48[];
+extern struct unk_0022 D_00129B54[];
+extern struct unk_0276 D_00160FDA[];
+extern struct unk_0276 D_00161104[];
+extern s16 func_000922B0(s16 a, s16 b);
+extern s16 func_00038A50(s16 a, s16 b, s16 c, s16 d, int e, int f);
+
+void func_00059530(struct unk_0276 *p)
+{
+    struct unk_015E *q;
+    s16 i;
+    s16 best;
+    s16 best_dist;
+    s16 j;
+    s16 dist;
+    int slot;
+
+    p->unk_164 = -1;
+    best = -1;
+    for (i = 0; i < 4; i++) {
+        slot = p->unk_11A[i];
+        if (slot != -1
+            && D_00129B54[D_001296A5[p->unk_18D[slot]].unk_00].unk_00 != 0) {
+            q = rec15e_table;
+            for (j = 0; j < 50; j++, q++) {
+                if (q->id != -1 && D_00129B48[q->id].unk_00 != 0 && q->unk_13A != -1
+                    && D_00160FDA[q->unk_13A].unk_000 != -1
+                    && func_000922B0(D_00161104[q->unk_13A].unk_000, p->unk_12C) != 0) {
+                    dist = func_00038A50(p->unk_114, p->unk_116, p->unk_118,
+                                         q->unk_006[q->unk_132], q->unk_06A[q->unk_132],
+                                         q->unk_0CE[q->unk_132]);
+                    if (best == -1 || dist < best_dist) {
+                        best_dist = dist;
+                        best = j;
+                    }
+                }
+            }
+        }
+    }
+    if (best != -1) {
+        p->unk_164 = best;
+    }
+}
+
 INCLUDE_ASM(func_000596A0);
 INCLUDE_ASM(func_00059AA0);
 INCLUDE_ASM(func_00059B70);
 
- /* size: 0x276 */
 
- /* size: 0x7E */
 
- /* size: 0x2BE */
 
 /* The same records, seen from their byte at 0x15 (D_000D9443). */
- /* size: 0x2BE */
