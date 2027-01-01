@@ -262,7 +262,184 @@ INCLUDE_ASM(func_000AF450);
 INCLUDE_ASM(func_000AF700);
 INCLUDE_ASM(func_000AF7A0);
 INCLUDE_ASM(func_000AF8F0);
-INCLUDE_ASM(func_000AFB10);
+
+struct unk_0092 {
+    /* 0x00 */ s16 type;
+    /* 0x02 */ u8 pad_02[0x1C];
+    /* 0x1E */ s16 unk_1E;
+    /* 0x20 */ u8 pad_20[2];
+    /* 0x22 */ s16 group;
+    /* 0x24 */ u8 pad_24[0x6E];
+}; /* size: 0x92 */
+
+extern struct unk_0092 D_00241D98[];
+
+extern int func_000AFF10(int);
+extern void func_000AFFB0(int);
+int func_000B0040(int a, int b);
+
+/* void: EAX holds leftovers at ret */
+void func_000AFB10(void)
+{
+    int items[36];
+    int types[6];
+    int counts[6];
+    struct unk_0092 *p;
+    struct unk_0030_b *q;
+    int i;
+    int j;
+    int k;
+    int n;
+    int limit;
+    int id;
+
+    n = 0;
+    for (i = 0; i < 36; i++) {
+        items[i] = -1;
+    }
+    for (i = 0; i < 0x3c; i++) {
+        p = &D_00241D98[i];
+        if (p->type != -1 && p->unk_1E == 1) {
+            items[n++] = i;
+            p->group = -1;
+        }
+    }
+    for (j = 0; j < 6; j++) {
+        counts[j] = 0;
+        types[j] = -1;
+    }
+    limit = n / 6;
+    if (n % 6 != 0) {
+        limit++;
+    }
+    limit++;
+    if (limit < 3) {
+        limit = 3;
+    }
+    if (limit > 6) {
+        limit = 6;
+    }
+    for (i = 0; i < 36; i++) {
+        id = items[i];
+        if (id != -1) {
+            p = &D_00241D98[id];
+for (j = 0; j < 6; j++) {
+                if (types[j] != -1 && func_000B0040(p->type, types[j]) != 0
+                    && counts[j] < limit) {
+                    p->group = j;
+                    counts[j]++;
+                    break;
+                }
+            }
+            if (j == 6) {
+                for (j = 0; j < 6; j++) {
+                    if (counts[j] == 0) {
+                        p->group = j;
+                        counts[j] = 1;
+                        types[j] = p->type;
+                        break;
+                    }
+                }
+                if (j == 6) {
+                    for (j = 0; j < 6; j++) {
+                        if (p->type == types[j] && counts[j] < 6) {
+                            p->group = j;
+                            counts[j]++;
+                            break;
+                        }
+                    }
+                    if (j == 6) {
+                        for (j = 0; j < 6; j++) {
+                            if (counts[j] < 6 && func_000B0040(p->type, types[j]) != 0) {
+                                p->group = j;
+                                counts[j]++;
+                                break;
+                            }
+                        }
+                        if (j == 6 && p->type == 0xc) {
+                            for (j = 0; j < 6; j++) {
+                                if (counts[j] < 6) {
+                                    p->group = j;
+                                    counts[j]++;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for (j = 0; j < 6; j++) {
+        if (counts[j] == 1) {
+            for (k = 0; k < 6; k++) {
+                if (k != j && counts[k] < 6 && func_000B0040(types[j], types[k]) != 0) {
+                    for (i = 0; i < 36; i++) {
+                        id = items[i];
+                        if (id != -1) {
+                            p = &D_00241D98[id];
+                            if (p->group == j) {
+                                p->group = k;
+                                counts[j] = 0;
+                                counts[k]++;
+                                break;
+                            }
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    for (i = 0; i < 36; i++) {
+        id = items[i];
+        if (id != -1) {
+            p = &D_00241D98[id];
+if (p->group == -1) {
+                for (j = 0; j < 6; j++) {
+                    if (types[j] != -1 && func_000B0040(p->type, types[j]) != 0
+                        && counts[j] < 6) {
+                        p->group = j;
+                        counts[j]++;
+                        break;
+                    }
+                }
+                if (j == 6) {
+                    for (j = 0; j < 6; j++) {
+                        if (counts[j] == 0) {
+                            p->group = j;
+                            counts[j] = 1;
+                            types[j] = p->type;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for (j = 0; j < 6; j++) {
+        if (func_000AFF10(j) != 0) {
+            func_000AFFB0(j);
+        }
+    }
+    for (i = 0; i < 36; i++) {
+        id = items[i];
+        if (id != -1) {
+            p = &D_00241D98[id];
+if (p->group == -1) {
+                p->type = -1;
+                q = (struct unk_0030_b *)D_002390F8;
+                for (k = 0; k < 0x2ee; k++) {
+                    if (q->unk_02 != -1 && q->unk_03 == id) {
+                        q->unk_02 = -1;
+                    }
+                    q++;
+                }
+            }
+        }
+    }
+}
+
 INCLUDE_ASM(func_000AFF10);
 
 int func_000AFF70(int a)
