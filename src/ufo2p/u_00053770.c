@@ -39,7 +39,80 @@ struct unk_015E *func_000546A0(void)
     return p;
 }
 INCLUDE_ASM(func_000546D0);
-INCLUDE_ASM(func_00054720);
+struct unk_0010 {
+    /* 0x00 */ s16 active;
+    /* 0x02 */ s16 x;
+    /* 0x04 */ s16 y;
+    /* 0x06 */ s16 z;
+    /* 0x08 */ s16 left;
+    /* 0x0A */ s16 right;
+    /* 0x0C */ s16 top;
+    /* 0x0E */ s16 bottom;
+}; /* size: 0x10 */
+extern struct unk_0010 slot_table[];
+extern int D_00182CDC;
+extern int D_00182CE0;
+
+/* EAX is unused at ret, so void is a guess. */
+void func_00054720(void)
+{
+    s16 i, n, k, j, y, x, z, sy, sx, sz, init;
+    s16 a, b;
+    struct unk_015E *p;
+    struct unk_0010 *q;
+
+    init = 0;
+    do {
+        slot_table[init++].active = 1;
+    } while (init < 300);
+    i = 0;
+    p = rec15e_table;
+    do {
+        if (p->id != -1) {
+            n = ((s16 *)p)[153];
+            j = 0;
+            if (((s16 *)p)[154] > 0) {
+                do {
+                    x = ((s16 *)p)[n + 3];
+                    y = ((s16 *)p)[n + 53];
+                    z = ((s16 *)p)[n + 103];
+                    a = x - y - D_00182CDC;
+                    b = x / 2 + y / 2 - z - D_00182CE0;
+                    if (a >= -1 && a < 641 && b >= -1 && b < 353) {
+                        sx = x / 32;
+                        sy = y / 32;
+                        sz = z / 16;
+                        for (k = 0, q = slot_table; k < 300; k++, q++) {
+                            if (q->active != 0) break;
+                            if (sx == q->x && sy == q->y && sz == q->z) {
+                                if (a - 1 < q->left) q->left = a - 1;
+                                if (a + 2 > q->right) q->right = a + 2;
+                                if (b - 1 < q->top) q->top = b - 1;
+                                if (b + 2 > q->bottom) q->bottom = b + 2;
+                                break;
+                            }
+                        }
+                        if (k != 300 && q->active != 0) {
+                            q->active = 0;
+                            q->left = a - 1;
+                            q->x = sx;
+                            q->right = a + 2;
+                            q->y = sy;
+                            q->top = b - 1;
+                            q->z = sz;
+                            q->bottom = b + 2;
+                        }
+                    }
+                    n--;
+                    if (n < 0) n = 49;
+                    j++;
+                } while (j < ((s16 *)p)[154]);
+            }
+        }
+        i++;
+        p++;
+    } while (i < 50);
+}
 INCLUDE_ASM(func_00054990);
 INCLUDE_ASM(func_000564E0);
 INCLUDE_ASM(func_000566B0);
