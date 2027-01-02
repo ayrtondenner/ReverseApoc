@@ -30,9 +30,10 @@ Entry format:
 
 - **What happened.** First checks, measured from `checks/0001.c` to `checks/0001.json`, in the rush when
   every worker starts at once: median 6.0 minutes at 24 workers (run `20261230-v4-models`); 5.5 at 36, and
-  4.6 at a second start (run `20261231-spend`). At 45 the first 15 checks had a median of 8.7 minutes, but
-  the guardrail stop below cut 22 of the 45 before they finished, and agents were running tests on the same
-  PC. No check at 45 is known to have reached the wrapper's 580 s: the one failed check ended with the stop.
+  4.7 at a second start (run `20261231-spend`). At 45 only 23 of the 45 finished, median 6.8 minutes, before
+  the guardrail stop below cut the rest, and agents were running tests on the same PC. No check at 45 is
+  known to have reached the wrapper's 580 s: the one failed check ended with the stop. None of the run's
+  874 first checks at 36 did.
 - **Afterwards** 36 workers kept a median first check of 4.2 to 5.2 minutes from 23:20 to 06:50 and finished
   66 to 81 sessions an hour. Free memory fell to 2.4 GB at 45 and to 3.9 GB at 36 (32 GB in all).
 - **What we do differently.** Plan on 36 held workers with the browser and chat programs closed. Whether more

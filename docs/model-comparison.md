@@ -1096,11 +1096,12 @@ Figures of `20261231-spend` (T). "Hit only" is 100% under a rule other than the 
 - **The two arms do not compare as totals.** Fable got only the front of the list, all near-miss rows; Opus
   also had the 152 never-tried rows, where it held 29 exact and 30 hits.
 - **On the 269 rows both tried** each arm solved (exact or hit) 50 in common, Opus 28 alone and Fable 14
-  alone (exact McNemar p = 0.04, not registered, not adjusted). Another cut points the other way: counting
-  exact results only, Fable had 8 to itself and Opus 5, with 12 in common. As before, a hit exists only
+  alone (exact McNemar p = 0.04, not registered, not adjusted). That is not robust: Opus 5.6 or Fable 5.2 had
+  already tried 53 of the rows and failed them, and without those the counts are 20 and 12 (p = 0.22).
+  Counting exact results only, Fable had 8 to itself and Opus 5, with 12 in common (p = 0.58). As before, a hit exists only
   where a session swept.
 - **Cost:** Opus $1.40 and 26.4 minutes a session, $4.38 a solved row; Fable $2.83 and 32.8 minutes, $11.91.
-  91 of Fable's sessions ran into the 45 minutes, against 12 of Opus's.
+  91 of Fable's sessions ran into the 45 minutes, against 12 of Opus's (4 on the shared rows).
 
 **What landed.** The two runs hold 75 distinct exact functions. 52 landed by `--land-held` and 21 by hand
 (20 where the file and the attempt declared one name differently, one that had to follow its neighbour).
